@@ -197,7 +197,7 @@ def _report_metadata_date(upload):
 def _report_date_warnings(files, rp01_date):
     if rp01_date is None:
         if files.get("rp01_1610") is not None or files.get("rp01_2200") is not None:
-            return ["อ่านวันที่จาก Delivery Date ใน RP01 ไม่ได้ จึงยังตรวจสอบวันที่ของ RP03 และ RP42 ไม่ได้"]
+            return ["อ่านวันที่จาก Delivery Date ใน RP01 ไม่ได้ จึงยังตรวจสอบวันที่ของรายงานอื่นไม่ได้"]
         return []
     warnings = []
     for key, label in (("rp03", "RP03"), ("rp42", "RP42")):
@@ -473,6 +473,12 @@ h1,h2,h3 { color:var(--ink); letter-spacing:-.02em; }
 .hero-title { color:var(--ink); font-size:1.5rem; font-weight:700; margin:2px 0 0; }
 .hero-subtitle { color:var(--muted); font-size:.82rem; }
 .hero-bar { height:4px; border-radius:4px; margin:9px auto 0; max-width:200px; background:var(--grad); box-shadow:0 3px 8px rgba(58,61,255,.3); }
+.hero.with-date { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 24px; }
+.hero-main { flex:1 1 320px; min-width:0; }
+[data-testid="stMarkdownContainer"] .hero.with-date { margin-bottom:1.1rem !important; }
+.hero-date { flex:none; margin-left:auto; text-align:center; background:var(--grad); border:2px solid rgba(255,255,255,.85); border-radius:18px; padding:8px 26px 9px; box-shadow:0 8px 20px rgba(31,45,90,.28),inset 0 1px 0 rgba(255,255,255,.35); }
+.hero-date-label { color:#fff; font-size:.9rem; font-weight:600; line-height:1.2; }
+.hero-date-value { color:#fff; font-size:2.2rem; font-weight:700; line-height:1.15; letter-spacing:.02em; white-space:nowrap; font-variant-numeric:tabular-nums; text-shadow:0 2px 4px rgba(0,0,0,.28); }
 .page-sub { display:none; }
 .section-title { display:flex; align-items:center; gap:10px; color:var(--ink); font-size:1rem; font-weight:700; margin:14px 0 4px; padding-bottom:6px; border-bottom:2px solid var(--line); }
 .section-title::before { content:""; width:5px; height:20px; border-radius:5px; background:var(--grad); box-shadow:0 2px 7px rgba(58,61,255,.3); }
@@ -636,6 +642,7 @@ body:has(.morning-theme) .hero-kicker { color:var(--muted); font-size:.62rem; fo
 body:has(.morning-theme) .hero-title { color:var(--ink); font-size:1.85rem; font-weight:700; letter-spacing:-.025em; margin:2px 0 0; }
 body:has(.morning-theme) .hero-subtitle { color:var(--muted); font-size:.82rem; }
 body:has(.morning-theme) .hero-bar { display:none; }
+body:has(.morning-theme) .hero-date { background:linear-gradient(120deg,#8f1820 0%,#c8321f 58%,#dc6012 100%); box-shadow:0 8px 20px rgba(177,66,35,.34),inset 0 1px 0 rgba(255,255,255,.35); }
 body:has(.morning-theme) .section-title { border-bottom:0; font-size:.95rem; margin:12px 0 4px; padding-bottom:0; }
 body:has(.morning-theme) .section-title::before { width:8px; height:8px; border-radius:50%; background:#83c89d; box-shadow:none; }
 
@@ -825,6 +832,7 @@ HISTORY_CSS = r"""
         body:has(.history-theme) .hero-title { color:#172c4b; font-size:1.45rem; margin:0; }
         body:has(.history-theme) .hero-subtitle { color:#48658b; font-size:.68rem; margin:0; }
         body:has(.history-theme) .hero-bar { display:none; }
+        body:has(.history-theme) .hero-date { background:linear-gradient(125deg,#0b1426 0%,#14294a 48%,#285a9c 100%); border-color:#6e9ed8; box-shadow:0 8px 20px rgba(18,48,88,.32),inset 0 1px 0 rgba(210,231,255,.3); }
         body:has(.history-theme) .section-title { color:#172c4b; font-size:.88rem; margin:5px 0 2px; padding-bottom:0; }
         body:has(.history-theme) .section-title::before { background:linear-gradient(160deg,#101b32,#24579b 65%,#80b5f2); box-shadow:0 2px 7px rgba(31,75,135,.3); }
         body:has(.history-theme) .focus-card { background:linear-gradient(125deg,#0b1426 0%,#14294a 48%,#285a9c 100%); border:1px solid #6e9ed8; box-shadow:0 0 0 1px rgba(83,142,216,.2),0 8px 18px rgba(18,48,88,.22),0 18px 32px rgba(18,48,88,.14),inset 0 2px 0 rgba(210,231,255,.28),inset 0 -3px 6px rgba(0,0,0,.28); }
@@ -1217,8 +1225,6 @@ body { padding:12px; -webkit-print-color-adjust:exact; print-color-adjust:exact;
 .slide { border-radius:28px; padding:14px 20px 18px; box-shadow:0 2px 6px rgba(43,57,78,.08),0 14px 30px rgba(43,57,78,.10); }
 .slide.theme-hist { background:linear-gradient(145deg,#f4f8ff 0%,#e9f1fc 55%,#f8faff 100%); border:1px solid #c6d7ec; }
 .slide.theme-morn { background:linear-gradient(145deg,#fffdf9,#fff6ed 58%,#fffaf2); border:1px solid #efd6c0; }
-.hero { position:relative; }
-.hero-date { position:absolute; top:8px; right:4px; font-size:1.05rem; font-weight:700; color:var(--ink); background:rgba(255,255,255,.75); border:1.5px solid var(--line-strong); border-radius:999px; padding:5px 16px; box-shadow:0 2px 6px rgba(43,57,78,.10); }
 .chart-grid { display:grid; grid-template-columns:1.35fr 1fr; gap:10px; }
 .chart-grid > * { min-width:0; overflow:hidden; }
 .report-wrap, .report-grid { max-width:100%; }
@@ -1287,12 +1293,16 @@ def _focus_card_html(css_class, label, value_html, unit):
 
 
 def _hero_html(sheet_name, date_text=""):
-    badge = f'<div class="hero-date">📅 ประจำวันที่ {date_text}</div>' if date_text else ""
+    badge = (
+        '<div class="hero-date"><div class="hero-date-label">📅 ประจำวันที่</div>'
+        f'<div class="hero-date-value">{date_text}</div></div>'
+    ) if date_text else ""
     return (
-        f'<div class="hero">{badge}<div class="hero-kicker">DCSB DISTRIBUTION CENTER · REPORT SYSTEM</div>'
+        f'<div class="hero{" with-date" if date_text else ""}"><div class="hero-main">'
+        '<div class="hero-kicker">DCSB DISTRIBUTION CENTER · REPORT SYSTEM</div>'
         f'<div class="hero-title">{NAV_ICON[sheet_name]} {sheet_name}</div>'
         '<div class="hero-subtitle">ระบบสรุปยอดงานรับสินค้าและงานค้างรับคงเหลือ</div>'
-        '<div class="hero-bar"></div></div>'
+        f'<div class="hero-bar"></div></div>{badge}</div>'
     )
 
 
@@ -1529,14 +1539,16 @@ def _render_upload_section(page_id, title, expanded):
             )
         else:
             uploads["rp01_2200"] = None
-        uploads.update({
-            "rp03": st.file_uploader(
-                "RP03 GRN", type=["xlsx", "xls"], key=f"{page_id}_rp03"
-            ),
-            "rp42": st.file_uploader(
+        uploads["rp03"] = st.file_uploader(
+            "RP03 GRN", type=["xlsx", "xls"], key=f"{page_id}_rp03"
+        )
+        # RP42 ใช้คำนวณเฉพาะหน้ากะเช้า หน้าย้อนหลังจึงไม่มีช่อง import
+        if page_id == "morning":
+            uploads["rp42"] = st.file_uploader(
                 "RP42 ASN Status", type=["xlsx", "xls"], key=f"{page_id}_rp42"
-            ),
-        })
+            )
+        else:
+            uploads["rp42"] = None
         return uploads
 
 
@@ -1656,13 +1668,15 @@ def _sync_page(page_id, files, date_slot):
     return chosen_date, warnings
 
 
-def _chip_row(files):
+def _chip_row(files, page_id):
+    chips = [
+        ("RP01 16.10", files["rp01_1610"]), ("RP01 22.00", files["rp01_2200"]),
+        ("RP03", files["rp03"]),
+    ]
+    if page_id == "morning":
+        chips.append(("RP42", files["rp42"]))
     return "".join(
-        f'<span class="sb-chip{" on" if f is not None else ""}">{n}</span>'
-        for n, f in (
-            ("RP01 16.10", files["rp01_1610"]), ("RP01 22.00", files["rp01_2200"]),
-            ("RP03", files["rp03"]), ("RP42", files["rp42"]),
-        )
+        f'<span class="sb-chip{" on" if f is not None else ""}">{n}</span>' for n, f in chips
     )
 
 
@@ -1673,8 +1687,8 @@ if IS_COMBINED:
         [f"[ย้อนหลัง] {w}" for w in _hist_warnings] + [f"[กะเช้า] {w}" for w in _morning_warnings]
     )
     st.sidebar.markdown(
-        f'<div class="sb-foot"><span class="sb-chip">🌙</span>{_chip_row(_page_uploads["history"])}</div>'
-        f'<div class="sb-foot" style="margin-top:6px;border-top:0;padding-top:0"><span class="sb-chip">☀️</span>{_chip_row(_page_uploads["morning"])}</div>',
+        f'<div class="sb-foot"><span class="sb-chip">🌙</span>{_chip_row(_page_uploads["history"], "history")}</div>'
+        f'<div class="sb-foot" style="margin-top:6px;border-top:0;padding-top:0"><span class="sb-chip">☀️</span>{_chip_row(_page_uploads["morning"], "morning")}</div>',
         unsafe_allow_html=True,
     )
 else:
@@ -1682,14 +1696,12 @@ else:
         morning_date, report_date_warnings = _sync_page("morning", _active_uploads, report_date_slot)
     else:
         hist_date, report_date_warnings = _sync_page("history", _active_uploads, report_date_slot)
-    st.sidebar.markdown(f'<div class="sb-foot">{_chip_row(_active_uploads)}</div>', unsafe_allow_html=True)
+    st.sidebar.markdown(f'<div class="sb-foot">{_chip_row(_active_uploads, _page_id)}</div>', unsafe_allow_html=True)
 
 if not IS_COMBINED:
+    page_date = morning_date if sheet_selection == NAV[1] else hist_date
     st.markdown(
-        '<div class="hero"><div class="hero-kicker">DCSB DISTRIBUTION CENTER · REPORT SYSTEM</div>'
-        f'<div class="hero-title">{NAV_ICON[sheet_selection]} {sheet_selection}</div>'
-        '<div class="hero-subtitle">ระบบสรุปยอดงานรับสินค้าและงานค้างรับคงเหลือ</div>'
-        '<div class="hero-bar"></div></div>',
+        _hero_html(sheet_selection, page_date.strftime("%d/%m/%Y")),
         unsafe_allow_html=True,
     )
 for warning in report_date_warnings:
