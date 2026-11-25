@@ -1847,219 +1847,227 @@ if sheet_selection == "สถานการณ์การรับ(กะเ�
 # ชีตที่ 2: สรุปงานรับและงานค้างส่ง(ย้อนหลัง)
 # =========================================================================
 elif sheet_selection == NAV[0]:
-    with st.expander("📋 วาง PO สำหรับคำนวณเลื่อนส่งและ Reject", expanded=False):
-        st.caption("ใส่ PO สำหรับเลื่อนส่ง และใส่รหัส Item สำหรับ Reject ระบบจะเทียบกับไฟล์ที่เลือกและจำรายการแยกตามวันที่")
-        source_name = st.selectbox(
-            "เลือก RP01 สำหรับเทียบ PO และ Item",
-            ["RP01 16.10", "RP01 22.00"],
-            key="hist_po_rp01_source",
-            on_change=_autosave_current_report,
-        )
-        po_col1, po_col2 = st.columns(2, gap="small")
-        with po_col1:
-            st.text_area(
-                "PO เลื่อนส่ง (หนึ่ง PO ต่อบรรทัด)",
-                key="hist_delayed_po_input",
-                height=110,
-                placeholder="ตัวอย่าง:\n5011110177\n5011110673",
+    # จองตำแหน่งตามลำดับบนหน้าจอ: รายงานอยู่บน ช่องวาง PO อยู่ล่างสุด
+    report_area = st.container()
+    po_area = st.container()
+
+    # คำนวณจาก PO ก่อน เพื่อให้ยอดในรายงานเป็นค่าล่าสุด
+    # (ต้องตั้งค่า hist_delayed / hist_not_po ก่อนสร้างช่องกรอกตัวเลข)
+    with po_area:
+        with st.expander("📋 วาง PO สำหรับคำนวณเลื่อนส่งและ Reject", expanded=False):
+            st.caption("ใส่ PO สำหรับเลื่อนส่ง และใส่รหัส Item สำหรับ Reject ระบบจะเทียบกับไฟล์ที่เลือกและจำรายการแยกตามวันที่")
+            source_name = st.selectbox(
+                "เลือก RP01 สำหรับเทียบ PO และ Item",
+                ["RP01 16.10", "RP01 22.00"],
+                key="hist_po_rp01_source",
                 on_change=_autosave_current_report,
             )
-        with po_col2:
-            st.text_area(
-                "Item สำหรับ Reject (หนึ่ง Item ต่อบรรทัด)",
-                key="hist_reject_item_input",
-                height=110,
-                placeholder="วางรหัส Item ที่ต้องตรวจ Reject",
-                on_change=_autosave_current_report,
-            )
-
-        rp01_source = uploaded_rp01_1610 if source_name == "RP01 16.10" else uploaded_rp01_2200
-        delayed_pos = st.session_state.get("hist_delayed_po_input", "")
-        reject_items = st.session_state.get("hist_reject_item_input", "")
-        lookup_changed = False
-        if rp01_source is None:
-            st.info(f"กรุณา Import {source_name} ก่อน ระบบจึงจะเทียบ PO ได้")
-        else:
-            if _po_values(delayed_pos):
-                try:
-                    delayed_value, delayed_missing = _lookup_delayed_pallets(rp01_source, delayed_pos)
-                    if st.session_state.get("hist_delayed") != delayed_value:
-                        st.session_state["hist_delayed"] = delayed_value
-                        lookup_changed = True
-                    delayed_count = len(_po_values(delayed_pos))
-                    st.caption(f"เลื่อนส่ง: {delayed_value:,} Pallets · พบ PO {delayed_count - len(delayed_missing)}/{delayed_count}")
-                    if delayed_missing:
-                        st.warning("PO เลื่อนส่งที่ไม่พบใน RP01: " + ", ".join(delayed_missing))
-                except Exception as exc:
-                    st.error(f"คำนวณเลื่อนส่งไม่สำเร็จ: {exc}")
-            else:
-                st.caption("ยังไม่ได้วาง PO เลื่อนส่ง · ใช้ยอดที่บันทึกไว้หรือกรอกยอดเองในตัวแก้ไขด้านล่าง")
-
-            if _po_values(reject_items):
-                if uploaded_rp03 is None:
-                    st.info("กรุณา Import RP03 เพื่อคำนวณ Reject")
-                else:
-                    try:
-                        reject_value, reject_missing, reject_invalid = _lookup_reject_pallets(
-                            rp01_source, uploaded_rp03, reject_items
-                        )
-                        if st.session_state.get("hist_not_po") != reject_value:
-                            st.session_state["hist_not_po"] = reject_value
-                            lookup_changed = True
-                        reject_count = len(_po_values(reject_items))
-                        st.caption(f"Reject: {_format_quantity(reject_value)} Pallets · พบ Item {reject_count - len(reject_missing)}/{reject_count}")
-                        if reject_missing:
-                            st.warning("Item Reject ที่ไม่พบใน RP01: " + ", ".join(reject_missing))
-                        if reject_invalid:
-                            st.warning("มี Item ที่ไม่มีค่า TI/HI สำหรับคำนวณ หรือมี TI/HI หลายชุด: " + ", ".join(reject_invalid))
-                    except Exception as exc:
-                        st.error(f"คำนวณ Reject ไม่สำเร็จ: {exc}")
-            else:
-                st.caption("ยังไม่ได้วาง Item Reject · ใช้ยอดที่บันทึกไว้หรือกรอกยอดเองในตัวแก้ไขด้านล่าง")
-        if lookup_changed:
-            _autosave_current_report()
-
-    hist_inv = st.session_state.get("hist_inv", 6126)
-    hist_total_recv = st.session_state.get("hist_total_recv", 5904)
-    hist_complete = st.session_state.get("hist_complete", 5722)
-    hist_extra = st.session_state.get("hist_extra", 138)
-    hist_extra_chart = 0 if hist_extra is None else hist_extra
-    hist_extra_label = "ตรวจสอบคีย์" if hist_extra is None else f"{hist_extra:,}"
-    hist_delayed = st.session_state.get("hist_delayed", 0)
-    hist_not_po = st.session_state.get("hist_not_po", 73)
-    hist_not_billed = st.session_state.get("hist_not_billed", 250)
-
-    hist_not_recv = hist_not_po + hist_not_billed
-    hist_pct_not_recv = (
-        (hist_not_recv / hist_total_recv * 100) if hist_total_recv > 0 else 0
-    )
-    # RP03 Total Case Qty includes off-cycle rows. Subtract that subset to get
-    # the regular Complete amount, then add the two parts for the overall total.
-    hist_complete_base = max(0, hist_complete - hist_extra_chart)
-    hist_complete_base_label = "ตรวจสอบคีย์" if hist_extra is None else f"{hist_complete_base:,}"
-    hist_complete_all = hist_complete_base + hist_extra_chart
-    hist_complete_all_label = f"{hist_complete_all:,}"
-
-    st.markdown(
-        "<style>" + HISTORY_CSS + "</style>"
-        '<div class="history-theme" aria-hidden="true"></div>',
-        unsafe_allow_html=True,
-    )
-
-    st.markdown(
-        f"""
-        <div class="focus-grid">
-            <div class="focus-card status-complete">
-                <div class="focus-label">📦 งาน Complete รวมทั้งหมด</div>
-                <div class="focus-value">{hist_complete_all_label} <span>Pallets</span></div>
-                <div class="focus-unit">ยอด Complete ปกติ + งานนอกรอบ จาก RP03</div>
-            </div>
-            <div class="focus-card alert">
-                <div class="focus-label">🌙 งานไม่ได้รับทั้งหมด</div>
-                <div class="focus-value"><span class="focus-number">{hist_not_recv:,}</span> <span>Pallets</span></div>
-                <div class="focus-unit">รวม Reject / ส่งไม่ครบ PO และยังไม่ยื่นบิล</div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    st.markdown(
-        '<div class="section-title">ตารางสรุปรายงาน</div>', unsafe_allow_html=True
-    )
-    hist_report_values = [
-        ("group", "ภาพรวมยอดประมาณการและงานรับ"),
-        ("ประมาณการรับ (Inventory)", f"{hist_inv:,}", False),
-        ("งานรับทั้งหมด (ประมาณการรับ)", f"{hist_total_recv:,}", False),
-        ("group", "งาน Complete"),
-        ("งาน Complete ทั้งหมด(Total Case Qty)", hist_complete_all_label, False),
-        ("งาน Complete จาก RP03 (หักงานนอกรอบแล้ว)", hist_complete_base_label, False),
-        ("งานนอกรอบ Complete (ส่วนย่อย RP03)", hist_extra_label, False),
-        ("group", "งานค้างส่ง"),
-        ("งานไม่ได้รับ (%)", f"{hist_pct_not_recv:.2f}%", True),
-        ("เลื่อนส่ง", _format_quantity(hist_delayed), False),
-        ("Reject / ส่งไม่ครบตาม PO", _format_quantity(hist_not_po), False),
-        ("ยังไม่ยื่นบิล", f"{hist_not_billed:,}", False),
-        ("งานไม่ได้รับทั้งหมด", f"{hist_not_recv:,}", True),
-    ]
-    st.markdown(
-        report_table(
-            "สรุปงานรับและงานค้างส่ง ประจำวันที่",
-            hist_date.strftime("%d/%m/%Y"),
-            "(00.00-22.00 น.)",
-            hist_report_values,
-            6,
-            compact=True,
-        ),
-        unsafe_allow_html=True,
-    )
-
-    st.markdown('<div class="section-title">กราฟสรุปภาพรวม</div>', unsafe_allow_html=True)
-    col_chart1, col_chart2 = st.columns([1.35, 1], gap="small")
-    with col_chart1:
-        with st.container(key="card_hist_tube"):
-            chart_card_title(
-                "📊 เปรียบเทียบยอดรับและงาน Complete",
-                "Complete ปกติ = RP03 Total Case Qty − งานนอกรอบ · เทียบกับ RP01 16.10",
-            )
-            st.plotly_chart(
-                metric_bar_3d_chart(
-                    ["งานรับทั้งหมด RP01", "Complete หลังหักนอกรอบ", "งานนอกรอบ"],
-                    [hist_total_recv, hist_complete_base, hist_extra_chart],
-                    reference=hist_total_recv,
-                    height=250,
-                    palette=["#29476d", "#3d78bd", "#83a9d4"],
-                ),
-                use_container_width=True,
-            )
-    with col_chart2:
-        with st.container(key="card_hist_radial"):
-            chart_card_title(
-                "🚨 งานไม่ได้รับทั้งหมด · สัดส่วน",
-                f"เลื่อนส่ง {_format_quantity(hist_delayed)} Pallets แสดงแยกจากยอดนี้",
-            )
-            st.plotly_chart(
-                pending_donut_chart(
-                    hist_not_billed,
-                    hist_not_po,
-                    hist_not_recv,
-                    height=250,
-                ),
-                use_container_width=True,
-            )
-
-    with st.expander("✏️ ปรับปรุงข้อมูลสรุปงานรับและงานค้างส่ง(ย้อนหลัง)", expanded=False):
-        hc1, hc2, hc3, hc4 = st.columns(4, gap="small")
-        with hc1:
-            hist_inv = st.number_input(
-                "ประมาณการรับ (Inventory)", value=hist_inv, step=1, key="hist_inv", on_change=_autosave_current_report
-            )
-            hist_total_recv = st.number_input(
-                "งานรับทั้งหมด (ประมาณการรับ)", value=hist_total_recv, step=1, key="hist_total_recv", on_change=_autosave_current_report
-            )
-        with hc2:
-            hist_complete = st.number_input(
-                "งาน Complete ทั้งหมด(Total Case Qty)", value=hist_complete, step=1, key="hist_complete", on_change=_autosave_current_report
-            )
-            if hist_extra is not None:
-                hist_extra = st.number_input(
-                    "งานนอกรอบ Complete", value=hist_extra, step=1, key="hist_extra", on_change=_autosave_current_report
+            po_col1, po_col2 = st.columns(2, gap="small")
+            with po_col1:
+                st.text_area(
+                    "PO เลื่อนส่ง (หนึ่ง PO ต่อบรรทัด)",
+                    key="hist_delayed_po_input",
+                    height=110,
+                    placeholder="ตัวอย่าง:\n5011110177\n5011110673",
+                    on_change=_autosave_current_report,
                 )
+            with po_col2:
+                st.text_area(
+                    "Item สำหรับ Reject (หนึ่ง Item ต่อบรรทัด)",
+                    key="hist_reject_item_input",
+                    height=110,
+                    placeholder="วางรหัส Item ที่ต้องตรวจ Reject",
+                    on_change=_autosave_current_report,
+                )
+
+            rp01_source = uploaded_rp01_1610 if source_name == "RP01 16.10" else uploaded_rp01_2200
+            delayed_pos = st.session_state.get("hist_delayed_po_input", "")
+            reject_items = st.session_state.get("hist_reject_item_input", "")
+            lookup_changed = False
+            if rp01_source is None:
+                st.info(f"กรุณา Import {source_name} ก่อน ระบบจึงจะเทียบ PO ได้")
             else:
-                st.caption("งานนอกรอบยังไม่แสดงยอดจนกว่าจะจับคู่คีย์ RP01/RP03 ได้")
-        with hc3:
-            hist_delayed = st.number_input(
-                "เลื่อนส่ง (Pallets)", value=float(hist_delayed), step=1.0, key="hist_delayed", on_change=_autosave_current_report
-            )
-            hist_not_po = st.number_input(
-                "Reject / ส่งไม่ครบตาม PO (Pallets)", value=math.ceil(float(hist_not_po)), step=1, key="hist_not_po", on_change=_autosave_current_report
-            )
-        with hc4:
-            hist_not_billed = st.number_input(
-                "ยังไม่ยื่นบิล", value=hist_not_billed, step=1, key="hist_not_billed", on_change=_autosave_current_report
-            )
-        if st.session_state.get("_autosaved_at"):
-            st.caption(f"จำข้อมูลล่าสุดอัตโนมัติ · {st.session_state['_autosaved_at']}")
+                if _po_values(delayed_pos):
+                    try:
+                        delayed_value, delayed_missing = _lookup_delayed_pallets(rp01_source, delayed_pos)
+                        if st.session_state.get("hist_delayed") != delayed_value:
+                            st.session_state["hist_delayed"] = delayed_value
+                            lookup_changed = True
+                        delayed_count = len(_po_values(delayed_pos))
+                        st.caption(f"เลื่อนส่ง: {delayed_value:,} Pallets · พบ PO {delayed_count - len(delayed_missing)}/{delayed_count}")
+                        if delayed_missing:
+                            st.warning("PO เลื่อนส่งที่ไม่พบใน RP01: " + ", ".join(delayed_missing))
+                    except Exception as exc:
+                        st.error(f"คำนวณเลื่อนส่งไม่สำเร็จ: {exc}")
+                else:
+                    st.caption("ยังไม่ได้วาง PO เลื่อนส่ง · ใช้ยอดที่บันทึกไว้หรือกรอกยอดเองในตัวแก้ไขด้านล่าง")
+
+                if _po_values(reject_items):
+                    if uploaded_rp03 is None:
+                        st.info("กรุณา Import RP03 เพื่อคำนวณ Reject")
+                    else:
+                        try:
+                            reject_value, reject_missing, reject_invalid = _lookup_reject_pallets(
+                                rp01_source, uploaded_rp03, reject_items
+                            )
+                            if st.session_state.get("hist_not_po") != reject_value:
+                                st.session_state["hist_not_po"] = reject_value
+                                lookup_changed = True
+                            reject_count = len(_po_values(reject_items))
+                            st.caption(f"Reject: {_format_quantity(reject_value)} Pallets · พบ Item {reject_count - len(reject_missing)}/{reject_count}")
+                            if reject_missing:
+                                st.warning("Item Reject ที่ไม่พบใน RP01: " + ", ".join(reject_missing))
+                            if reject_invalid:
+                                st.warning("มี Item ที่ไม่มีค่า TI/HI สำหรับคำนวณ หรือมี TI/HI หลายชุด: " + ", ".join(reject_invalid))
+                        except Exception as exc:
+                            st.error(f"คำนวณ Reject ไม่สำเร็จ: {exc}")
+                else:
+                    st.caption("ยังไม่ได้วาง Item Reject · ใช้ยอดที่บันทึกไว้หรือกรอกยอดเองในตัวแก้ไขด้านล่าง")
+            if lookup_changed:
+                _autosave_current_report()
+
+    with report_area:
+        hist_inv = st.session_state.get("hist_inv", 6126)
+        hist_total_recv = st.session_state.get("hist_total_recv", 5904)
+        hist_complete = st.session_state.get("hist_complete", 5722)
+        hist_extra = st.session_state.get("hist_extra", 138)
+        hist_extra_chart = 0 if hist_extra is None else hist_extra
+        hist_extra_label = "ตรวจสอบคีย์" if hist_extra is None else f"{hist_extra:,}"
+        hist_delayed = st.session_state.get("hist_delayed", 0)
+        hist_not_po = st.session_state.get("hist_not_po", 73)
+        hist_not_billed = st.session_state.get("hist_not_billed", 250)
+
+        hist_not_recv = hist_not_po + hist_not_billed
+        hist_pct_not_recv = (
+            (hist_not_recv / hist_total_recv * 100) if hist_total_recv > 0 else 0
+        )
+        # RP03 Total Case Qty includes off-cycle rows. Subtract that subset to get
+        # the regular Complete amount, then add the two parts for the overall total.
+        hist_complete_base = max(0, hist_complete - hist_extra_chart)
+        hist_complete_base_label = "ตรวจสอบคีย์" if hist_extra is None else f"{hist_complete_base:,}"
+        hist_complete_all = hist_complete_base + hist_extra_chart
+        hist_complete_all_label = f"{hist_complete_all:,}"
+
+        st.markdown(
+            "<style>" + HISTORY_CSS + "</style>"
+            '<div class="history-theme" aria-hidden="true"></div>',
+            unsafe_allow_html=True,
+        )
+
+        st.markdown(
+            f"""
+            <div class="focus-grid">
+                <div class="focus-card status-complete">
+                    <div class="focus-label">📦 งาน Complete รวมทั้งหมด</div>
+                    <div class="focus-value">{hist_complete_all_label} <span>Pallets</span></div>
+                    <div class="focus-unit">ยอด Complete ปกติ + งานนอกรอบ จาก RP03</div>
+                </div>
+                <div class="focus-card alert">
+                    <div class="focus-label">🌙 งานไม่ได้รับทั้งหมด</div>
+                    <div class="focus-value"><span class="focus-number">{hist_not_recv:,}</span> <span>Pallets</span></div>
+                    <div class="focus-unit">รวม Reject / ส่งไม่ครบ PO และยังไม่ยื่นบิล</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        st.markdown(
+            '<div class="section-title">ตารางสรุปรายงาน</div>', unsafe_allow_html=True
+        )
+        hist_report_values = [
+            ("group", "ภาพรวมยอดประมาณการและงานรับ"),
+            ("ประมาณการรับ (Inventory)", f"{hist_inv:,}", False),
+            ("งานรับทั้งหมด (ประมาณการรับ)", f"{hist_total_recv:,}", False),
+            ("group", "งาน Complete"),
+            ("งาน Complete ทั้งหมด(Total Case Qty)", hist_complete_all_label, False),
+            ("งาน Complete จาก RP03 (หักงานนอกรอบแล้ว)", hist_complete_base_label, False),
+            ("งานนอกรอบ Complete (ส่วนย่อย RP03)", hist_extra_label, False),
+            ("group", "งานค้างส่ง"),
+            ("งานไม่ได้รับ (%)", f"{hist_pct_not_recv:.2f}%", True),
+            ("เลื่อนส่ง", _format_quantity(hist_delayed), False),
+            ("Reject / ส่งไม่ครบตาม PO", _format_quantity(hist_not_po), False),
+            ("ยังไม่ยื่นบิล", f"{hist_not_billed:,}", False),
+            ("งานไม่ได้รับทั้งหมด", f"{hist_not_recv:,}", True),
+        ]
+        st.markdown(
+            report_table(
+                "สรุปงานรับและงานค้างส่ง ประจำวันที่",
+                hist_date.strftime("%d/%m/%Y"),
+                "(00.00-22.00 น.)",
+                hist_report_values,
+                6,
+                compact=True,
+            ),
+            unsafe_allow_html=True,
+        )
+
+        st.markdown('<div class="section-title">กราฟสรุปภาพรวม</div>', unsafe_allow_html=True)
+        col_chart1, col_chart2 = st.columns([1.35, 1], gap="small")
+        with col_chart1:
+            with st.container(key="card_hist_tube"):
+                chart_card_title(
+                    "📊 เปรียบเทียบยอดรับและงาน Complete",
+                    "Complete ปกติ = RP03 Total Case Qty − งานนอกรอบ · เทียบกับ RP01 16.10",
+                )
+                st.plotly_chart(
+                    metric_bar_3d_chart(
+                        ["งานรับทั้งหมด RP01", "Complete หลังหักนอกรอบ", "งานนอกรอบ"],
+                        [hist_total_recv, hist_complete_base, hist_extra_chart],
+                        reference=hist_total_recv,
+                        height=250,
+                        palette=["#29476d", "#3d78bd", "#83a9d4"],
+                    ),
+                    use_container_width=True,
+                )
+        with col_chart2:
+            with st.container(key="card_hist_radial"):
+                chart_card_title(
+                    "🚨 งานไม่ได้รับทั้งหมด · สัดส่วน",
+                    f"เลื่อนส่ง {_format_quantity(hist_delayed)} Pallets แสดงแยกจากยอดนี้",
+                )
+                st.plotly_chart(
+                    pending_donut_chart(
+                        hist_not_billed,
+                        hist_not_po,
+                        hist_not_recv,
+                        height=250,
+                    ),
+                    use_container_width=True,
+                )
+
+        with st.expander("✏️ ปรับปรุงข้อมูลสรุปงานรับและงานค้างส่ง(ย้อนหลัง)", expanded=False):
+            hc1, hc2, hc3, hc4 = st.columns(4, gap="small")
+            with hc1:
+                hist_inv = st.number_input(
+                    "ประมาณการรับ (Inventory)", value=hist_inv, step=1, key="hist_inv", on_change=_autosave_current_report
+                )
+                hist_total_recv = st.number_input(
+                    "งานรับทั้งหมด (ประมาณการรับ)", value=hist_total_recv, step=1, key="hist_total_recv", on_change=_autosave_current_report
+                )
+            with hc2:
+                hist_complete = st.number_input(
+                    "งาน Complete ทั้งหมด(Total Case Qty)", value=hist_complete, step=1, key="hist_complete", on_change=_autosave_current_report
+                )
+                if hist_extra is not None:
+                    hist_extra = st.number_input(
+                        "งานนอกรอบ Complete", value=hist_extra, step=1, key="hist_extra", on_change=_autosave_current_report
+                    )
+                else:
+                    st.caption("งานนอกรอบยังไม่แสดงยอดจนกว่าจะจับคู่คีย์ RP01/RP03 ได้")
+            with hc3:
+                hist_delayed = st.number_input(
+                    "เลื่อนส่ง (Pallets)", value=float(hist_delayed), step=1.0, key="hist_delayed", on_change=_autosave_current_report
+                )
+                hist_not_po = st.number_input(
+                    "Reject / ส่งไม่ครบตาม PO (Pallets)", value=math.ceil(float(hist_not_po)), step=1, key="hist_not_po", on_change=_autosave_current_report
+                )
+            with hc4:
+                hist_not_billed = st.number_input(
+                    "ยังไม่ยื่นบิล", value=hist_not_billed, step=1, key="hist_not_billed", on_change=_autosave_current_report
+                )
+            if st.session_state.get("_autosaved_at"):
+                st.caption(f"จำข้อมูลล่าสุดอัตโนมัติ · {st.session_state['_autosaved_at']}")
 
 # =========================================================================
 # โหมดพรีเซนต์: รวมหน้า 1 (ย้อนหลัง) + หน้า 2 (กะเช้า) ไว้ในหน้าเดียว
