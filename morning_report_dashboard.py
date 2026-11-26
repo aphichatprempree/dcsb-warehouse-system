@@ -430,6 +430,249 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+# =========================================================================
+# ระบบ Login + จัดการ User / Password (ผู้ใช้เริ่มต้น DCSB / w501)
+# ข้อมูลผู้ใช้เก็บในไฟล์ users.json ข้างไฟล์นี้ · ลืมรหัสทุกบัญชี: ลบ users.json แล้วรันใหม่
+# =========================================================================
+import hmac
+import secrets
+import time as _time
+
+USER_STORE_PATH = Path(__file__).with_name("users.json")
+DEFAULT_USERS = {"DCSB": "w501"}
+MIN_PASSWORD_LENGTH = 4
+USERNAME_PATTERN = re.compile(r"^\S{2,32}$")
+_ITERATIONS = 200_000
+_SESSION_KEY = "auth_user"
+_FLASH_KEY = "_auth_flash"
+
+
+# =========================================================================
+# เก็บ / อ่าน / ตรวจรหัสผ่าน
+# =========================================================================
+def _hash_password(password, salt=None):
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), bytes.fromhex(salt), _ITERATIONS
+    )
+    return {"salt": salt, "hash": digest.hex()}
+
+
+def _verify_password(password, record):
+    try:
+        expected = _hash_password(password or "", record["salt"])["hash"]
+        return hmac.compare_digest(expected, record["hash"])
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def save_users(users):
+    temp_path = USER_STORE_PATH.with_suffix(".json.tmp")
+    with temp_path.open("w", encoding="utf-8") as stream:
+        json.dump({"users": users}, stream, ensure_ascii=False, indent=2)
+    temp_path.replace(USER_STORE_PATH)
+
+
+def load_users():
+    if not USER_STORE_PATH.exists():
+        users = {name: _hash_password(pw) for name, pw in DEFAULT_USERS.items()}
+        save_users(users)
+        return users
+    try:
+        with USER_STORE_PATH.open("r", encoding="utf-8") as stream:
+            users = json.load(stream).get("users")
+        if isinstance(users, dict) and users:
+            return users
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    # ไฟล์เสีย: ไม่รีเซ็ตเป็นรหัสเริ่มต้นเอง เพื่อไม่ให้ใครเข้าได้ด้วย w501 โดยไม่ตั้งใจ
+    st.error(
+        f"ไฟล์ผู้ใช้ {USER_STORE_PATH.name} เสียหาย · "
+        "ลบไฟล์นี้แล้วรันใหม่เพื่อกลับไปใช้ผู้ใช้เริ่มต้น"
+    )
+    st.stop()
+
+
+def _find_user(users, name):
+    """หา User แบบไม่สนตัวพิมพ์เล็ก/ใหญ่ (รหัสผ่านยังสนตัวพิมพ์)"""
+    key = str(name or "").strip().casefold()
+    return next((u for u in users if u.casefold() == key), None)
+
+
+def _username_error(users, name, ignore=None):
+    if not USERNAME_PATTERN.match(name):
+        return "ชื่อผู้ใช้ต้องยาว 2–32 ตัวอักษร และไม่มีช่องว่าง"
+    existing = _find_user(users, name)
+    if existing is not None and existing != ignore:
+        return f"มีผู้ใช้ชื่อ {existing} อยู่แล้ว"
+    return None
+
+
+def _password_error(password, confirm):
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return f"รหัสผ่านต้องยาวอย่างน้อย {MIN_PASSWORD_LENGTH} ตัวอักษร"
+    if password != confirm:
+        return "รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน"
+    return None
+
+
+def _flash(kind, message):
+    st.session_state[_FLASH_KEY] = (kind, message)
+    st.rerun()
+
+
+# =========================================================================
+# หน้า Login
+# =========================================================================
+LOGIN_CSS = """
+<style>
+[data-testid="stSidebar"], [data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"],
+[data-testid="stSidebarCollapsedControl"]:has(button[aria-label="Open sidebar"]),
+button[aria-label="Open sidebar"] { display:none !important; }
+.login-head { text-align:center; margin:9vh 0 14px; }
+.login-logo { width:62px; height:62px; margin:0 auto 10px; border-radius:18px; display:grid; place-items:center;
+  background:linear-gradient(145deg,#4a4dff,#2e8bff); border:2px solid #2a2cc9;
+  box-shadow:0 10px 20px rgba(58,61,255,.35), inset 2px 2px 4px rgba(255,255,255,.35); }
+.login-logo svg { width:34px; height:34px; }
+.login-title { color:#2d3650; font-size:1.35rem; font-weight:700; }
+.login-sub { color:#8590a6; font-size:.78rem; letter-spacing:.12em; }
+[data-testid="stForm"] { background:linear-gradient(145deg,#eef2f8,#e1e7f0); border:2px solid #5f77a6;
+  border-radius:22px; padding:1.2rem 1.3rem; box-shadow:0 12px 24px rgba(87,103,129,.16); }
+[data-testid="stFormSubmitButton"] > button { background:linear-gradient(135deg,#3a3dff,#2e8bff); color:#fff;
+  border:0; border-radius:14px; font-weight:600; box-shadow:0 8px 16px rgba(58,61,255,.28); }
+[data-testid="stFormSubmitButton"] > button:hover { color:#fff; filter:brightness(1.07); }
+</style>
+"""
+
+LOGO_SVG = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" '
+    'stroke-linejoin="round"><path d="M12 2.8 20 7v10l-8 4.2L4 17V7z"/><path d="M4 7l8 4.2L20 7"/>'
+    '<path d="M12 11.2v10"/></svg>'
+)
+
+
+def require_login():
+    """แสดงหน้า Login จนกว่าจะเข้าสู่ระบบสำเร็จ แล้วคืนชื่อผู้ใช้ที่ล็อกอินอยู่"""
+    users = load_users()
+    current = st.session_state.get(_SESSION_KEY)
+    if current in users:
+        return current
+    st.session_state.pop(_SESSION_KEY, None)  # ผู้ใช้ถูกลบ/เปลี่ยนชื่อไปแล้ว
+
+    st.markdown(LOGIN_CSS, unsafe_allow_html=True)
+    _, middle, _ = st.columns([1, 1.1, 1])
+    with middle:
+        st.markdown(
+            f'<div class="login-head"><div class="login-logo">{LOGO_SVG}</div>'
+            '<div class="login-title">DCSB Distribution Center</div>'
+            '<div class="login-sub">REPORT SYSTEM · กรุณาเข้าสู่ระบบ</div></div>',
+            unsafe_allow_html=True,
+        )
+        with st.form("login_form"):
+            username = st.text_input("ชื่อผู้ใช้ (User)")
+            password = st.text_input("รหัสผ่าน (Password)", type="password")
+            submitted = st.form_submit_button("🔐 เข้าสู่ระบบ", use_container_width=True)
+        if submitted:
+            key = _find_user(users, username)
+            if key is not None and _verify_password(password, users[key]):
+                st.session_state[_SESSION_KEY] = key
+                st.rerun()
+            _time.sleep(1)  # ชะลอการเดารหัสผ่าน
+            st.error("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง")
+    st.stop()
+
+
+# =========================================================================
+# แถบข้าง: ออกจากระบบ + จัดการ User / Password
+# =========================================================================
+def render_user_admin():
+    me = st.session_state.get(_SESSION_KEY)
+    sb = st.sidebar
+    sb.markdown('<div class="sb-label">บัญชีผู้ใช้</div>', unsafe_allow_html=True)
+    sb.caption(f"👤 เข้าสู่ระบบเป็น **{me}**")
+    if sb.button("🚪 ออกจากระบบ", key="auth_logout", use_container_width=True):
+        st.session_state.pop(_SESSION_KEY, None)
+        st.rerun()
+
+    with sb.expander("🔐 จัดการ User / Password", expanded=False):
+        flash = st.session_state.pop(_FLASH_KEY, None)
+        if flash:
+            getattr(st, flash[0])(flash[1])
+
+        users = load_users()
+        names = list(users)
+        st.caption(f"ผู้ใช้ทั้งหมด {len(names)} คน: " + ", ".join(names))
+        tab_edit, tab_add, tab_del = st.tabs(["แก้ไข", "เพิ่ม", "ลบ"])
+
+        # ---------- แก้ไขชื่อผู้ใช้ / รหัสผ่าน ----------
+        with tab_edit:
+            with st.form("auth_edit_form", clear_on_submit=True):
+                target = st.selectbox("เลือกผู้ใช้", names, index=names.index(me) if me in names else 0)
+                new_name = st.text_input("ชื่อผู้ใช้ใหม่", placeholder="เว้นว่างถ้าไม่เปลี่ยน")
+                new_pw = st.text_input("รหัสผ่านใหม่", type="password", placeholder="เว้นว่างถ้าไม่เปลี่ยน")
+                new_pw2 = st.text_input("ยืนยันรหัสผ่านใหม่", type="password")
+                my_pw = st.text_input(f"รหัสผ่านของคุณ ({me}) เพื่อยืนยัน", type="password")
+                if st.form_submit_button("💾 บันทึกการแก้ไข", use_container_width=True):
+                    new_name = new_name.strip()
+                    if not _verify_password(my_pw, users.get(me, {})):
+                        st.error("รหัสผ่านยืนยันของคุณไม่ถูกต้อง")
+                    elif not new_name and not new_pw:
+                        st.warning("ยังไม่ได้กรอกชื่อหรือรหัสผ่านใหม่")
+                    elif new_name and new_name != target and (err := _username_error(users, new_name, ignore=target)):
+                        st.error(err)
+                    elif new_pw and (err := _password_error(new_pw, new_pw2)):
+                        st.error(err)
+                    else:
+                        record = _hash_password(new_pw) if new_pw else users[target]
+                        final_name = new_name or target
+                        users = {(final_name if u == target else u): (record if u == target else r)
+                                 for u, r in users.items()}
+                        save_users(users)
+                        if target == me:
+                            st.session_state[_SESSION_KEY] = final_name
+                        _flash("success", f"แก้ไขผู้ใช้ {final_name} เรียบร้อย")
+
+        # ---------- เพิ่มผู้ใช้ ----------
+        with tab_add:
+            with st.form("auth_add_form", clear_on_submit=True):
+                add_name = st.text_input("ชื่อผู้ใช้")
+                add_pw = st.text_input("รหัสผ่าน", type="password")
+                add_pw2 = st.text_input("ยืนยันรหัสผ่าน", type="password")
+                my_pw = st.text_input(f"รหัสผ่านของคุณ ({me}) เพื่อยืนยัน", type="password")
+                if st.form_submit_button("➕ เพิ่มผู้ใช้", use_container_width=True):
+                    add_name = add_name.strip()
+                    if not _verify_password(my_pw, users.get(me, {})):
+                        st.error("รหัสผ่านยืนยันของคุณไม่ถูกต้อง")
+                    elif err := (_username_error(users, add_name) or _password_error(add_pw, add_pw2)):
+                        st.error(err)
+                    else:
+                        users[add_name] = _hash_password(add_pw)
+                        save_users(users)
+                        _flash("success", f"เพิ่มผู้ใช้ {add_name} เรียบร้อย")
+
+        # ---------- ลบผู้ใช้ ----------
+        with tab_del:
+            if len(names) <= 1:
+                st.info("ต้องมีผู้ใช้อย่างน้อย 1 คน จึงลบไม่ได้ · เพิ่มผู้ใช้ใหม่ก่อน")
+            else:
+                with st.form("auth_del_form", clear_on_submit=True):
+                    target = st.selectbox("เลือกผู้ใช้ที่จะลบ", names)
+                    my_pw = st.text_input(f"รหัสผ่านของคุณ ({me}) เพื่อยืนยัน", type="password")
+                    sure = st.checkbox("ยืนยันการลบ (ย้อนกลับไม่ได้)")
+                    if st.form_submit_button("🗑️ ลบผู้ใช้", use_container_width=True):
+                        if not _verify_password(my_pw, users.get(me, {})):
+                            st.error("รหัสผ่านยืนยันของคุณไม่ถูกต้อง")
+                        elif not sure:
+                            st.warning("กรุณาติ๊กยืนยันการลบก่อน")
+                        else:
+                            users.pop(target, None)
+                            save_users(users)
+                            if target == me:
+                                st.session_state.pop(_SESSION_KEY, None)
+                            _flash("success", f"ลบผู้ใช้ {target} เรียบร้อย")
+
+require_login()
+
 REPORT_STORE = _load_report_store()
 
 # ชุดสีโทนน้ำเงิน-เทาฟ้า ตามธีม Soft UI
@@ -1501,6 +1744,7 @@ st.sidebar.markdown(
     '<div class="sb-sub">REPORT SYSTEM</div></div></div>',
     unsafe_allow_html=True,
 )
+render_user_admin()
 st.sidebar.markdown('<div class="sb-label">เมนูรายงาน</div>', unsafe_allow_html=True)
 sheet_selection = st.sidebar.radio(
     "เลือกชีต:",
