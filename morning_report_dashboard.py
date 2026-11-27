@@ -600,8 +600,7 @@ _RM_MAX = 5  # จำได้สูงสุดกี่บัญชีต่�
 
 def remember_supported():
     try:
-        st.context.cookies
-        return True
+        return st.context.cookies is not None
     except Exception:
         return False
 
