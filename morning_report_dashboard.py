@@ -535,7 +535,8 @@ button[aria-label="Open sidebar"] { display:none !important; }
   box-shadow:0 10px 20px rgba(58,61,255,.35), inset 2px 2px 4px rgba(255,255,255,.35); }
 .login-logo svg { width:34px; height:34px; }
 .login-title { color:#2d3650; font-size:1.35rem; font-weight:700; }
-.login-sub { color:#8590a6; font-size:.78rem; letter-spacing:.12em; }
+.login-desc { color:#5b6b8c; font-size:.9rem; line-height:1.5; margin:4px 0 6px; }
+.login-sub { color:#8590a6; font-size:.82rem; }
 [data-testid="stForm"] { background:linear-gradient(145deg,#eef2f8,#e1e7f0); border:2px solid #5f77a6;
   border-radius:22px; padding:1.2rem 1.3rem; box-shadow:0 12px 24px rgba(87,103,129,.16); }
 [data-testid="stFormSubmitButton"] > button { background:linear-gradient(135deg,#3a3dff,#2e8bff); color:#fff;
@@ -758,8 +759,9 @@ def require_login():
     with middle:
         st.markdown(
             f'<div class="login-head"><div class="login-logo">{LOGO_SVG}</div>'
-            '<div class="login-title">DCSB Distribution Center</div>'
-            '<div class="login-sub">REPORT SYSTEM · กรุณาเข้าสู่ระบบ</div></div>',
+            '<div class="login-title">รายงานสถานการณ์การรับสินค้า</div>'
+            '<div class="login-desc">สรุปงานรับ · งานค้างส่ง · สถานการณ์กะเช้า<br>ศูนย์กระจายสินค้า DCSB</div>'
+            '<div class="login-sub">🔒 กรุณาเข้าสู่ระบบเพื่อใช้งาน</div></div>',
             unsafe_allow_html=True,
         )
         show_idle_notice()
