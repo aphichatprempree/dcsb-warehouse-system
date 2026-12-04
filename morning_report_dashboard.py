@@ -1715,11 +1715,11 @@ body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys
 
 # --- Sidebar เมนูเลือกชีตรายงาน ---
 NAV = [
-    "สรุปงานรับและงานค้างส่ง(ย้อนหลัง)",
-    "สถานการณ์การรับ(กะเช้าปัจจุบัน)",
+    "สรุปงานรับและงานค้างส่ง(Night)",
+    "สถานการณ์การรับ(Morning)",
 ]
 NAV_ICON = {NAV[0]: "🌙", NAV[1]: "☀️"}
-NAV_SHORT = {NAV[0]: "ย้อนหลัง", NAV[1]: "กะเช้า"}
+NAV_SHORT = {NAV[0]: "Night", NAV[1]: "Mornig"}
 
 st.sidebar.markdown(
     '<div class="sb-brand"><div class="sb-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7v10l-8 4.2L4 17V7z"/><path d="M4 7l8 4.2L20 7"/><path d="M12 11.2v10"/><path d="M8 4.9 16 9.1" stroke-opacity=".6"/></svg></div><div>'
@@ -1859,7 +1859,7 @@ def _sync_page(page_id, files, date_slot):
         with date_slot.container():
             st.markdown('<div class="sb-label">วันที่รายงาน</div>', unsafe_allow_html=True)
             chosen_date = st.date_input(
-                "ประจำวันที่ (ย้อนหลัง)", value=st.session_state["h_date_input"], key="h_date_input"
+                "ประจำวันที่ (Night)", value=st.session_state["h_date_input"], key="h_date_input"
             )
         selected_report_date = chosen_date.strftime("%Y-%m-%d")
         record = _get_report_record(selected_report_date, page="history")
