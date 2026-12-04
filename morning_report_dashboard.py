@@ -1719,7 +1719,7 @@ NAV = [
     "สถานการณ์การรับ(Morning)",
 ]
 NAV_ICON = {NAV[0]: "🌙", NAV[1]: "☀️"}
-NAV_SHORT = {NAV[0]: "Night", NAV[1]: "Mornig"}
+NAV_SHORT = {NAV[0]: "Night", NAV[1]: "Morning"}
 
 st.sidebar.markdown(
     '<div class="sb-brand"><div class="sb-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7v10l-8 4.2L4 17V7z"/><path d="M4 7l8 4.2L20 7"/><path d="M12 11.2v10"/><path d="M8 4.9 16 9.1" stroke-opacity=".6"/></svg></div><div>'
@@ -1783,7 +1783,7 @@ def _render_upload_section(page_id, visible):
 # populated after reading the uploads, but remains visually above the importers.
 report_date_slot = st.sidebar.empty()
 st.sidebar.markdown('<div class="sb-label">Import ไฟล์</div>', unsafe_allow_html=True)
-IMPORT_NAMES = {"history": "🕘  \Night", "nmorning": "🌅  \Morning"}
+IMPORT_NAMES = {"history": "🕘  \nNight", "morning": "🌅  \nMorning"}
 # key แยกตามหน้า: เปลี่ยนหน้ารายงานแล้วปุ่ม Import จะเลือกหน้านั้นให้
 import_pick = st.sidebar.radio(
     "Import ของหน้า", list(IMPORT_NAMES), index=list(IMPORT_NAMES).index(_page_id),
@@ -1926,7 +1926,7 @@ for warning in report_date_warnings:
 # =========================================================================
 # ชีตที่ 1: สถานการณ์การรับ (กะเช้าปัจจุบัน)
 # =========================================================================
-if sheet_selection == "สถานการณ์การรับ(กะเช้าปัจจุบัน)":
+if sheet_selection == NAV[1]:
     inv_all = st.session_state.get("inv_all", 6058)
     night_received = st.session_state.get("night_received", 4240)
     morning_received = st.session_state.get("morning_received", 1818)
