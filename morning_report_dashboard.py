@@ -1,5 +1,6 @@
 import json
 import hashlib
+import html
 import math
 import re
 from pathlib import Path
@@ -552,7 +553,6 @@ LOGO_SVG = (
 )
 
 
-
 # ---------- ออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน ----------
 IDLE_TIMEOUT_SECONDS = 60 * 60  # 1 ชั่วโมง (แก้ตัวเลขนี้เพื่อเปลี่ยนเวลา)
 _IDLE_KEY = "_auth_last_activity"
@@ -791,16 +791,26 @@ def require_login():
 def render_user_admin():
     me = st.session_state.get(_SESSION_KEY)
     sb = st.sidebar
-    sb.markdown('<div class="sb-label">บัญชีผู้ใช้</div>', unsafe_allow_html=True)
-    sb.caption(f"👤 เข้าสู่ระบบเป็น **{me}**")
-    if sb.button("🚪 ออกจากระบบ", key="auth_logout", use_container_width=True):
-        st.session_state.pop(_SESSION_KEY, None)
-        st.rerun()
+    sb.markdown(f'<div class="sb-label">ระบบ · 👤 {html.escape(str(me))}</div>', unsafe_allow_html=True)
+    is_open = st.session_state.get("_show_user_admin", False)
+    with sb.container(key="sys_tiles"):
+        col_user, col_out = st.columns(2)
+        with col_user.container(key="sys_user_on" if is_open else "sys_user"):
+            if st.button("🔐  \nUser / Password", key="user_admin_toggle", use_container_width=True):
+                st.session_state["_show_user_admin"] = not is_open
+                st.rerun()
+        with col_out.container(key="sys_logout"):
+            if st.button("🚪  \nออกจากระบบ", key="auth_logout", use_container_width=True):
+                st.session_state.pop(_SESSION_KEY, None)
+                st.session_state.pop("_show_user_admin", None)
+                st.rerun()
     with sb:
         idle_watch()
         write_remember_cookie()
 
-    with sb.expander("🔐 จัดการ User / Password", expanded=False):
+    if not is_open:
+        return
+    with sb.container(border=True):
         flash = st.session_state.pop(_FLASH_KEY, None)
         if flash:
             getattr(st, flash[0])(flash[1])
@@ -1660,85 +1670,9 @@ def chart_card_title(title, sub=""):
 
 
 # =========================================================================
-# โหมดพรีเซนต์: รวมหน้า 1 + หน้า 2 เป็น HTML หน้าเดียว
+# ส่วนช่วยแสดงผลรายงาน
 # (ใช้ HTML ชุดเดียวกันทั้งพรีวิวในแอปและไฟล์ที่ดาวน์โหลด)
 # =========================================================================
-MORNING_ACCENTS = ["#83c89d", "#8eb7df", "#aa94d0", "#f1bd69", "#e789a9", "#efd479", "#e99c82"]
-
-DECK_CSS = """
-html, body { margin:0; background:#e9eef5; overflow-x:hidden; }
-*, *::before, *::after { box-sizing:border-box; }
-.deck, .slide, .chart-grid { width:100%; }
-body { padding:12px; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-.deck { max-width:1600px; margin:0 auto; display:flex; flex-direction:column; gap:18px; }
-.slide { border-radius:28px; padding:14px 20px 18px; box-shadow:0 2px 6px rgba(43,57,78,.08),0 14px 30px rgba(43,57,78,.10); }
-.slide.theme-hist { background:linear-gradient(145deg,#f4f8ff 0%,#e9f1fc 55%,#f8faff 100%); border:1px solid #c6d7ec; }
-.slide.theme-morn { background:linear-gradient(145deg,#fffdf9,#fff6ed 58%,#fffaf2); border:1px solid #efd6c0; }
-.chart-grid { display:grid; grid-template-columns:1.35fr 1fr; gap:10px; }
-.chart-grid > * { min-width:0; overflow:hidden; }
-.report-wrap, .report-grid { max-width:100%; }
-.toolbar { max-width:1600px; margin:0 auto 10px; display:flex; justify-content:flex-end; }
-.toolbar button { font-family:inherit; font-size:.8rem; font-weight:600; color:#2d3650; background:#fff; border:1px solid #9aaccb; border-radius:10px; padding:6px 14px; cursor:pointer; }
-.toolbar button:hover { background:#eef2f8; }
-@media (max-width:900px) { .chart-grid { grid-template-columns:1fr; } }
-@media print {
-    html, body { background:#fff; }
-    body { padding:0; }
-    .no-print { display:none !important; }
-    .slide { break-inside:avoid; box-shadow:none; }
-    .focus-card:hover, .report-cell:hover, [class*="st-key-card"]:hover { transform:none; }
-}
-"""
-
-
-def _scope_rules(css, scope):
-    """Prefix every one-line CSS rule with a scope selector (comments are kept as-is)."""
-    out = []
-    for line in css.splitlines():
-        stripped = line.strip()
-        if "{" in stripped and not stripped.startswith("/*"):
-            selector, rest = stripped.split("{", 1)
-            line = f"{scope} {selector.strip()} {{{rest}"
-        out.append(line)
-    return "\n".join(out)
-
-
-def _deck_css():
-    """Page CSS re-scoped so the blue history theme and the warm morning theme can share one page."""
-    hist = HISTORY_CSS.replace("body:has(.history-theme)", ".theme-hist")
-    morn = MORNING_THEME_CSS.replace("body:has(.morning-theme)", ".theme-morn")
-    morn_compact = _scope_rules(MORNING_COMPACT_CSS, ".theme-morn")
-    return "\n".join([BASE_CSS, hist, morn, morn_compact, DECK_CSS])
-
-
-@st.cache_resource(show_spinner=False)
-def _plotly_js():
-    from plotly.offline import get_plotlyjs
-
-    return get_plotlyjs()
-
-
-def _fig_html(fig):
-    return fig.to_html(
-        full_html=False,
-        include_plotlyjs=False,
-        default_width="100%",
-        config={"displayModeBar": False, "responsive": True},
-    )
-
-
-def _chart_card_html(key, title, sub, fig):
-    return (
-        f'<div class="st-key-card_{key}"><div class="chart-title">{title}</div>'
-        f'<div class="chart-sub">{sub}</div>{_fig_html(fig)}</div>'
-    )
-
-
-def _focus_card_html(css_class, label, value_html, unit):
-    return (
-        f'<div class="focus-card {css_class}"><div class="focus-label">{label}</div>'
-        f'<div class="focus-value">{value_html}</div><div class="focus-unit">{unit}</div></div>'
-    )
 
 
 def _hero_html(sheet_name, date_text=""):
@@ -1755,194 +1689,37 @@ def _hero_html(sheet_name, date_text=""):
     )
 
 
-def _history_report_numbers():
-    """Page-1 figures, calculated exactly as the history page does."""
-    ss = st.session_state
-    values = {key: ss.get(key, default) for key, default in REPORT_DEFAULTS.items()}
-    extra = values["hist_extra"]
-    extra_chart = 0 if extra is None else extra
-    not_recv = values["hist_not_po"] + values["hist_not_billed"]
-    complete_base = max(0, values["hist_complete"] - extra_chart)
-    values.update(
-        extra_chart=extra_chart,
-        extra_label="ตรวจสอบคีย์" if extra is None else f"{extra:,}",
-        not_recv=not_recv,
-        pct_not_recv=(not_recv / values["hist_total_recv"] * 100) if values["hist_total_recv"] > 0 else 0,
-        complete_base=complete_base,
-        complete_base_label="ตรวจสอบคีย์" if extra is None else f"{complete_base:,}",
-        complete_all=complete_base + extra_chart,
-    )
-    return values
-
-
-def _morning_report_numbers():
-    """Page-2 figures, calculated exactly as the morning page does."""
-    ss = st.session_state
-    values = {key: ss.get(key, default) for key, default in MORNING_DEFAULTS.items()}
-    inv_all = values["inv_all"]
-    total_remaining = (
-        values["recv_start"] + values["in_transit"]
-        + values["sup_night_missing"] + values["sup_morning_missing"]
-    )
-    values.update(
-        complete_all=values["complete_night"] + values["complete_morning"] + values["extra_work"],
-        pct_night_received=(values["complete_night"] / inv_all * 100) if inv_all > 0 else 0,
-        total_remaining=total_remaining,
-        pct_remaining=((values["sup_night_missing"] + values["sup_morning_missing"]) / inv_all * 100) if inv_all > 0 else 0,
-    )
-    return values
-
-
-def _history_slide_html(h, date_text):
-    focus = (
-        '<div class="focus-grid">'
-        + _focus_card_html(
-            "status-complete", "📦 งาน Complete รวมทั้งหมด",
-            f'{h["complete_all"]:,} <span>Pallets</span>',
-            "ยอด Complete ปกติ + งานนอกรอบ จาก RP03",
-        )
-        + _focus_card_html(
-            "alert", "🌙 งานไม่ได้รับทั้งหมด",
-            f'<span class="focus-number">{h["not_recv"]:,}</span> <span>Pallets</span>',
-            "รวม Reject / ส่งไม่ครบ PO และยังไม่ยื่นบิล",
-        )
-        + "</div>"
-    )
-    rows = [
-        ("group", "ภาพรวมยอดประมาณการและงานรับ"),
-        ("ประมาณการรับ (Inventory)", f'{h["hist_inv"]:,}', False),
-        ("งานรับทั้งหมด (ประมาณการรับ)", f'{h["hist_total_recv"]:,}', False),
-        ("group", "งาน Complete"),
-        ("งาน Complete ท้ังหมด (Total Case Qty)", f'{h["complete_all"]:,}', False),
-        ("งาน Complete จาก RP03 (หักงานนอกรอบแล้ว)", h["complete_base_label"], False),
-        ("งานนอกรอบ Complete (ส่วนย่อย RP03)", h["extra_label"], False),
-        ("group", "งานค้างส่ง"),
-        ("งานไม่ได้รับ (%)", f'{h["pct_not_recv"]:.2f}%', True),
-        ("เลื่อนส่ง", _format_quantity(h["hist_delayed"]), False),
-        ("Reject / ส่งไม่ครบตาม PO", _format_quantity(h["hist_not_po"]), False),
-        ("ยังไม่ยื่นบิล", f'{h["hist_not_billed"]:,}', False),
-        ("งานไม่ได้รับทั้งหมด", f'{h["not_recv"]:,}', True),
-    ]
-    table = report_table(
-        "สรุปงานรับและงานค้างส่ง ประจำวันที่", date_text, "(00.00-22.00 น.)",
-        rows, 6, compact=True, accent_colors=DEFAULT_RAINBOW,
-    )
-    bars = metric_bar_3d_chart(
-        ["งานรับทั้งหมด RP01", "Complete หลังหักนอกรอบ", "งานนอกรอบ"],
-        [h["hist_total_recv"], h["complete_base"], h["extra_chart"]],
-        reference=h["hist_total_recv"], height=175,
-        palette=["#29476d", "#3d78bd", "#83a9d4"],
-    )
-    donut = pending_donut_chart(h["hist_not_billed"], h["hist_not_po"], h["not_recv"], height=235)
-    charts = (
-        '<div class="chart-grid">'
-        + _chart_card_html(
-            "hist_tube", "📊 เปรียบเทียบยอดรับและงาน Complete",
-            "Complete ปกติ = RP03 Total Case Qty − งานนอกรอบ · เทียบกับ RP01 16.10", bars,
-        )
-        + _chart_card_html(
-            "hist_radial", "🚨 งานไม่ได้รับทั้งหมด · สัดส่วน",
-            f'เลื่อนส่ง {_format_quantity(h["hist_delayed"])} Pallets แสดงแยกจากยอดนี้', donut,
-        )
-        + "</div>"
-    )
-    return (
-        '<section class="slide theme-hist">'
-        + _hero_html(NAV[0], date_text) + focus
-        + '<div class="section-title">ตารางสรุปรายงาน</div>' + table
-        + '<div class="section-title">กราฟสรุปภาพรวม</div>' + charts
-        + "</section>"
-    )
-
-
-def _morning_slide_html(m, date_text):
-    focus = (
-        '<div class="focus-grid">'
-        + _focus_card_html(
-            "status-complete", "📦 ยอดงาน Complete รวมทั้งหมด",
-            f'{m["complete_all"]:,} <span>Pallets</span>', "รวมกะดึก + กะเช้า + งานนอกรอบ",
-        )
-        + _focus_card_html(
-            "alert", "🚨 Supplier ที่ยังไม่ Check-in",
-            f'{m["total_remaining"]:,} <span>Pallets</span>', "แยกช่วงเวลาไว้ในตารางสรุปด้านล่าง",
-        )
-        + "</div>"
-    )
-    rows = [
-        ("group", "ภาพรวมยอดประมาณการและงานรับ"),
-        ("ยอดงานประมาณการรับทั้งหมด", f'{m["inv_all"]:,}', False),
-        ("ยอดงานรับกะดึก (18.00-06.00)", f'{m["night_received"]:,}', False),
-        ("ยอดงานรับกะเช้า (07.00-18.00)", f'{m["morning_received"]:,}', False),
-        ("group", "งาน Complete"),
-        ("ยอดงาน Complete รับกะดึก (18.00-06.00)", f'{m["complete_night"]:,}', False),
-        ("ยอดงาน Complete รับกะเช้า (07.00-18.00)", f'{m["complete_morning"]:,}', False),
-        ("งาน Complete นอกรอบ (RP03)", f'{m["extra_work"]:,}', False),
-        ("(%) สรุปยอดงานรับกะดึก", f'{m["pct_night_received"]:.2f}%', False),
-        ("group", "งานรับคงเหลือ"),
-        ("สรุปงานรับคงเหลือทั้งหมด\n(Pallets)", f'{m["total_remaining"]:,}', False),
-        ("งานรับคงเหลือทั้งหมด\nกำลังลงสินค้า (Receiving Start)", f'{m["recv_start"]:,}', False),
-        ("งานรับคงเหลือทั้งหมด\nInTransit ที่ Check-in แล้ว", f'{m["in_transit"]:,}', False),
-        ("งานรับคงเหลือทั้งหมด\nSupplier ที่ยังไม่มาส่งกะดึก (18.00-06.00)", f'{m["sup_night_missing"]:,}', False),
-        ("งานรับคงเหลือทั้งหมด\nSupplier ที่ยังไม่มาส่งกะเช้า (07.00-18.00)", f'{m["sup_morning_missing"]:,}', False),
-        ("(%) Supplier ค้างรับรวม", f'{m["pct_remaining"]:.2f}%', True),
-    ]
-    table = report_table(
-        "รายงานการรับสินค้าประจำวันที่", date_text, "(ตาม Window Time 00.00-23.59 น.)",
-        rows, 6, compact=True, accent_colors=MORNING_ACCENTS,
-    )
-    bars_total = metric_bar_3d_chart(
-        ["ประมาณการรับทั้งหมด", "งาน Complete รวม"],
-        [m["inv_all"], m["complete_all"]],
-        palette=["#8b9399", "#45d894"], reference=m["inv_all"], height=150,
-    )
-    bars_remaining = metric_bar_3d_chart(
-        ["กำลังลงสินค้า", "InTransit (Check-in แล้ว)", "Supplier กะดึก", "Supplier กะเช้า"],
-        [m["recv_start"], m["in_transit"], m["sup_night_missing"], m["sup_morning_missing"]],
-        palette=["#e4a62e", "#5d9bcb", "#e63e2d", "#fa7a27"], height=190,
-    )
-    charts = (
-        '<div class="chart-grid">'
-        + _chart_card_html(
-            "radial_1", "ประมาณการรับเทียบยอดงาน Complete",
-            "เปรียบเทียบยอดรวม ไม่แยกกะ · Complete รวมงานนอกรอบ", bars_total,
-        )
-        + _chart_card_html(
-            "radial_2", "สรุปงานรับคงเหลือทั้งหมด", "หน่วย Pallets แยกตามสถานะ", bars_remaining,
-        )
-        + "</div>"
-    )
-    return (
-        '<section class="slide theme-morn">'
-        + _hero_html(NAV[1], date_text) + focus
-        + '<div class="section-title">ตารางสรุปรายงาน</div>' + table
-        + '<div class="section-title">กราฟสรุปภาพรวม</div>' + charts
-        + "</section>"
-    )
-
-
-def build_deck_html(history, morning, hist_date, morning_date):
-    """One self-contained HTML page: page 1 (history) on top, page 2 (morning) below. No sidebar, no inputs."""
-    return (
-        '<!doctype html><html lang="th"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        "<title>DCSB Distribution Center · สรุปงานรับ</title>"
-        f"<style>{_deck_css()}</style>"
-        f'<script charset="utf-8">{_plotly_js()}</script></head><body>'
-        '<div class="toolbar no-print"><button onclick="window.print()">🖨️ พิมพ์ / บันทึกเป็น PDF</button></div>'
-        '<div class="deck">'
-        + _history_slide_html(history, hist_date.strftime("%d/%m/%Y"))
-        + _morning_slide_html(morning, morning_date.strftime("%d/%m/%Y"))
-        + '</div><script>(function(){function fit(){try{var h=document.documentElement.scrollHeight;var f=window.frameElement;if(f){f.style.height=h+"px";f.setAttribute("height",h);}}catch(e){}}window.addEventListener("load",fit);window.addEventListener("resize",fit);setTimeout(fit,300);setTimeout(fit,1500);if(window.ResizeObserver){new ResizeObserver(fit).observe(document.body);}})();</script></body></html>'
-    )
-
+# สไตล์ปุ่มไอคอนในแถบข้าง (สีของเมนูใช้ธีมเดิมของแต่ละหน้า)
+SIDEBAR_TILE_CSS = r"""
+[data-testid="stSidebar"] [data-testid="stElementContainer"]:has([data-testid="stRadio"]),
+[data-testid="stSidebar"] [data-testid="stRadio"], [data-testid="stSidebar"] [data-testid="stRadio"] > div { width:100% !important; }
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label { width:100% !important; min-height:72px; justify-content:center; text-align:center; padding:.45rem .2rem !important; }
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label > div { justify-content:center; }
+[data-testid="stSidebar"] [data-testid="stRadio"] label p { text-align:center; font-weight:700 !important; }
+[data-testid="stSidebar"] [data-testid="stRadio"] label p::first-line,
+[data-testid="stSidebar"] [class*="st-key-sys_"] button p::first-line { font-size:1.45rem; }
+[data-testid="stSidebar"] [class*="st-key-imp_hide"] { display:none !important; }
+[data-testid="stSidebar"] .st-key-sys_tiles [data-testid="stHorizontalBlock"] { flex-wrap:nowrap !important; gap:.5rem; }
+[data-testid="stSidebar"] .st-key-sys_tiles [data-testid="stColumn"] { min-width:0 !important; flex:1 1 0 !important; }
+[data-testid="stSidebar"] .st-key-sys_tiles button { width:100%; min-height:72px; padding:.45rem .2rem !important; border-radius:16px !important;
+  background:#f1f4f9 !important; border:1.5px solid var(--line) !important; box-shadow:var(--sh-sm) !important; }
+[data-testid="stSidebar"] .st-key-sys_tiles button p { color:#56627d !important; font-size:.76rem; font-weight:700; line-height:1.4; text-align:center; }
+[data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys_user_on button { background:var(--grad) !important; border-color:var(--line-strong) !important; }
+[data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys_user_on button p { color:#fff !important; }
+body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys_user button,
+body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys_logout button { background:#fffaf4 !important; }
+body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys_user button p,
+body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys_logout button p { color:#62493c !important; }
+"""
 
 # --- Sidebar เมนูเลือกชีตรายงาน ---
 NAV = [
     "สรุปงานรับและงานค้างส่ง(ย้อนหลัง)",
     "สถานการณ์การรับ(กะเช้าปัจจุบัน)",
-    "รวม 2 หน้า (โหมดพรีเซนต์)",
 ]
-NAV_ICON = {NAV[0]: "🌙", NAV[1]: "☀️", NAV[2]: "🖥️"}
+NAV_ICON = {NAV[0]: "🌙", NAV[1]: "☀️"}
+NAV_SHORT = {NAV[0]: "ย้อนหลัง", NAV[1]: "กะเช้า"}
 
 st.sidebar.markdown(
     '<div class="sb-brand"><div class="sb-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7v10l-8 4.2L4 17V7z"/><path d="M4 7l8 4.2L20 7"/><path d="M12 11.2v10"/><path d="M8 4.9 16 9.1" stroke-opacity=".6"/></svg></div><div>'
@@ -1950,13 +1727,14 @@ st.sidebar.markdown(
     '<div class="sb-sub">REPORT SYSTEM</div></div></div>',
     unsafe_allow_html=True,
 )
-render_user_admin()
+st.markdown("<style>" + SIDEBAR_TILE_CSS + "</style>", unsafe_allow_html=True)
 st.sidebar.markdown('<div class="sb-label">เมนูรายงาน</div>', unsafe_allow_html=True)
 sheet_selection = st.sidebar.radio(
     "เลือกชีต:",
     NAV,
-    format_func=lambda s: f"{NAV_ICON[s]}  {s}",
+    format_func=lambda s: f"{NAV_ICON[s]}  \n{NAV_SHORT[s]}",
     label_visibility="collapsed",
+    key="nav_menu",
 )
 if sheet_selection == NAV[1]:
     RAINBOW = ["#5d9568", "#c4832d", "#5d8fba", "#bc5a5c", "#896eb0", "#9ba2a7", "#75a982", "#a9666d"]
@@ -1972,12 +1750,11 @@ if sheet_selection == NAV[1]:
 
 # Keep both page-specific upload sections mounted so Streamlit preserves each
 # page's selected files while the user switches between reports.
-IS_COMBINED = sheet_selection == NAV[2]
 _page_id = "morning" if sheet_selection == NAV[1] else "history"
 
 
-def _render_upload_section(page_id, title, expanded):
-    with st.sidebar.expander(title, expanded=expanded):
+def _render_upload_section(page_id, visible):
+    with st.sidebar.container(key=f"imp_{'show' if visible else 'hide'}_{page_id}"):
         uploads = {
             "rp01_1610": st.file_uploader(
                 "RP01 ประมาณการรับ", type=["xlsx", "xls"], key=f"{page_id}_rp01_1610"
@@ -2004,14 +1781,15 @@ def _render_upload_section(page_id, title, expanded):
 
 # Reserve the first sidebar slot for the active report date. The date is
 # populated after reading the uploads, but remains visually above the importers.
-# The combined (presentation) mode shows both pages, so it reserves two slots.
 report_date_slot = st.sidebar.empty()
-report_date_slot_morning = st.sidebar.empty() if IS_COMBINED else report_date_slot
-st.sidebar.markdown('<div class="sb-label">Import ไฟล์แยกตามหน้า</div>', unsafe_allow_html=True)
-_page_uploads = {
-    "history": _render_upload_section("history", "🕘 รายงานย้อนหลัง", IS_COMBINED or _page_id == "history"),
-    "morning": _render_upload_section("morning", "🌅 กะเช้าปัจจุบัน", IS_COMBINED or _page_id == "morning"),
-}
+st.sidebar.markdown('<div class="sb-label">Import ไฟล์</div>', unsafe_allow_html=True)
+IMPORT_NAMES = {"history": "🕘  \nย้อนหลัง", "morning": "🌅  \nกะเช้า"}
+# key แยกตามหน้า: เปลี่ยนหน้ารายงานแล้วปุ่ม Import จะเลือกหน้านั้นให้
+import_pick = st.sidebar.radio(
+    "Import ของหน้า", list(IMPORT_NAMES), index=list(IMPORT_NAMES).index(_page_id),
+    format_func=IMPORT_NAMES.get, label_visibility="collapsed", key=f"import_pick_{_page_id}",
+)
+_page_uploads = {page: _render_upload_section(page, page == import_pick) for page in IMPORT_NAMES}
 _active_uploads = _page_uploads[_page_id]
 uploaded_rp01_1610 = _active_uploads["rp01_1610"]
 uploaded_rp01_2200 = _active_uploads["rp01_2200"]
@@ -2130,30 +1908,18 @@ def _chip_row(files, page_id):
     )
 
 
-if IS_COMBINED:
-    hist_date, _hist_warnings = _sync_page("history", _page_uploads["history"], report_date_slot)
-    morning_date, _morning_warnings = _sync_page("morning", _page_uploads["morning"], report_date_slot_morning)
-    report_date_warnings = (
-        [f"[ย้อนหลัง] {w}" for w in _hist_warnings] + [f"[กะเช้า] {w}" for w in _morning_warnings]
-    )
-    st.sidebar.markdown(
-        f'<div class="sb-foot"><span class="sb-chip">🌙</span>{_chip_row(_page_uploads["history"], "history")}</div>'
-        f'<div class="sb-foot" style="margin-top:6px;border-top:0;padding-top:0"><span class="sb-chip">☀️</span>{_chip_row(_page_uploads["morning"], "morning")}</div>',
-        unsafe_allow_html=True,
-    )
+if sheet_selection == NAV[1]:
+    morning_date, report_date_warnings = _sync_page("morning", _active_uploads, report_date_slot)
 else:
-    if sheet_selection == NAV[1]:
-        morning_date, report_date_warnings = _sync_page("morning", _active_uploads, report_date_slot)
-    else:
-        hist_date, report_date_warnings = _sync_page("history", _active_uploads, report_date_slot)
-    st.sidebar.markdown(f'<div class="sb-foot">{_chip_row(_active_uploads, _page_id)}</div>', unsafe_allow_html=True)
+    hist_date, report_date_warnings = _sync_page("history", _active_uploads, report_date_slot)
+st.sidebar.markdown(f'<div class="sb-foot">{_chip_row(_active_uploads, _page_id)}</div>', unsafe_allow_html=True)
+render_user_admin()
 
-if not IS_COMBINED:
-    page_date = morning_date if sheet_selection == NAV[1] else hist_date
-    st.markdown(
-        _hero_html(sheet_selection, page_date.strftime("%d/%m/%Y")),
-        unsafe_allow_html=True,
-    )
+page_date = morning_date if sheet_selection == NAV[1] else hist_date
+st.markdown(
+    _hero_html(sheet_selection, page_date.strftime("%d/%m/%Y")),
+    unsafe_allow_html=True,
+)
 for warning in report_date_warnings:
     st.warning(warning)
 
@@ -2518,40 +2284,3 @@ elif sheet_selection == NAV[0]:
                 )
             if st.session_state.get("_autosaved_at"):
                 st.caption(f"จำข้อมูลล่าสุดอัตโนมัติ · {st.session_state['_autosaved_at']}")
-
-# =========================================================================
-# โหมดพรีเซนต์: รวมหน้า 1 (ย้อนหลัง) + หน้า 2 (กะเช้า) ไว้ในหน้าเดียว
-# แสดงเฉพาะส่วนที่ใช้พรีเซนต์ได้ — ไม่มีแถบข้าง ช่อง PO และตัวแก้ไขตัวเลข
-# =========================================================================
-else:
-    deck_html = build_deck_html(
-        _history_report_numbers(), _morning_report_numbers(), hist_date, morning_date
-    )
-    tool_a, tool_b, tool_c = st.columns([1.2, 1, 2.4], gap="small")
-    with tool_a:
-        hide_sidebar = st.checkbox("ซ่อนแถบข้าง (เต็มจอ)", value=True, key="deck_hide_sidebar")
-    with tool_b:
-        st.download_button(
-            "⬇️ ดึงเป็นไฟล์ HTML",
-            data=deck_html.encode("utf-8"),
-            file_name=f"DCSB_report_{hist_date:%Y%m%d}_{morning_date:%Y%m%d}.html",
-            mime="text/html",
-        )
-    with tool_c:
-        st.caption("ไฟล์ที่ดึงเปิดได้โดยไม่ต้องใช้แอป · กดปุ่ม 🖨️ ในหน้าพรีวิวเพื่อบันทึกเป็น PDF")
-    if hide_sidebar:
-        st.markdown(
-            """
-<style>
-[data-testid="stSidebar"], [data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"],
-[data-testid="stSidebarCollapsedControl"]:has(button[aria-label="Open sidebar"]),
-button[aria-label="Open sidebar"] { display:none !important; }
-.block-container { max-width:100% !important; padding:.5rem .8rem 1rem !important; }
-</style>
-""",
-            unsafe_allow_html=True,
-        )
-    if hasattr(st, "iframe"):
-        st.iframe(deck_html, height="content")
-    else:
-        components.html(deck_html, height=1800, scrolling=True)
