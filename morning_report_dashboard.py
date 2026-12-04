@@ -1715,7 +1715,7 @@ body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys
 
 # --- Sidebar เมนูเลือกชีตรายงาน ---
 NAV = [
-    "สรุปงานรับและงานค้างส่ง(Night)",
+    "สรุปงานรับและงานค้างส่ง(ย้อนหลัง)",
     "สถานการณ์การรับ(Morning)",
 ]
 NAV_ICON = {NAV[0]: "🌙", NAV[1]: "☀️"}
@@ -1859,7 +1859,7 @@ def _sync_page(page_id, files, date_slot):
         with date_slot.container():
             st.markdown('<div class="sb-label">วันที่รายงาน</div>', unsafe_allow_html=True)
             chosen_date = st.date_input(
-                "ประจำวันที่ (Night)", value=st.session_state["h_date_input"], key="h_date_input"
+                "ประจำวันที่ (ย้อนหลัง)", value=st.session_state["h_date_input"], key="h_date_input"
             )
         selected_report_date = chosen_date.strftime("%Y-%m-%d")
         record = _get_report_record(selected_report_date, page="history")
