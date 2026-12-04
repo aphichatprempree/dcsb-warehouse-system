@@ -1783,7 +1783,7 @@ def _render_upload_section(page_id, visible):
 # populated after reading the uploads, but remains visually above the importers.
 report_date_slot = st.sidebar.empty()
 st.sidebar.markdown('<div class="sb-label">Import ไฟล์</div>', unsafe_allow_html=True)
-IMPORT_NAMES = {"history": "🕘  \nย้อนหลัง", "morning": "🌅  \nกะเช้า"}
+IMPORT_NAMES = {"history": "🕘  \Night", "morning": "🌅  \Morning"}
 # key แยกตามหน้า: เปลี่ยนหน้ารายงานแล้วปุ่ม Import จะเลือกหน้านั้นให้
 import_pick = st.sidebar.radio(
     "Import ของหน้า", list(IMPORT_NAMES), index=list(IMPORT_NAMES).index(_page_id),
