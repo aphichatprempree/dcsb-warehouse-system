@@ -1877,7 +1877,10 @@ import_pick = st.sidebar.radio(
     "Import ของหน้า", list(IMPORT_NAMES), index=list(IMPORT_NAMES).index(_page_id),
     format_func=IMPORT_NAMES.get, label_visibility="collapsed", key=f"import_pick_{_page_id}",
 )
-_page_uploads = {page: _render_upload_section(page, page == import_pick) for page in IMPORT_NAMES}
+_page_uploads = {
+    page: _render_upload_section(page, page == import_pick and sheet_selection != NAV[2])
+    for page in IMPORT_NAMES
+}
 _active_uploads = _page_uploads[_page_id]
 uploaded_rp01_1610 = _active_uploads["rp01_1610"]
 uploaded_rp01_2200 = _active_uploads["rp01_2200"]
@@ -1981,7 +1984,7 @@ def _sync_page(page_id, files, date_slot):
             st.sidebar.error(f"บันทึกอัตโนมัติไม่สำเร็จ: {st.session_state['_autosave_error']}")
     if import_error:
         st.sidebar.error(f"อ่านไฟล์ไม่สำเร็จ: {import_error}")
-    if imported.get("extra_join"):
+    if imported.get("extra_join") and sheet_selection != NAV[2]:
         st.sidebar.info(imported["extra_join"])
     return chosen_date, warnings
 
