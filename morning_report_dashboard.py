@@ -2044,11 +2044,21 @@ def _close_report_metrics(upload, required_headers, metric_columns=None, sum_met
 
 
 def _render_close_job(files, report_date):
+    st.markdown('<div class="close-job-theme" aria-hidden="true"></div>', unsafe_allow_html=True)
     st.info("ข้อมูลหน้านี้เชื่อมกับไฟล์ Import จากหน้า Night อัตโนมัติ ไม่ต้อง Import ซ้ำ")
     st.markdown("""<style>
     .close-section {border:1px solid #c8d7e8;border-radius:12px;overflow:hidden;margin:10px 0 18px;background:#fff;}
     .close-section-title {background:#1e416a;color:#fff;text-align:center;font-weight:800;padding:10px;font-size:17px;}
     .close-section-title.green {background:#4f8737;}
+    body:has(.close-job-theme) { --close-black:#06130d; --close-green:#0bd978; --close-neon:#42ff9b; --close-white:#f5fff9; }
+    body:has(.close-job-theme) .hero-date { background:linear-gradient(135deg,#06130d 0%,#0b5f38 48%,#10df7b 100%); box-shadow:0 8px 20px rgba(8,106,61,.36),0 0 16px rgba(66,255,155,.20),inset 0 1px 0 rgba(255,255,255,.45); }
+    body:has(.close-job-theme) .hero-bar { background:linear-gradient(90deg,#06130d,#0bd978,#f5fff9) !important; box-shadow:0 0 10px rgba(11,217,120,.55); }
+    body:has(.close-job-theme) .hero-title { color:#082218; }
+    body:has(.close-job-theme) .section-title { color:#0a3b25; border-color:#bcebd1; }
+    body:has(.close-job-theme) .section-title::before { background:linear-gradient(180deg,#06130d,#0bd978,#f5fff9); box-shadow:0 0 8px rgba(11,217,120,.45); }
+    body:has(.close-job-theme) .close-job-title { color:#073d25; }
+    body:has(.close-job-theme) .close-section-title { background:linear-gradient(110deg,#06130d,#0b5f38 60%,#0bd978); }
+    body:has(.close-job-theme) .close-section-title.green { background:linear-gradient(110deg,#06130d,#0b5f38 55%,#0bd978); }
     </style>""", unsafe_allow_html=True)
     st.markdown("""<style>
     .close-job-card { background:#fff; border:1px solid #d6e1ed; border-radius:16px;
