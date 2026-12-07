@@ -2063,6 +2063,15 @@ def _render_close_job(files, report_date):
         background:linear-gradient(135deg,#06130d 0%,#0b5f38 52%,#0bd978 100%) !important;
         border-color:#0bd978 !important; box-shadow:0 5px 0 #031b10,0 0 18px rgba(11,217,120,.35),inset 0 2px 0 rgba(245,255,249,.35),inset 0 -4px 8px rgba(0,0,0,.3) !important; }
     body:has(.close-job-theme) [data-testid="stAlert"] { background:#effff5 !important; border-color:#9be8bb !important; color:#0b5f38 !important; }
+    .close-template { width:100%; border-collapse:collapse; table-layout:fixed; background:#fff; border:1px solid #8bd9ad; color:#073d25; }
+    .close-template th, .close-template td { border:1px solid #8bd9ad; padding:8px 10px; text-align:center; height:34px; }
+    .close-template .main-head { background:linear-gradient(110deg,#06130d,#0b5f38 58%,#0bd978); color:#f5fff9; font-size:17px; }
+    .close-template .fixed-label { background:#e7f8ed; color:#08733f; font-weight:800; }
+    .close-template .value-cell { background:#fff; color:#073d25; }
+    .close-template .total-label { background:#0b3150; color:#f5fff9; font-weight:800; }
+    .close-template .total-value { background:#effff5; color:#0b5f38; font-size:20px; font-weight:800; }
+    .close-template.mis th { background:#dff4e8; color:#08733f; font-weight:800; }
+    .close-template.mis td { height:34px; background:#fff; }
     </style>""", unsafe_allow_html=True)
     st.markdown("""<style>
     .close-job-card { background:#fff; border:1px solid #d6e1ed; border-radius:16px;
@@ -2115,6 +2124,23 @@ def _render_close_job(files, report_date):
             completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, 12))
             st.progress(completed / len(CLOSE_CHECKLIST), text=f"ดำเนินการแล้ว {completed}/{len(CLOSE_CHECKLIST)} รายการ")
             st.caption(f"บันทึกอัตโนมัติสำหรับวันที่ {report_date.strftime('%d/%m/%Y')}")
+    st.markdown("""
+    <table class="close-template">
+      <tr><th class="main-head" colspan="4">One page REPORT</th></tr>
+      <tr><td class="fixed-label">RP01 22.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 22.00 (ดึก)</td><td class="value-cell"></td></tr>
+      <tr><td class="fixed-label">RP01 16.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 16.00 (ดึก)</td><td class="value-cell"></td></tr>
+      <tr><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td></tr>
+      <tr><td class="total-label" colspan="3">Total Pallet rec. one page</td><td class="total-value"></td></tr>
+    </table>
+    <div style="height:20px"></div>
+    <table class="close-template mis">
+      <tr><th class="main-head" colspan="3">MIS 02.00 AM.</th></tr>
+      <tr><th>Pallets RP01 16.00 (ดึก)</th><th>Pallet 02.00-05.00 am.</th><th>Pallet 02.00-05.00(RP42)</th></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><th>PO RP01 16.00 (ดึก)</th><th>PO 02.00-05.00 am.</th><th>PO 02.00-05.00(RP42)</th></tr>
+      <tr><td></td><td></td><td></td></tr>
+    </table>
+    """, unsafe_allow_html=True)
 
 
 if sheet_selection == NAV[1]:
