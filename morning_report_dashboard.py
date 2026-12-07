@@ -2059,13 +2059,6 @@ def _render_close_job(files, report_date):
     body:has(.close-job-theme) .close-job-title { color:#073d25; }
     body:has(.close-job-theme) .close-section-title { background:linear-gradient(110deg,#06130d,#0b5f38 60%,#0bd978); }
     body:has(.close-job-theme) .close-section-title.green { background:linear-gradient(110deg,#06130d,#0b5f38 55%,#0bd978); }
-    body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
-        background:linear-gradient(135deg,#06130d 0%,#0b5f38 52%,#0bd978 100%) !important;
-        border-color:#0bd978 !important; box-shadow:0 5px 0 #031b10,0 0 18px rgba(11,217,120,.35),inset 0 2px 0 rgba(245,255,249,.35),inset 0 -4px 8px rgba(0,0,0,.3) !important; }
-    body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:not(:has(input:checked)) {
-        background:#f5fff9 !important; border-color:#79d7a8 !important; box-shadow:0 5px 0 #a4e6c2,0 10px 16px rgba(8,106,61,.2),inset 0 2px 0 #fff !important; }
-    body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:not(:has(input:checked)) p { color:#0b5f38 !important; }
-    body:has(.close-job-theme) [data-testid="stAlert"] { background:#effff5 !important; border-color:#9be8bb !important; color:#0b5f38 !important; }
     </style>""", unsafe_allow_html=True)
     st.markdown("""<style>
     .close-job-card { background:#fff; border:1px solid #d6e1ed; border-radius:16px;
