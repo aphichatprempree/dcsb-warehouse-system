@@ -1971,7 +1971,15 @@ def _close_report_metrics(upload, required_headers):
 
 
 def _render_close_job(files, report_date):
-    st.markdown('<div class="section-title">รายละเอียด Report สำหรับ Close JOB</div>', unsafe_allow_html=True)
+    st.markdown("""<style>
+    .close-job-card { background:#fff; border:1px solid #d6e1ed; border-radius:16px;
+        padding:18px 18px 14px; box-shadow:0 5px 16px rgba(31,65,101,.10); min-height:100%; }
+    .close-job-title { color:#193b61; font-size:19px; font-weight:800; margin-bottom:3px; }
+    .close-job-subtitle { color:#718096; font-size:12px; margin-bottom:13px; }
+    .close-job-card [data-testid="stDataFrame"] { border-radius:10px; overflow:hidden; }
+    .close-job-card [data-testid="stCheckbox"] { padding:5px 8px; border-bottom:1px solid #e7edf4; }
+    .close-job-card [data-testid="stCheckbox"]:has(input:checked) { background:#e8f7ed; }
+    </style>""", unsafe_allow_html=True)
     rows = []
     specs = (("RP03", files.get("rp03"), ("Total Case Qty (iLPNs)",)),
              ("RP01 16.00", files.get("rp01_1610"), ("Pallets Qty", "P/O")),
@@ -1983,13 +1991,20 @@ def _render_close_job(files, report_date):
             st.warning(f"อ่าน {label} ไม่สำเร็จ: {exc}")
             rows.append({"Report": label, "po": 0, "vendor": 0, "item": 0, "uom": 0, "pallet": 0})
     table = pd.DataFrame(rows).rename(columns={"po": "PO", "vendor": "VENDOR", "item": "Item", "uom": "uom", "pallet": "pallet"})
-    st.dataframe(table, hide_index=True, use_container_width=True)
-    st.markdown('<div class="section-title">CHECK LIST</div>', unsafe_allow_html=True)
-    left, right = st.columns(2, gap="small")
-    for index, label in enumerate(CLOSE_CHECKLIST, 1):
-        with (left if index <= 5 else right):
-            st.checkbox(label, key=f"close_check_{index}", on_change=_autosave_current_report)
-    st.caption(f"สถานะ Check List ของวันที่ {report_date.strftime('%d/%m/%Y')} จะถูกบันทึกอัตโนมัติ")
+    table = table[["Report", "PO", "VENDOR", "Item", "uom", "pallet"]]
+    left, right = st.columns([1.35, 1], gap="medium")
+    with left:
+        with st.container(key="close_job_report_card"):
+            st.markdown('<div class="close-job-title">รายละเอียด Report สำหรับ Close JOB</div><div class="close-job-subtitle">สรุปข้อมูลจากไฟล์รายงานที่นำเข้า</div>', unsafe_allow_html=True)
+            st.dataframe(table, hide_index=True, use_container_width=True, height=178)
+    with right:
+        with st.container(key="close_job_check_card"):
+            st.markdown('<div class="close-job-title">CHECK LIST</div><div class="close-job-subtitle">ติดตามความคืบหน้าการปิดงานประจำวัน</div>', unsafe_allow_html=True)
+            for index, label in enumerate(CLOSE_CHECKLIST, 1):
+                st.checkbox(label, key=f"close_check_{index}", on_change=_autosave_current_report)
+            completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, 12))
+            st.progress(completed / len(CLOSE_CHECKLIST), text=f"ดำเนินการแล้ว {completed}/{len(CLOSE_CHECKLIST)} รายการ")
+            st.caption(f"บันทึกอัตโนมัติสำหรับวันที่ {report_date.strftime('%d/%m/%Y')}")
 
 
 if sheet_selection == NAV[1]:
