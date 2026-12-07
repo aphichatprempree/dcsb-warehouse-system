@@ -2070,7 +2070,7 @@ def _render_close_job(files, report_date):
     .close-template.mis .main-head { background:linear-gradient(110deg,#073d25,#0b8f55 55%,#42ff9b); color:#f5fff9; text-shadow:0 1px 3px rgba(0,0,0,.45); }
     .close-template .fixed-label { background:#e7f8ed; color:#08733f; font-weight:800; }
     .close-template .value-cell { background:#fff; color:#073d25; }
-    .close-template .total-label { background:#0b3150; color:#f5fff9; font-weight:800; }
+    .close-template .total-label { background:linear-gradient(110deg,#06130d,#0b5f38); color:#f5fff9; font-weight:800; }
     .close-template .total-value { background:#effff5; color:#0b5f38; font-size:20px; font-weight:800; }
     .close-template.mis th { background:#dff4e8; color:#08733f; font-weight:800; font-size:11px; }
     .close-template.mis td { height:34px; background:#fff; }
@@ -2078,10 +2078,10 @@ def _render_close_job(files, report_date):
     @media (max-width:800px) { .close-template-grid { grid-template-columns:1fr; gap:8px; } }
     .close-template.receiving th { background:#dff4e8; color:#08733f; font-size:11px; text-shadow:0 1px 0 #fff; }
     .close-template.receiving .main-head { background:linear-gradient(110deg,#173d24,#4f8737,#0bd978); color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.45); }
-    .close-template.receiving .group-head { background:#0b3150; color:#f5fff9; font-size:14px; }
+    .close-template.receiving .group-head { background:linear-gradient(110deg,#073d25,#0b8f55); color:#f5fff9; font-size:14px; }
     .close-template.receiving .value-cell { font-size:20px; font-weight:800; color:#0b5f38; }
-    .close-template.pma th { background:#0b3150; color:#f5fff9; font-size:11px; text-shadow:0 1px 3px rgba(0,0,0,.35); }
-    .close-template.pma .main-head { background:linear-gradient(110deg,#06130d,#0b3150 58%,#0b8f55); }
+    .close-template.pma th { background:linear-gradient(110deg,#073d25,#0b8f55); color:#f5fff9; font-size:11px; text-shadow:0 1px 3px rgba(0,0,0,.35); }
+    .close-template.pma .main-head { background:linear-gradient(110deg,#06130d,#0b5f38 58%,#0bd978); }
     </style>""", unsafe_allow_html=True)
     st.markdown("""<style>
     .close-job-card { background:#fff; border:1px solid #d6e1ed; border-radius:16px;
