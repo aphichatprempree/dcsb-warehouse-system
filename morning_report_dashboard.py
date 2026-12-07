@@ -2050,8 +2050,14 @@ def _render_close_job(files, report_date):
               ("Purchase Order", "Vendor Code", "Item Code", "Total UOM", "Total Case Qty (iLPNs)"),
               {"po": "Purchase Order", "vendor": "Vendor Code", "item": "Item Code",
                "uom": "Total UOM", "pallet": "Total Case Qty (iLPNs)"}, 13),
-             ("RP01 16.00", files.get("rp01_1610"), ("Pallets Qty", "P/O")),
-             ("RP01 22.00", files.get("rp01_2200"), ("Pallets Qty", "P/O")))
+             ("RP01 16.00", files.get("rp01_1610"),
+              ("P/O", "Vendor", "Item Name", "UOM Qty", "Pallets Qty"),
+              {"po": "P/O", "vendor": "Vendor", "item": "Item Name",
+               "uom": "UOM Qty", "pallet": "Pallets Qty"}, 5),
+             ("RP01 22.00", files.get("rp01_2200"),
+              ("P/O", "Vendor", "Item Name", "UOM Qty", "Pallets Qty"),
+              {"po": "P/O", "vendor": "Vendor", "item": "Item Name",
+               "uom": "UOM Qty", "pallet": "Pallets Qty"}, 5))
     for spec in specs:
         label, upload, required = spec[:3]
         try:
