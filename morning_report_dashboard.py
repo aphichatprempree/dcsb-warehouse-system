@@ -1948,25 +1948,27 @@ def _optional_column(frame, aliases):
     return next((c for c in frame.columns if str(c).strip().casefold() in aliases), None)
 
 
-def _close_report_metrics(upload, required_headers):
+def _close_report_metrics(upload, required_headers, metric_columns=None, sum_metrics=None):
     if upload is None:
         return {"po": 0, "vendor": 0, "item": 0, "uom": 0, "pallet": 0}
     frame = _read_report(upload, required_headers)
+    metric_columns = metric_columns or {}
+    sum_metrics = set(sum_metrics or ())
     def unique(aliases):
-        col = _optional_column(frame, aliases)
+        col = aliases if isinstance(aliases, str) else _optional_column(frame, aliases)
         return int(frame[col].map(_norm_key).replace("", pd.NA).dropna().nunique()) if col else len(frame)
     def numeric(aliases):
-        col = _optional_column(frame, aliases)
+        col = aliases if isinstance(aliases, str) else _optional_column(frame, aliases)
         if not col:
             return 0
         value = pd.to_numeric(frame[col], errors="coerce").fillna(0).sum()
         return int(value) if float(value).is_integer() else float(value)
     return {
-        "po": unique(("P/O", "PO", "Purchase Order")),
-        "vendor": unique(("Vendor", "Vendor Name", "Supplier", "Supplier Name")),
-        "item": unique(("Item", "Item Code", "Item Name", "SKU", "Item Number")),
-        "uom": numeric(("UOM", "Uom", "Total Case Qty (iLPNs)", "Total Pack Qty", "Case Qty")),
-        "pallet": numeric(("Pallets Qty", "Pallet", "Pallet Qty", "Pallets")),
+        "po": numeric(metric_columns["po"]) if "po" in sum_metrics else unique(metric_columns.get("po", ("P/O", "PO", "Purchase Order"))),
+        "vendor": numeric(metric_columns["vendor"]) if "vendor" in sum_metrics else unique(metric_columns.get("vendor", ("Vendor", "Vendor Name", "Supplier", "Supplier Name"))),
+        "item": numeric(metric_columns["item"]) if "item" in sum_metrics else unique(metric_columns.get("item", ("Item", "Item Code", "Item Name", "SKU", "Item Number"))),
+        "uom": numeric(metric_columns.get("uom", ("UOM", "Uom", "Total Case Qty (iLPNs)", "Total Pack Qty", "Case Qty"))),
+        "pallet": numeric(metric_columns.get("pallet", ("Pallets Qty", "Pallet", "Pallet Qty", "Pallets"))),
     }
 
 
@@ -1981,12 +1983,18 @@ def _render_close_job(files, report_date):
     .close-job-card [data-testid="stCheckbox"]:has(input:checked) { background:#e8f7ed; }
     </style>""", unsafe_allow_html=True)
     rows = []
-    specs = (("RP03", files.get("rp03"), ("Total Case Qty (iLPNs)",)),
+    specs = (("RP03", files.get("rp03"),
+              ("Total Purchase Orders", "Total Vendors", "Total Item", "Total UOM Rec.", "Total Case Rec."),
+              {"po": "Total Purchase Orders", "vendor": "Total Vendors", "item": "Total Item",
+               "uom": "Total UOM Rec.", "pallet": "Total Case Rec."}),
              ("RP01 16.00", files.get("rp01_1610"), ("Pallets Qty", "P/O")),
              ("RP01 22.00", files.get("rp01_2200"), ("Pallets Qty", "P/O")))
-    for label, upload, required in specs:
+    for spec in specs:
+        label, upload, required = spec[:3]
         try:
-            rows.append({"Report": label, **_close_report_metrics(upload, required)})
+            metric_columns = spec[3] if len(spec) > 3 else None
+            sum_metrics = set(metric_columns) if metric_columns else None
+            rows.append({"Report": label, **_close_report_metrics(upload, required, metric_columns, sum_metrics)})
         except Exception as exc:
             st.warning(f"อ่าน {label} ไม่สำเร็จ: {exc}")
             rows.append({"Report": label, "po": 0, "vendor": 0, "item": 0, "uom": 0, "pallet": 0})
