@@ -52,7 +52,7 @@ def _read_summary_report(upload, required_headers):
     header_idx = None
     for i, row in raw.head(30).iterrows():
         labels = {_clean_header(v) for v in row if pd.notna(v)}
-        if all(any(req == label for label in labels) for req in required):
+        if all(any(req in label for label in labels) for req in required):
             header_idx = i
             break
     if header_idx is None:
