@@ -2043,58 +2043,93 @@ def _close_report_metrics(upload, required_headers, metric_columns=None, sum_met
     }
 
 
+CLOSE_JOB_CSS = """<style>
+body:has(.close-job-theme) [data-testid="stAppViewContainer"] { background:#EDF1F6; }
+/* ---------- header ---------- */
+body:has(.close-job-theme) .hero { max-width:none; text-align:left; background:linear-gradient(115deg,#112240 0%,#1D3A63 58%,#0E7C86 130%); border:0; border-radius:16px; padding:20px 26px; box-shadow:0 1px 2px rgba(17,34,64,.08),0 8px 22px rgba(17,34,64,.14); }
+body:has(.close-job-theme) .hero-kicker { color:rgba(255,255,255,.68); letter-spacing:.14em; }
+body:has(.close-job-theme) .hero-title { color:#fff; font-size:2rem; font-weight:700; text-shadow:none; }
+body:has(.close-job-theme) .hero-subtitle { color:rgba(255,255,255,.78); }
+body:has(.close-job-theme) .hero-bar { display:none !important; }
+body:has(.close-job-theme) .hero-date { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.28); border-radius:12px; box-shadow:none; padding:8px 20px 9px; }
+body:has(.close-job-theme) .hero-date-label { color:rgba(255,255,255,.75); font-size:.8rem; font-weight:500; }
+body:has(.close-job-theme) .hero-date-value { color:#fff; font-size:1.9rem; text-shadow:none; }
+/* ---------- sidebar + notice ---------- */
+body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
+    background:linear-gradient(135deg,#112240 0%,#1D3A63 55%,#0E7C86 100%) !important; border-color:#0E7C86 !important;
+    box-shadow:0 5px 0 #0A1A33,0 8px 16px rgba(17,34,64,.3),inset 0 2px 0 rgba(255,255,255,.25),inset 0 -4px 8px rgba(0,0,0,.25) !important; }
+body:has(.close-job-theme) [data-testid="stAlert"] { background:#DDF1F2 !important; border:0 !important; border-radius:10px !important; color:#0A5A62 !important; }
+body:has(.close-job-theme) [data-testid="stAlert"] * { color:#0A5A62 !important; }
+/* ---------- cards ---------- */
+.st-key-close_job_report_card, .st-key-close_job_check_card { background:#fff; border:1px solid #D6DFEA; border-radius:14px; box-shadow:0 1px 2px rgba(17,34,64,.06),0 8px 22px rgba(17,34,64,.07); padding:18px 18px 14px !important; }
+.close-job-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.close-job-title { color:#112240; font-size:1.06rem; font-weight:700; line-height:1.3; }
+.close-job-subtitle { color:#5A6A80; font-size:.78rem; margin:1px 0 10px; }
+/* summary table */
+.close-sum-wrap { overflow-x:auto; }
+.close-sum { width:100%; min-width:440px; border-collapse:separate; border-spacing:0; font-variant-numeric:tabular-nums; margin:0; }
+.close-sum th { background:#1D3A63; color:#fff; font-size:.7rem; letter-spacing:.06em; text-transform:uppercase; font-weight:600; padding:9px 12px; text-align:right; border:0; }
+.close-sum th:first-child { text-align:left; border-radius:9px 0 0 0; } .close-sum th:last-child { border-radius:0 9px 0 0; }
+.close-sum td { padding:11px 12px; text-align:right; border:0; border-bottom:1px solid #D6DFEA; font-size:.95rem; color:#112240; }
+.close-sum td:first-child { text-align:left; font-weight:600; font-size:.88rem; color:#16305A; }
+.close-sum tr:nth-child(even) td { background:#F5F8FB; }
+.close-sum tr:last-child td { border-bottom:0; }
+/* checklist */
+.st-key-close_job_check_card [data-testid="stCheckbox"] { padding:7px 10px !important; margin-bottom:6px; border:1px solid #D6DFEA; border-radius:9px; background:#F5F8FB; }
+.st-key-close_job_check_card [data-testid="stCheckbox"] label p { font-size:.8rem !important; line-height:1.25 !important; }
+.st-key-close_job_check_card [data-testid="stCheckbox"]:has(input:checked) { background:#DDF1F2; border-color:transparent; }
+.st-key-close_job_check_card [data-testid="stCheckbox"]:has(input:checked) label p { color:#0A5A62; text-decoration:line-through; text-decoration-color:rgba(14,124,134,.5); }
+.st-key-close_job_check_card [data-testid="stCheckbox"]:has(input:checked) [data-baseweb="checkbox"] > span:first-child { background-color:#0E7C86 !important; border-color:#0E7C86 !important; }
+.close-progress { display:flex; align-items:center; gap:12px; margin-top:6px; }
+.close-progress-track { flex:1; height:9px; border-radius:999px; background:#DCE5EF; overflow:hidden; }
+.close-progress-fill { height:100%; border-radius:999px; background:linear-gradient(90deg,#0E7C86,#1F9254); }
+.close-progress-text { color:#112240; font-weight:700; font-size:.86rem; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.close-caption { color:#5A6A80; font-size:.75rem; margin-top:7px; }
+/* ---------- report templates ---------- */
+.close-template-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:stretch; margin-top:16px; }
+.close-template-grid.single { grid-template-columns:minmax(0,1fr); }
+@media (max-width:900px) { .close-template-grid { grid-template-columns:minmax(0,1fr); } }
+.tpl-wrap { border:1px solid #D6DFEA; border-radius:14px; box-shadow:0 1px 2px rgba(17,34,64,.06),0 8px 22px rgba(17,34,64,.07); overflow-x:auto; overflow-y:hidden; background:#fff; min-width:0; }
+.close-template { width:100%; height:100%; margin:0; border-collapse:collapse; table-layout:fixed; font-size:12.5px; color:#112240; background:#fff; user-select:text; cursor:text; }
+.close-template th, .close-template td { border:1px solid #D6DFEA; padding:7px 8px; text-align:center; height:36px; line-height:1.25; overflow-wrap:anywhere; }
+.close-template tr:first-child > * { border-top:0; } .close-template tr > *:first-child { border-left:0; } .close-template tr > *:last-child { border-right:0; } .close-template tr:last-child > * { border-bottom:0; }
+.close-template th { font-size:11.5px; font-weight:600; }
+.close-template .main-head { color:#fff; font-size:14px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:10px; height:auto; border-color:transparent; }
+.close-template .value-cell { background:#fff; }
+.close-template .fixed-label { font-weight:600; }
+.close-template .total-value { font-size:20px; font-weight:700; }
+.close-template.onepage .main-head { background:#0E7C86; }
+.close-template.onepage .fixed-label { background:#DDF1F2; color:#0A5A62; }
+.close-template.onepage .total-label { background:#0E7C86; color:#fff; font-weight:700; }
+.close-template.onepage .total-value { background:#DDF1F2; color:#0A5A62; }
+.close-template.mis .main-head { background:#4A47B0; }
+.close-template.mis th { background:#E6E5F8; color:#38358C; }
+.close-template.mis td { height:44px; background:#fff; }
+.close-template.receiving { min-width:720px; }
+.close-template.receiving .main-head { background:#1D3A63; }
+.close-template.receiving .group-head { color:#fff; font-size:12.5px; letter-spacing:.1em; border-color:transparent; }
+.close-template.receiving .group-head.a { background:#2C5489; } .close-template.receiving .group-head.b { background:#0E7C86; }
+.close-template.receiving th { background:#E1E9F4; color:#16305A; }
+.close-template.receiving .value-cell { height:58px; font-size:20px; font-weight:700; color:#16305A; }
+.close-template.receiving .sep { border-left:2px solid #1D3A63; }
+.close-template.pma .main-head { background:#9D2F67; }
+.close-template.pma th { background:#F8E4EE; color:#6F1D47; }
+.close-template.pma .total-value { height:58px; background:#fff; color:#6F1D47; }
+</style>"""
+
+
+def _fmt_close_number(value):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return html.escape(str(value))
+    return f"{number:,.0f}" if number.is_integer() else f"{number:,.2f}"
+
+
 def _render_close_job(files, report_date):
     st.markdown('<div class="close-job-theme" aria-hidden="true"></div>', unsafe_allow_html=True)
     st.info("ข้อมูลหน้านี้เชื่อมกับไฟล์ Import จากหน้า Night อัตโนมัติ ไม่ต้อง Import ซ้ำ")
-    st.markdown("""<style>
-    .close-section {border:1px solid #c8d7e8;border-radius:12px;overflow:hidden;margin:10px 0 18px;background:#fff;}
-    .close-section-title {background:#1e416a;color:#fff;text-align:center;font-weight:800;padding:10px;font-size:17px;}
-    .close-section-title.green {background:#4f8737;}
-    body:has(.close-job-theme) { --close-black:#06130d; --close-green:#0bd978; --close-neon:#42ff9b; --close-white:#f5fff9; }
-    body:has(.close-job-theme) .hero-date { background:linear-gradient(135deg,#06130d 0%,#0b5f38 48%,#10df7b 100%); box-shadow:0 8px 20px rgba(8,106,61,.36),0 0 16px rgba(66,255,155,.20),inset 0 1px 0 rgba(255,255,255,.45); }
-    body:has(.close-job-theme) .hero-bar { background:linear-gradient(90deg,#06130d,#0bd978,#f5fff9) !important; box-shadow:0 0 10px rgba(11,217,120,.55); }
-    body:has(.close-job-theme) .hero-title { color:#082218; }
-    body:has(.close-job-theme) .section-title { color:#0a3b25; border-color:#bcebd1; }
-    body:has(.close-job-theme) .section-title::before { background:linear-gradient(180deg,#06130d,#0bd978,#f5fff9); box-shadow:0 0 8px rgba(11,217,120,.45); }
-    body:has(.close-job-theme) .close-job-title { color:#073d25; }
-    body:has(.close-job-theme) .close-section-title { background:linear-gradient(110deg,#06130d,#0b5f38 60%,#0bd978); }
-    body:has(.close-job-theme) .close-section-title.green { background:linear-gradient(110deg,#06130d,#0b5f38 55%,#0bd978); }
-    body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
-        background:linear-gradient(135deg,#06130d 0%,#0b5f38 52%,#0bd978 100%) !important;
-        border-color:#0bd978 !important; box-shadow:0 5px 0 #031b10,0 0 18px rgba(11,217,120,.35),inset 0 2px 0 rgba(245,255,249,.35),inset 0 -4px 8px rgba(0,0,0,.3) !important; }
-    body:has(.close-job-theme) [data-testid="stAlert"] { background:#effff5 !important; border-color:#9be8bb !important; color:#0b5f38 !important; }
-    .close-template { width:100%; max-width:100%; border-collapse:collapse; table-layout:fixed; background:#fff; border:1px solid #58c98b; color:#073d25; font-size:12px; user-select:text; cursor:text; box-shadow:0 5px 14px rgba(4,65,35,.18),0 0 0 1px rgba(66,255,155,.14); border-radius:7px; overflow:hidden; }
-    .close-template th, .close-template td { border:1px solid #8bd9ad; padding:5px 6px; text-align:center; height:27px; line-height:1.2; overflow-wrap:anywhere; word-break:normal; }
-    .close-template .main-head { background:linear-gradient(110deg,#06130d,#0b5f38 58%,#0bd978); color:#f5fff9; font-size:14px; padding:6px; }
-    .close-template.onepage .main-head { background:linear-gradient(110deg,#06130d,#0b5f38 58%,#0bd978); text-shadow:0 1px 3px rgba(0,0,0,.5); }
-    .close-template.mis .main-head { background:linear-gradient(110deg,#073d25,#0b8f55 55%,#42ff9b); color:#f5fff9; text-shadow:0 1px 3px rgba(0,0,0,.45); }
-    .close-template .fixed-label { background:#e7f8ed; color:#08733f; font-weight:800; }
-    .close-template .value-cell { background:#fff; color:#073d25; }
-    .close-template .total-label { background:linear-gradient(110deg,#06130d,#0b5f38); color:#f5fff9; font-weight:800; }
-    .close-template .total-value { background:#effff5; color:#0b5f38; font-size:20px; font-weight:800; }
-    .close-template.mis th { background:#dff4e8; color:#08733f; font-weight:800; font-size:11px; }
-    .close-template.mis td { height:34px; background:#fff; }
-    .close-template-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start; margin-top:10px; }
-    @media (max-width:800px) { .close-template-grid { grid-template-columns:1fr; gap:8px; } }
-    .close-template.receiving th { background:#dff4e8; color:#08733f; font-size:11px; text-shadow:0 1px 0 #fff; }
-    .close-template.receiving .main-head { background:linear-gradient(110deg,#173d24,#4f8737,#0bd978); color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.45); }
-    .close-template.receiving .group-head { background:linear-gradient(110deg,#073d25,#0b8f55); color:#f5fff9; font-size:14px; }
-    .close-template.receiving .value-cell { font-size:20px; font-weight:800; color:#0b5f38; }
-    .close-template.pma th { background:linear-gradient(110deg,#073d25,#0b8f55); color:#f5fff9; font-size:11px; text-shadow:0 1px 3px rgba(0,0,0,.35); }
-    .close-template.pma .main-head { background:linear-gradient(110deg,#06130d,#0b5f38 58%,#0bd978); }
-    </style>""", unsafe_allow_html=True)
-    st.markdown("""<style>
-    .close-job-card { background:#fff; border:1px solid #d6e1ed; border-radius:16px;
-        padding:18px 18px 14px; box-shadow:0 5px 16px rgba(31,65,101,.10); min-height:100%; }
-    .close-job-title { color:#193b61; font-size:19px; font-weight:800; margin-bottom:3px; }
-    .close-job-subtitle { color:#718096; font-size:12px; margin-bottom:13px; }
-    .close-job-card [data-testid="stDataFrame"] { border-radius:10px; overflow:hidden; }
-    .close-job-card [data-testid="stCheckbox"] { padding:5px 8px; border-bottom:1px solid #e7edf4; }
-    .close-job-card [data-testid="stCheckbox"]:has(input:checked) { background:#e8f7ed; }
-    .st-key-close_job_check_card { padding:12px 14px 9px !important; }
-    .st-key-close_job_check_card [data-testid="stCheckbox"] { padding:2px 3px !important; }
-    .st-key-close_job_check_card [data-testid="stCheckbox"] label p { font-size:12px !important; line-height:1.15 !important; }
-    </style>""", unsafe_allow_html=True)
+    st.markdown(CLOSE_JOB_CSS, unsafe_allow_html=True)
     rows = []
     specs = (("RP03", files.get("rp03"),
               ("Purchase Order", "Vendor Code", "Item Code", "Total UOM", "Total Case Qty (iLPNs)"),
@@ -2119,49 +2154,67 @@ def _render_close_job(files, report_date):
             rows.append({"Report": label, "po": 0, "vendor": 0, "item": 0, "uom": 0, "pallet": 0})
     table = pd.DataFrame(rows).rename(columns={"po": "PO", "vendor": "VENDOR", "item": "Item", "uom": "uom", "pallet": "pallet"})
     table = table[["Report", "PO", "VENDOR", "Item", "uom", "pallet"]]
-    left, right = st.columns([1.35, 1], gap="medium")
+    sum_rows = "".join(
+        f'<tr><td>{html.escape(str(r.Report))}</td><td>{_fmt_close_number(r.PO)}</td><td>{_fmt_close_number(r.VENDOR)}</td>'
+        f'<td>{_fmt_close_number(r.Item)}</td><td>{_fmt_close_number(r.uom)}</td><td>{_fmt_close_number(r.pallet)}</td></tr>'
+        for r in table.itertuples(index=False)
+    )
+    left, right = st.columns([1.3, 1], gap="medium")
     with left:
         with st.container(key="close_job_report_card"):
-            st.markdown('<div class="close-job-title">รายละเอียด Report สำหรับ Close JOB</div><div class="close-job-subtitle">สรุปข้อมูลจากไฟล์รายงานที่นำเข้า</div>', unsafe_allow_html=True)
-            st.dataframe(table, hide_index=True, use_container_width=True, height=178)
+            st.markdown(
+                '<div class="close-job-title">รายละเอียด Report สำหรับ Close JOB</div>'
+                '<div class="close-job-subtitle">สรุปข้อมูลจากไฟล์รายงานที่นำเข้า</div>'
+                '<div class="close-sum-wrap"><table class="close-sum"><thead><tr><th>Report</th><th>PO</th><th>Vendor</th>'
+                '<th>Item</th><th>UOM</th><th>Pallet</th></tr></thead><tbody>' + sum_rows + '</tbody></table></div>',
+                unsafe_allow_html=True,
+            )
     with right:
         with st.container(key="close_job_check_card"):
-            st.markdown('<div class="close-job-title">CHECK LIST</div><div class="close-job-subtitle">ติดตามความคืบหน้าการปิดงานประจำวัน</div>', unsafe_allow_html=True)
+            st.markdown('<div class="close-job-title">Check list</div><div class="close-job-subtitle">ติดตามความคืบหน้าการปิดงานประจำวัน</div>', unsafe_allow_html=True)
             check_left, check_right = st.columns(2, gap="small")
             for index, label in enumerate(CLOSE_CHECKLIST, 1):
                 with (check_left if index <= 5 else check_right):
                     st.checkbox(label, key=f"close_check_{index}", on_change=_autosave_current_report)
-            completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, 12))
-            st.progress(completed / len(CLOSE_CHECKLIST), text=f"ดำเนินการแล้ว {completed}/{len(CLOSE_CHECKLIST)} รายการ")
-            st.caption(f"บันทึกอัตโนมัติสำหรับวันที่ {report_date.strftime('%d/%m/%Y')}")
-    st.markdown("""
-    <div class="close-template-grid"><table class="close-template onepage">
-      <tr><th class="main-head" colspan="4">One page REPORT</th></tr>
-      <tr><td class="fixed-label">RP01 22.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 22.00 (ดึก)</td><td class="value-cell"></td></tr>
-      <tr><td class="fixed-label">RP01 16.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 16.00 (ดึก)</td><td class="value-cell"></td></tr>
-      <tr><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td></tr>
-      <tr><td class="total-label" colspan="3">Total Pallet rec. one page</td><td class="total-value"></td></tr>
-    </table><table class="close-template mis">
-      <tr><th class="main-head" colspan="3">MIS 02.00 AM.</th></tr>
-      <tr><th>Pallets RP01 16.00 (ดึก)</th><th>Pallet 02.00-05.00 am.</th><th>Pallet 02.00-05.00(RP42)</th></tr>
-      <tr><td></td><td></td><td></td></tr>
-      <tr><th>PO RP01 16.00 (ดึก)</th><th>PO 02.00-05.00 am.</th><th>PO 02.00-05.00(RP42)</th></tr>
-      <tr><td></td><td></td><td></td></tr>
-    </table></div>
-    <div class="close-template-grid">
-      <table class="close-template receiving">
-        <tr><th class="main-head" colspan="10">Receiving report</th></tr>
-        <tr><th class="group-head" colspan="5">SCHEDULE</th><th class="group-head" colspan="5">TOTAL RECEIVING</th></tr>
-        <tr><th>Total purchase Orders</th><th>Total Vendors</th><th>Total Item</th><th>Total UOM Rec.</th><th>Total Case Rec.</th><th>Total Orders</th><th>Total Vendors</th><th>Total Item</th><th>Total UOM Rec.</th><th>Total Case Rec.</th></tr>
-        <tr><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td></tr>
-      </table>
-      <table class="close-template pma">
-        <tr><th class="main-head" colspan="6">PMA TYP</th></tr>
-        <tr><th>พาเลทรวมรับรวม</th><th>พาเลทรับกะเช้า</th><th>พาเลทรับกะดึก</th><th>เวลารับจบงาน</th><th>งานค้าง (พาเลท)</th><th>เลื่อนส่ง</th></tr>
-        <tr><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td></tr>
-      </table>
-    </div>
-    """, unsafe_allow_html=True)
+            total = len(CLOSE_CHECKLIST)
+            completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, total + 1))
+            st.markdown(
+                f'<div class="close-progress"><div class="close-progress-track"><div class="close-progress-fill" style="width:{completed / total * 100:.0f}%"></div></div>'
+                f'<div class="close-progress-text">ดำเนินการแล้ว {completed}/{total} รายการ</div></div>'
+                f'<div class="close-caption">บันทึกอัตโนมัติสำหรับวันที่ {report_date.strftime("%d/%m/%Y")}</div>',
+                unsafe_allow_html=True,
+            )
+    st.markdown(
+        '<div class="close-template-grid">'
+        '<div class="tpl-wrap"><table class="close-template onepage">'
+        '<tr><th class="main-head" colspan="4">One page report</th></tr>'
+        '<tr><td class="fixed-label">RP01 22.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 22.00 (ดึก)</td><td class="value-cell"></td></tr>'
+        '<tr><td class="fixed-label">RP01 16.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 16.00 (ดึก)</td><td class="value-cell"></td></tr>'
+        '<tr><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td></tr>'
+        '<tr><td class="total-label" colspan="3">Total Pallet rec. one page</td><td class="total-value"></td></tr>'
+        '</table></div>'
+        '<div class="tpl-wrap"><table class="close-template mis">'
+        '<tr><th class="main-head" colspan="3">MIS 02.00 AM.</th></tr>'
+        '<tr><th>Pallets RP01 16.00 (ดึก)</th><th>Pallet 02.00-05.00 am.</th><th>Pallet 02.00-05.00 (RP42)</th></tr>'
+        '<tr><td></td><td></td><td></td></tr>'
+        '<tr><th>PO RP01 16.00 (ดึก)</th><th>PO 02.00-05.00 am.</th><th>PO 02.00-05.00 (RP42)</th></tr>'
+        '<tr><td></td><td></td><td></td></tr>'
+        '</table></div></div>'
+        '<div class="close-template-grid single"><div class="tpl-wrap"><table class="close-template receiving">'
+        '<tr><th class="main-head" colspan="10">Receiving report</th></tr>'
+        '<tr><th class="group-head a" colspan="5">SCHEDULE</th><th class="group-head b" colspan="5">TOTAL RECEIVING</th></tr>'
+        '<tr><th>Total purchase Orders</th><th>Total Vendors</th><th>Total Item</th><th>Total UOM Rec.</th><th>Total Case Rec.</th>'
+        '<th class="sep">Total Orders</th><th>Total Vendors</th><th>Total Item</th><th>Total UOM Rec.</th><th>Total Case Rec.</th></tr>'
+        '<tr><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td>'
+        '<td class="value-cell sep"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td></tr>'
+        '</table></div></div>'
+        '<div class="close-template-grid single"><div class="tpl-wrap"><table class="close-template pma">'
+        '<tr><th class="main-head" colspan="6">PMA TYP</th></tr>'
+        '<tr><th>พาเลทรวมรับรวม</th><th>พาเลทรับกะเช้า</th><th>พาเลทรับกะดึก</th><th>เวลารับจบงาน</th><th>งานค้าง (พาเลท)</th><th>เลื่อนส่ง</th></tr>'
+        '<tr><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td></tr>'
+        '</table></div></div>',
+        unsafe_allow_html=True,
+    )
 
 
 if sheet_selection == NAV[1]:
