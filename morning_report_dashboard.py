@@ -44,7 +44,6 @@ def _read_report(upload, required_headers):
 
 
 def _read_summary_report(upload, required_headers):
-    """Read only the first summary table; a blank row separates it from detail rows."""
     """Read RP03 Summary from Excel row 5 through the first blank row."""
     if upload is None:
         return None
@@ -55,14 +54,6 @@ def _read_summary_report(upload, required_headers):
         raise ValueError("RP03 ไม่มีข้อมูลถึงแถวที่ 5")
     header_labels = {_clean_header(v) for v in raw.iloc[header_idx] if pd.notna(v)}
     required = [_clean_header(x) for x in required_headers]
-    header_idx = None
-    for i, row in raw.head(30).iterrows():
-        labels = {_clean_header(v) for v in row if pd.notna(v)}
-        if all(any(req in label for label in labels) for req in required):
-            header_idx = i
-            break
-    if header_idx is None:
-        raise ValueError("ไม่พบหัวตาราง Summary ของ RP03")
     if not all(any(req in label for label in header_labels) for req in required):
         raise ValueError("ไม่พบหัวคอลัมน์ Summary ที่กำหนดก่อนข้อมูลแถวที่ 5 ของ RP03")
     rows = []
@@ -87,6 +78,28 @@ def _read_summary_report(upload, required_headers):
     ]
     selected = [column for column in selected if column is not None]
     return frame.loc[:, selected] if selected else frame
+
+
+def _read_detail_from_row(upload, required_headers, first_data_row):
+    """Read a detail table from a fixed Excel data row through the end of the sheet."""
+    raw = pd.read_excel(upload, header=None, dtype=object)
+    data_idx = first_data_row - 1
+    required = [_clean_header(x) for x in required_headers]
+    header_idx = None
+    for i, row in raw.head(max(12, data_idx)).iterrows():
+        labels = {_clean_header(v) for v in row if pd.notna(v)}
+        if all(any(req in label for label in labels) for req in required):
+            header_idx = i
+            break
+    if header_idx is None:
+        raise ValueError(f"ไม่พบหัวคอลัมน์ Detail ก่อนแถวที่ {first_data_row}")
+    data_idx = max(data_idx, header_idx + 1)
+    if len(raw) <= data_idx:
+        raise ValueError(f"ไม่พบข้อมูลตั้งแต่แถวที่ {first_data_row}")
+    frame = raw.iloc[data_idx:].copy()
+    frame.columns = [str(c).strip() for c in raw.iloc[header_idx].tolist()]
+    frame = frame.loc[:, ~frame.columns.str.startswith("Unnamed:")]
+    return frame.dropna(how="all").reset_index(drop=True)
 
 
 def _column(frame, name):
@@ -1987,8 +2000,8 @@ def _chip_row(files, page_id):
 
 CLOSE_CHECKLIST = [
     "Receiving report", "Onepage report", "Daily report",
-    "สถานะการรับ MIS 22.00 PM", "ไฟฟ้า", "GRN W501 / UPไฟล์",
-    "REJECT GRN", "MIS 02.00 AM", "รีพอร์ทประชุมตรงวัน",
+    "สถานะการรับ MIS 22.00 PM", "ไฟฟ้า",
+    "GRN W501 / UPไฟล์ + REJECT GRN", "MIS 02.00 AM", "รีพอร์ทประชุมตรงวัน",
     "7 ส จันทร์-พุธ & ส่ง KYT", "24Shopping",
 ]
 
@@ -1998,10 +2011,15 @@ def _optional_column(frame, aliases):
     return next((c for c in frame.columns if _clean_header(c) in aliases), None)
 
 
-def _close_report_metrics(upload, required_headers, metric_columns=None, sum_metrics=None, summary_only=False):
+def _close_report_metrics(upload, required_headers, metric_columns=None, sum_metrics=None, summary_only=False, detail_start_row=None):
     if upload is None:
         return {"po": 0, "vendor": 0, "item": 0, "uom": 0, "pallet": 0}
-    frame = _read_summary_report(upload, required_headers) if summary_only else _read_report(upload, required_headers)
+    if summary_only:
+        frame = _read_summary_report(upload, required_headers)
+    elif detail_start_row:
+        frame = _read_detail_from_row(upload, required_headers, detail_start_row)
+    else:
+        frame = _read_report(upload, required_headers)
     metric_columns = metric_columns or {}
     sum_metrics = set(sum_metrics or ())
     def unique(aliases):
@@ -2023,6 +2041,12 @@ def _close_report_metrics(upload, required_headers, metric_columns=None, sum_met
 
 
 def _render_close_job(files, report_date):
+    st.info("ข้อมูลหน้านี้เชื่อมกับไฟล์ Import จากหน้า Night อัตโนมัติ ไม่ต้อง Import ซ้ำ")
+    st.markdown("""<style>
+    .close-section {border:1px solid #c8d7e8;border-radius:12px;overflow:hidden;margin:10px 0 18px;background:#fff;}
+    .close-section-title {background:#1e416a;color:#fff;text-align:center;font-weight:800;padding:10px;font-size:17px;}
+    .close-section-title.green {background:#4f8737;}
+    </style>""", unsafe_allow_html=True)
     st.markdown("""<style>
     .close-job-card { background:#fff; border:1px solid #d6e1ed; border-radius:16px;
         padding:18px 18px 14px; box-shadow:0 5px 16px rgba(31,65,101,.10); min-height:100%; }
@@ -2031,20 +2055,29 @@ def _render_close_job(files, report_date):
     .close-job-card [data-testid="stDataFrame"] { border-radius:10px; overflow:hidden; }
     .close-job-card [data-testid="stCheckbox"] { padding:5px 8px; border-bottom:1px solid #e7edf4; }
     .close-job-card [data-testid="stCheckbox"]:has(input:checked) { background:#e8f7ed; }
+    .st-key-close_job_check_card { padding:12px 14px 9px !important; }
+    .st-key-close_job_check_card [data-testid="stCheckbox"] { padding:2px 3px !important; }
+    .st-key-close_job_check_card [data-testid="stCheckbox"] label p { font-size:12px !important; line-height:1.15 !important; }
     </style>""", unsafe_allow_html=True)
     rows = []
     specs = (("RP03", files.get("rp03"),
-              ("Total Purchase Orders", "Total Vendors", "Total Item", "Total UOM Rec.", "Total Case Rec."),
-              {"po": "Total Purchase Orders", "vendor": "Total Vendors", "item": "Total Item",
-               "uom": "Total UOM Rec.", "pallet": "Total Case Rec."}),
-             ("RP01 16.00", files.get("rp01_1610"), ("Pallets Qty", "P/O")),
-             ("RP01 22.00", files.get("rp01_2200"), ("Pallets Qty", "P/O")))
+              ("Purchase Order", "Vendor Code", "Item Code", "Total UOM", "Total Case Qty (iLPNs)"),
+              {"po": "Purchase Order", "vendor": "Vendor Code", "item": "Item Code",
+               "uom": "Total UOM", "pallet": "Total Case Qty (iLPNs)"}, 13),
+             ("RP01 16.00", files.get("rp01_1610"),
+              ("P/O", "Vendor", "Item Name", "UOM Qty", "Pallets Qty"),
+              {"po": "P/O", "vendor": "Vendor", "item": "Item Name",
+               "uom": "UOM Qty", "pallet": "Pallets Qty"}, 5),
+             ("RP01 22.00", files.get("rp01_2200"),
+              ("P/O", "Vendor", "Item Name", "UOM Qty", "Pallets Qty"),
+              {"po": "P/O", "vendor": "Vendor", "item": "Item Name",
+               "uom": "UOM Qty", "pallet": "Pallets Qty"}, 5))
     for spec in specs:
         label, upload, required = spec[:3]
         try:
             metric_columns = spec[3] if len(spec) > 3 else None
-            sum_metrics = set(metric_columns) if metric_columns else None
-            rows.append({"Report": label, **_close_report_metrics(upload, required, metric_columns, sum_metrics, summary_only=(label == "RP03"))})
+            sum_metrics = {"uom", "pallet"} if metric_columns else None
+            rows.append({"Report": label, **_close_report_metrics(upload, required, metric_columns, sum_metrics, detail_start_row=(spec[4] if len(spec) > 4 else None))})
         except Exception as exc:
             st.warning(f"อ่าน {label} ไม่สำเร็จ: {exc}")
             rows.append({"Report": label, "po": 0, "vendor": 0, "item": 0, "uom": 0, "pallet": 0})
@@ -2058,8 +2091,10 @@ def _render_close_job(files, report_date):
     with right:
         with st.container(key="close_job_check_card"):
             st.markdown('<div class="close-job-title">CHECK LIST</div><div class="close-job-subtitle">ติดตามความคืบหน้าการปิดงานประจำวัน</div>', unsafe_allow_html=True)
+            check_left, check_right = st.columns(2, gap="small")
             for index, label in enumerate(CLOSE_CHECKLIST, 1):
-                st.checkbox(label, key=f"close_check_{index}", on_change=_autosave_current_report)
+                with (check_left if index <= 5 else check_right):
+                    st.checkbox(label, key=f"close_check_{index}", on_change=_autosave_current_report)
             completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, 12))
             st.progress(completed / len(CLOSE_CHECKLIST), text=f"ดำเนินการแล้ว {completed}/{len(CLOSE_CHECKLIST)} รายการ")
             st.caption(f"บันทึกอัตโนมัติสำหรับวันที่ {report_date.strftime('%d/%m/%Y')}")
