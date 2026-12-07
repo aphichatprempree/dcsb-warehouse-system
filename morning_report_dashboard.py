@@ -2046,75 +2046,77 @@ def _close_report_metrics(upload, required_headers, metric_columns=None, sum_met
 CLOSE_JOB_CSS = """<style>
 body:has(.close-job-theme) [data-testid="stAppViewContainer"] { background:#EDF1F6; }
 /* ---------- header ---------- */
-body:has(.close-job-theme) .hero { max-width:none; text-align:left; background:linear-gradient(115deg,#112240 0%,#1D3A63 58%,#0E7C86 130%); border:0; border-radius:16px; padding:20px 26px; box-shadow:0 1px 2px rgba(17,34,64,.08),0 8px 22px rgba(17,34,64,.14); }
-body:has(.close-job-theme) .hero-kicker { color:rgba(255,255,255,.68); letter-spacing:.14em; }
-body:has(.close-job-theme) .hero-title { color:#fff; font-size:2rem; font-weight:700; text-shadow:none; }
-body:has(.close-job-theme) .hero-subtitle { color:rgba(255,255,255,.78); }
+body:has(.close-job-theme) .hero { max-width:none; text-align:left; background:linear-gradient(115deg,#112240 0%,#1D3A63 58%,#0E7C86 130%); border:0; border-radius:16px; padding:9px 20px; box-shadow:0 1px 2px rgba(17,34,64,.08),0 8px 22px rgba(17,34,64,.14); }
+body:has(.close-job-theme) .hero-main { display:grid; grid-template-columns:auto 1fr; column-gap:12px; align-items:baseline; }
+body:has(.close-job-theme) .hero-kicker { grid-column:1 / -1; color:rgba(255,255,255,.68); letter-spacing:.14em; }
+body:has(.close-job-theme) .hero-title { color:#fff; font-size:1.5rem; font-weight:700; text-shadow:none; margin:0; }
+body:has(.close-job-theme) .hero-subtitle { color:rgba(255,255,255,.78); font-size:.78rem; }
 body:has(.close-job-theme) .hero-bar { display:none !important; }
-body:has(.close-job-theme) .hero-date { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.28); border-radius:12px; box-shadow:none; padding:8px 20px 9px; }
-body:has(.close-job-theme) .hero-date-label { color:rgba(255,255,255,.75); font-size:.8rem; font-weight:500; }
-body:has(.close-job-theme) .hero-date-value { color:#fff; font-size:1.9rem; text-shadow:none; }
+body:has(.close-job-theme) .hero-date { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.28); border-radius:12px; box-shadow:none; padding:3px 14px 4px; }
+body:has(.close-job-theme) .hero-date-label { color:rgba(255,255,255,.75); font-size:.72rem; font-weight:500; }
+body:has(.close-job-theme) .hero-date-value { color:#fff; font-size:1.25rem; text-shadow:none; }
 /* ---------- sidebar + notice ---------- */
 body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
     background:linear-gradient(135deg,#112240 0%,#1D3A63 55%,#0E7C86 100%) !important; border-color:#0E7C86 !important;
     box-shadow:0 5px 0 #0A1A33,0 8px 16px rgba(17,34,64,.3),inset 0 2px 0 rgba(255,255,255,.25),inset 0 -4px 8px rgba(0,0,0,.25) !important; }
-body:has(.close-job-theme) [data-testid="stAlert"] { background:#DDF1F2 !important; border:0 !important; border-radius:10px !important; color:#0A5A62 !important; }
+body:has(.close-job-theme) [data-testid="stAlert"] { background:#DDF1F2 !important; border:0 !important; border-radius:10px !important; padding:.35rem .75rem !important; min-height:0 !important; font-size:.82rem; color:#0A5A62 !important; }
 body:has(.close-job-theme) [data-testid="stAlert"] * { color:#0A5A62 !important; }
 /* ---------- cards ---------- */
-.st-key-close_job_report_card, .st-key-close_job_check_card { background:#fff; border:1px solid #D6DFEA; border-radius:14px; box-shadow:0 1px 2px rgba(17,34,64,.06),0 8px 22px rgba(17,34,64,.07); padding:18px 18px 14px !important; }
+.st-key-close_job_report_card, .st-key-close_job_check_card { background:#fff; border:1px solid #D6DFEA; border-radius:14px; box-shadow:0 1px 2px rgba(17,34,64,.06),0 8px 22px rgba(17,34,64,.07); padding:12px 14px 10px !important; }
 .close-job-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
-.close-job-title { color:#112240; font-size:1.06rem; font-weight:700; line-height:1.3; }
-.close-job-subtitle { color:#5A6A80; font-size:.78rem; margin:1px 0 10px; }
+.close-job-title { color:#112240; font-size:.95rem; font-weight:700; line-height:1.3; }
+.close-job-subtitle { color:#5A6A80; font-size:.72rem; margin:1px 0 8px; }
 /* summary table */
 .close-sum-wrap { overflow-x:auto; }
 .close-sum { width:100%; min-width:440px; border-collapse:separate; border-spacing:0; font-variant-numeric:tabular-nums; margin:0; }
-.close-sum th { background:#1D3A63; color:#fff; font-size:.7rem; letter-spacing:.06em; text-transform:uppercase; font-weight:600; padding:9px 12px; text-align:right; border:0; }
+.close-sum th { background:#1D3A63; color:#fff; font-size:.66rem; letter-spacing:.06em; text-transform:uppercase; font-weight:600; padding:7px 10px; text-align:right; border:0; }
 .close-sum th:first-child { text-align:left; border-radius:9px 0 0 0; } .close-sum th:last-child { border-radius:0 9px 0 0; }
-.close-sum td { padding:11px 12px; text-align:right; border:0; border-bottom:1px solid #D6DFEA; font-size:.95rem; color:#112240; }
+.close-sum td { padding:9px 10px; text-align:right; border:0; border-bottom:1px solid #D6DFEA; font-size:.88rem; color:#112240; }
 .close-sum td:first-child { text-align:left; font-weight:600; font-size:.88rem; color:#16305A; }
 .close-sum tr:nth-child(even) td { background:#F5F8FB; }
 .close-sum tr:last-child td { border-bottom:0; }
 /* checklist */
-.st-key-close_job_check_card [data-testid="stCheckbox"] { padding:7px 10px !important; margin-bottom:6px; border:1px solid #D6DFEA; border-radius:9px; background:#F5F8FB; }
-.st-key-close_job_check_card [data-testid="stCheckbox"] label p { font-size:.8rem !important; line-height:1.25 !important; }
+.st-key-close_job_check_card [data-testid="stCheckbox"] { padding:2px 8px !important; margin-bottom:2px; min-height:0 !important; border:1px solid #D6DFEA; border-radius:9px; background:#F5F8FB; }
+.st-key-close_job_check_card [data-testid="stCheckbox"] label p { font-size:.72rem !important; line-height:1.2 !important; }
 .st-key-close_job_check_card [data-testid="stCheckbox"]:has(input:checked) { background:#DDF1F2; border-color:transparent; }
 .st-key-close_job_check_card [data-testid="stCheckbox"]:has(input:checked) label p { color:#0A5A62; text-decoration:line-through; text-decoration-color:rgba(14,124,134,.5); }
 .st-key-close_job_check_card [data-testid="stCheckbox"]:has(input:checked) [data-baseweb="checkbox"] > span:first-child { background-color:#0E7C86 !important; border-color:#0E7C86 !important; }
-.close-progress { display:flex; align-items:center; gap:12px; margin-top:6px; }
-.close-progress-track { flex:1; height:9px; border-radius:999px; background:#DCE5EF; overflow:hidden; }
+.close-progress { display:flex; align-items:center; gap:10px; margin-top:6px; }
+.close-progress-track { flex:1; height:7px; border-radius:999px; background:#DCE5EF; overflow:hidden; }
 .close-progress-fill { height:100%; border-radius:999px; background:linear-gradient(90deg,#0E7C86,#1F9254); }
-.close-progress-text { color:#112240; font-weight:700; font-size:.86rem; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.close-caption { color:#5A6A80; font-size:.75rem; margin-top:7px; }
+.close-progress-text { color:#112240; font-weight:700; font-size:.76rem; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.close-caption { color:#5A6A80; font-size:.68rem; margin-top:5px; }
 /* ---------- report templates ---------- */
-.close-template-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:stretch; margin-top:16px; }
+.close-template-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; align-items:stretch; margin-top:10px; }
+.close-template-grid.nested { margin-top:0; }
 .close-template-grid.single { grid-template-columns:minmax(0,1fr); }
 @media (max-width:900px) { .close-template-grid { grid-template-columns:minmax(0,1fr); } }
 .tpl-wrap { border:1px solid #D6DFEA; border-radius:14px; box-shadow:0 1px 2px rgba(17,34,64,.06),0 8px 22px rgba(17,34,64,.07); overflow-x:auto; overflow-y:hidden; background:#fff; min-width:0; }
-.close-template { width:100%; height:100%; margin:0; border-collapse:collapse; table-layout:fixed; font-size:12.5px; color:#112240; background:#fff; user-select:text; cursor:text; }
-.close-template th, .close-template td { border:1px solid #D6DFEA; padding:7px 8px; text-align:center; height:36px; line-height:1.25; overflow-wrap:anywhere; }
+.close-template { width:100%; height:100%; margin:0; border-collapse:collapse; table-layout:fixed; font-size:12px; color:#112240; background:#fff; user-select:text; cursor:text; }
+.close-template th, .close-template td { border:1px solid #D6DFEA; padding:4px 6px; text-align:center; height:28px; line-height:1.2; overflow-wrap:anywhere; }
 .close-template tr:first-child > * { border-top:0; } .close-template tr > *:first-child { border-left:0; } .close-template tr > *:last-child { border-right:0; } .close-template tr:last-child > * { border-bottom:0; }
-.close-template th { font-size:11.5px; font-weight:600; }
-.close-template .main-head { color:#fff; font-size:14px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:10px; height:auto; border-color:transparent; }
+.close-template th { font-size:11px; font-weight:600; }
+.close-template .main-head { color:#fff; font-size:13px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:6px; height:auto; border-color:transparent; }
 .close-template .value-cell { background:#fff; }
 .close-template .fixed-label { font-weight:600; }
-.close-template .total-value { font-size:20px; font-weight:700; }
+.close-template .total-value { font-size:18px; font-weight:700; }
 .close-template.onepage .main-head { background:#0E7C86; }
 .close-template.onepage .fixed-label { background:#DDF1F2; color:#0A5A62; }
 .close-template.onepage .total-label { background:#0E7C86; color:#fff; font-weight:700; }
 .close-template.onepage .total-value { background:#DDF1F2; color:#0A5A62; }
 .close-template.mis .main-head { background:#4A47B0; }
 .close-template.mis th { background:#E6E5F8; color:#38358C; }
-.close-template.mis td { height:44px; background:#fff; }
+.close-template.mis td { height:28px; background:#fff; }
 .close-template.receiving { min-width:720px; }
 .close-template.receiving .main-head { background:#1D3A63; }
 .close-template.receiving .group-head { color:#fff; font-size:12.5px; letter-spacing:.1em; border-color:transparent; }
 .close-template.receiving .group-head.a { background:#2C5489; } .close-template.receiving .group-head.b { background:#0E7C86; }
 .close-template.receiving th { background:#E1E9F4; color:#16305A; }
-.close-template.receiving .value-cell { height:58px; font-size:20px; font-weight:700; color:#16305A; }
+.close-template.receiving .value-cell { height:34px; font-size:18px; font-weight:700; color:#16305A; }
 .close-template.receiving .sep { border-left:2px solid #1D3A63; }
 .close-template.pma .main-head { background:#9D2F67; }
 .close-template.pma th { background:#F8E4EE; color:#6F1D47; }
-.close-template.pma .total-value { height:58px; background:#fff; color:#6F1D47; }
+.close-template.pma .total-value { height:34px; background:#fff; color:#6F1D47; }
 </style>"""
 
 
@@ -2159,7 +2161,7 @@ def _render_close_job(files, report_date):
         f'<td>{_fmt_close_number(r.Item)}</td><td>{_fmt_close_number(r.uom)}</td><td>{_fmt_close_number(r.pallet)}</td></tr>'
         for r in table.itertuples(index=False)
     )
-    left, right = st.columns([1.3, 1], gap="medium")
+    left, right = st.columns([3.2, 1], gap="small")
     with left:
         with st.container(key="close_job_report_card"):
             st.markdown(
@@ -2169,13 +2171,29 @@ def _render_close_job(files, report_date):
                 '<th>Item</th><th>UOM</th><th>Pallet</th></tr></thead><tbody>' + sum_rows + '</tbody></table></div>',
                 unsafe_allow_html=True,
             )
+        st.markdown(
+            '<div class="close-template-grid nested">'
+            '<div class="tpl-wrap"><table class="close-template onepage">'
+            '<tr><th class="main-head" colspan="4">One page report</th></tr>'
+            '<tr><td class="fixed-label">RP01 22.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 22.00 (ดึก)</td><td class="value-cell"></td></tr>'
+            '<tr><td class="fixed-label">RP01 16.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 16.00 (ดึก)</td><td class="value-cell"></td></tr>'
+            '<tr><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td></tr>'
+            '<tr><td class="total-label" colspan="3">Total Pallet rec. one page</td><td class="total-value"></td></tr>'
+            '</table></div>'
+            '<div class="tpl-wrap"><table class="close-template mis">'
+            '<tr><th class="main-head" colspan="3">MIS 02.00 AM.</th></tr>'
+            '<tr><th>Pallets RP01 16.00 (ดึก)</th><th>Pallet 02.00-05.00 am.</th><th>Pallet 02.00-05.00 (RP42)</th></tr>'
+            '<tr><td></td><td></td><td></td></tr>'
+            '<tr><th>PO RP01 16.00 (ดึก)</th><th>PO 02.00-05.00 am.</th><th>PO 02.00-05.00 (RP42)</th></tr>'
+            '<tr><td></td><td></td><td></td></tr>'
+            '</table></div></div>',
+            unsafe_allow_html=True,
+        )
     with right:
         with st.container(key="close_job_check_card"):
             st.markdown('<div class="close-job-title">Check list</div><div class="close-job-subtitle">ติดตามความคืบหน้าการปิดงานประจำวัน</div>', unsafe_allow_html=True)
-            check_left, check_right = st.columns(2, gap="small")
             for index, label in enumerate(CLOSE_CHECKLIST, 1):
-                with (check_left if index <= 5 else check_right):
-                    st.checkbox(label, key=f"close_check_{index}", on_change=_autosave_current_report)
+                st.checkbox(label, key=f"close_check_{index}", on_change=_autosave_current_report)
             total = len(CLOSE_CHECKLIST)
             completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, total + 1))
             st.markdown(
@@ -2185,21 +2203,6 @@ def _render_close_job(files, report_date):
                 unsafe_allow_html=True,
             )
     st.markdown(
-        '<div class="close-template-grid">'
-        '<div class="tpl-wrap"><table class="close-template onepage">'
-        '<tr><th class="main-head" colspan="4">One page report</th></tr>'
-        '<tr><td class="fixed-label">RP01 22.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 22.00 (ดึก)</td><td class="value-cell"></td></tr>'
-        '<tr><td class="fixed-label">RP01 16.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 16.00 (ดึก)</td><td class="value-cell"></td></tr>'
-        '<tr><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td></tr>'
-        '<tr><td class="total-label" colspan="3">Total Pallet rec. one page</td><td class="total-value"></td></tr>'
-        '</table></div>'
-        '<div class="tpl-wrap"><table class="close-template mis">'
-        '<tr><th class="main-head" colspan="3">MIS 02.00 AM.</th></tr>'
-        '<tr><th>Pallets RP01 16.00 (ดึก)</th><th>Pallet 02.00-05.00 am.</th><th>Pallet 02.00-05.00 (RP42)</th></tr>'
-        '<tr><td></td><td></td><td></td></tr>'
-        '<tr><th>PO RP01 16.00 (ดึก)</th><th>PO 02.00-05.00 am.</th><th>PO 02.00-05.00 (RP42)</th></tr>'
-        '<tr><td></td><td></td><td></td></tr>'
-        '</table></div></div>'
         '<div class="close-template-grid single"><div class="tpl-wrap"><table class="close-template receiving">'
         '<tr><th class="main-head" colspan="10">Receiving report</th></tr>'
         '<tr><th class="group-head a" colspan="5">SCHEDULE</th><th class="group-head b" colspan="5">TOTAL RECEIVING</th></tr>'
