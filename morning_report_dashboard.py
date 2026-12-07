@@ -1704,18 +1704,22 @@ html body button[aria-label="Close sidebar"] { display:none !important; }
 [data-testid="stSidebar"] [data-testid="stRadio"] label p { text-align:center; font-weight:700 !important; }
 [data-testid="stSidebar"] [data-testid="stRadio"] label p::first-line,
 [data-testid="stSidebar"] [class*="st-key-sys_"] button p::first-line { font-size:1.45rem; }
+html body [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) p,
+html body:has(.morning-theme) [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) p { color:#fff !important; -webkit-text-fill-color:#fff !important; }
+html body [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:not(:has(input:checked)) p { color:#2d3650 !important; }
+html body:has(.morning-theme) [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:not(:has(input:checked)) p { color:#4a2c1f !important; }
 /* กรอบปุ่มเมนูที่ยังไม่ได้เลือก: ขอบ + แสงเงาให้มองเห็นชัด */
 html body [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label {
   background:#f1f4f9 !important; border:2px solid #8fa3c9 !important; border-radius:16px !important;
   box-shadow:0 5px 0 #aebbd6, 0 10px 16px rgba(60,80,140,.28), inset 0 2px 0 rgba(255,255,255,.95), inset 0 -3px 6px rgba(60,80,140,.12) !important; }
 html body [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:hover { transform:translateY(-2px); }
 html body [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {
-  border-color:#1d2290 !important; box-shadow:0 5px 0 #14196b, 0 10px 18px rgba(30,40,160,.4), inset 0 2px 0 rgba(255,255,255,.4), inset 0 -4px 8px rgba(0,0,0,.25) !important; }
+  background:linear-gradient(135deg,#4f5bff,#2a2cc9) !important; border-color:#1d2290 !important; box-shadow:0 5px 0 #14196b, 0 10px 18px rgba(30,40,160,.4), inset 0 2px 0 rgba(255,255,255,.4), inset 0 -4px 8px rgba(0,0,0,.25) !important; }
 html body:has(.morning-theme) [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label {
   background:#fffaf4 !important; border-color:#d9a679 !important;
   box-shadow:0 5px 0 #e3bf9b, 0 10px 16px rgba(160,80,35,.28), inset 0 2px 0 #fff, inset 0 -3px 6px rgba(160,80,35,.12) !important; }
 html body:has(.morning-theme) [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {
-  border-color:#a64228 !important; box-shadow:0 5px 0 #a64228, 0 10px 18px rgba(177,66,35,.4), inset 0 2px 0 rgba(255,255,255,.5), inset 0 -4px 8px rgba(80,10,10,.3) !important; }
+  background:linear-gradient(120deg,#a91e24,#e94f24 58%,#f6a22c) !important; border-color:#a64228 !important; box-shadow:0 5px 0 #a64228, 0 10px 18px rgba(177,66,35,.4), inset 0 2px 0 rgba(255,255,255,.5), inset 0 -4px 8px rgba(80,10,10,.3) !important; }
 [data-testid="stSidebar"] [class*="st-key-imp_hide"] { display:none !important; }
 [data-testid="stSidebar"] .st-key-sys_tiles [data-testid="stHorizontalBlock"] { flex-wrap:nowrap !important; gap:.5rem; }
 [data-testid="stSidebar"] .st-key-sys_tiles [data-testid="stColumn"] { min-width:0 !important; flex:1 1 0 !important; }
