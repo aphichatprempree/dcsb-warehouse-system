@@ -2002,7 +2002,7 @@ def _chip_row(files, page_id):
 CLOSE_CHECKLIST = [
     "Receiving report", "Onepage report", "Daily report",
     "สถานะการรับ MIS 22.00 PM", "ไฟฟ้า", "GRN W501 / UPไฟล์",
-    "REJECT GRN", "MIS 02.00 AM", "รีพอร์ทประชุมตรงวัน",
+    "GRN W501 / UPไฟล์ + REJECT GRN", "MIS 02.00 AM", "รีพอร์ทประชุมตรงวัน",
     "7 ส จันทร์-พุธ & ส่ง KYT", "24Shopping",
 ]
 
