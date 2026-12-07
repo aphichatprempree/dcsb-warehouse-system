@@ -1874,6 +1874,12 @@ import_pick = st.sidebar.radio(
 )
 _page_uploads = {page: _render_upload_section(page, page == import_pick) for page in IMPORT_NAMES}
 _active_uploads = _page_uploads[_page_id]
+if sheet_selection == NAV[2]:
+    with st.sidebar.container(key="imp_close_job"):
+        st.markdown('<div class="sb-label">Import สำหรับ Close JOB</div>', unsafe_allow_html=True)
+        _close_rp01 = st.file_uploader("RP01 16.00 (Close JOB)", type=["xlsx", "xls"], key="close_rp01_1610")
+        _close_rp42 = st.file_uploader("RP42 02.00 (Close JOB)", type=["xlsx", "xls"], key="close_rp42_0200")
+    _active_uploads = {"rp01_1610": _close_rp01, "rp01_2200": None, "rp03": None, "rp42": _close_rp42}
 uploaded_rp01_1610 = _active_uploads["rp01_1610"]
 uploaded_rp01_2200 = _active_uploads["rp01_2200"]
 uploaded_rp03 = _active_uploads["rp03"]
@@ -2037,6 +2043,26 @@ def _close_report_metrics(upload, required_headers, metric_columns=None, sum_met
 
 def _render_close_job(files, report_date):
     st.info("ข้อมูลหน้านี้เชื่อมกับไฟล์ Import จากหน้า Night อัตโนมัติ ไม่ต้อง Import ซ้ำ")
+    st.markdown("""<style>
+    .close-section {border:1px solid #c8d7e8;border-radius:12px;overflow:hidden;margin:10px 0 18px;background:#fff;}
+    .close-section-title {background:#1e416a;color:#fff;text-align:center;font-weight:800;padding:10px;font-size:17px;}
+    .close-section-title.green {background:#4f8737;}
+    </style>""", unsafe_allow_html=True)
+    st.markdown('<div class="close-section"><div class="close-section-title green">One page</div></div>', unsafe_allow_html=True)
+    one_page = pd.DataFrame([
+        ["เช้า (RP01)", "—", "ดึก", "—"],
+        ["เช้า (RP) MIS PMA", "—", "ดึก MIS PMA", "—"],
+        ["พาเลทรวม MIS", "—", "", "—"],
+    ], columns=["รายการ", "ยอดเช้า", "รายการ", "ยอดดึก"])
+    st.dataframe(one_page, hide_index=True, use_container_width=True)
+    st.markdown('<div class="close-section"><div class="close-section-title">MIS 02.00 AM.</div></div>', unsafe_allow_html=True)
+    mis_0200 = pd.DataFrame([
+        ["Pallet กะดึก(RP)", "Pallet 02.00-05.00(RP)", "Pallet 02.00-05.00(RP42)"],
+        ["—", "—", "—"],
+        ["PO กะดึก(RP)", "PO 02.00-05.00(RP)", "PO 02.00-05.00(RP42)"],
+        ["—", "—", "—"],
+    ])
+    st.dataframe(mis_0200, hide_index=True, use_container_width=True)
     st.markdown("""<style>
     .close-job-card { background:#fff; border:1px solid #d6e1ed; border-radius:16px;
         padding:18px 18px 14px; box-shadow:0 5px 16px rgba(31,65,101,.10); min-height:100%; }
