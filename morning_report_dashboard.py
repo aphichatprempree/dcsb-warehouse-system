@@ -356,6 +356,7 @@ REPORT_DEFAULTS = {
     "hist_not_billed": 0,
 }
 HISTORY_PO_FIELDS = ("hist_delayed_po_input", "hist_reject_item_input", "hist_po_rp01_source")
+CLOSE_CHECKLIST_FIELDS = tuple(f"close_check_{i}" for i in range(1, 12))
 MORNING_DEFAULTS = {k: 0 for k in (
     "inv_all", "night_received", "morning_received", "complete_night", "complete_morning",
     "extra_work", "total_remaining", "recv_start", "in_transit", "sup_night_missing", "sup_morning_missing",
@@ -385,6 +386,7 @@ def _save_report_record(report_date, values, page="history"):
     store.setdefault("records", {})[f"{page}:{report_date}"] = {
         **{field: values.get(field, fields[field]) for field in fields},
         **({field: values.get(field, "") for field in HISTORY_PO_FIELDS} if page == "history" else {}),
+        **({field: bool(values.get(field, False)) for field in CLOSE_CHECKLIST_FIELDS} if page == "history" else {}),
         "updated_at": pd.Timestamp.now().isoformat(timespec="seconds"),
     }
     store["morning_latest_date" if page == "morning" else "latest_date"] = report_date
@@ -403,6 +405,7 @@ def _autosave_current_report():
         for field in REPORT_DEFAULTS
     }
     values.update({field: st.session_state.get(field, "") for field in HISTORY_PO_FIELDS})
+    values.update({field: st.session_state.get(field, False) for field in CLOSE_CHECKLIST_FIELDS})
     try:
         _save_report_record(report_date.strftime("%Y-%m-%d"), values)
         st.session_state["_autosaved_at"] = pd.Timestamp.now().strftime("%H:%M:%S")
@@ -1738,9 +1741,10 @@ body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys
 NAV = [
     "สรุปงานรับและงานค้างส่ง(ย้อนหลัง)",
     "สถานการณ์การรับ(Morning)",
+    "Close JOB",
 ]
-NAV_ICON = {NAV[0]: "🌙", NAV[1]: "☀️"}
-NAV_SHORT = {NAV[0]: "Night", NAV[1]: "Morning"}
+NAV_ICON = {NAV[0]: "🌙", NAV[1]: "☀️", NAV[2]: "⏻"}
+NAV_SHORT = {NAV[0]: "Night", NAV[1]: "Morning", NAV[2]: "Close JOB"}
 
 st.sidebar.markdown(
     '<div class="sb-brand"><div class="sb-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7v10l-8 4.2L4 17V7z"/><path d="M4 7l8 4.2L20 7"/><path d="M12 11.2v10"/><path d="M8 4.9 16 9.1" stroke-opacity=".6"/></svg></div><div>'
@@ -1894,6 +1898,8 @@ def _sync_page(page_id, files, date_slot):
             st.session_state["hist_reject_item_input"] = record.get("hist_reject_item_input", "") if record else ""
             st.session_state["hist_po_rp01_source"] = record.get("hist_po_rp01_source", "RP01 16.10") if record else "RP01 16.10"
             st.session_state["_loaded_history_detail_date"] = selected_report_date
+        for field in CLOSE_CHECKLIST_FIELDS:
+            st.session_state[field] = bool(record.get(field, False)) if record else False
         st.session_state["_loaded_report_date"] = selected_report_date
         if new_import:
             for metric, value in imported.items():
@@ -1929,6 +1935,63 @@ def _chip_row(files, page_id):
     )
 
 
+CLOSE_CHECKLIST = [
+    "Receiving report", "Onepage report", "Daily report",
+    "สถานะการรับ MIS 22.00 PM", "ไฟฟ้า", "GRN W501 / UPไฟล์",
+    "REJECT GRN", "MIS 02.00 AM", "รีพอร์ทประชุมตรงวัน",
+    "7 ส จันทร์-พุธ & ส่ง KYT", "24Shopping",
+]
+
+
+def _optional_column(frame, aliases):
+    aliases = {str(alias).strip().casefold() for alias in aliases}
+    return next((c for c in frame.columns if str(c).strip().casefold() in aliases), None)
+
+
+def _close_report_metrics(upload, required_headers):
+    if upload is None:
+        return {"po": 0, "vendor": 0, "item": 0, "uom": 0, "pallet": 0}
+    frame = _read_report(upload, required_headers)
+    def unique(aliases):
+        col = _optional_column(frame, aliases)
+        return int(frame[col].map(_norm_key).replace("", pd.NA).dropna().nunique()) if col else len(frame)
+    def numeric(aliases):
+        col = _optional_column(frame, aliases)
+        if not col:
+            return 0
+        value = pd.to_numeric(frame[col], errors="coerce").fillna(0).sum()
+        return int(value) if float(value).is_integer() else float(value)
+    return {
+        "po": unique(("P/O", "PO", "Purchase Order")),
+        "vendor": unique(("Vendor", "Vendor Name", "Supplier", "Supplier Name")),
+        "item": unique(("Item", "Item Code", "Item Name", "SKU", "Item Number")),
+        "uom": numeric(("UOM", "Uom", "Total Case Qty (iLPNs)", "Total Pack Qty", "Case Qty")),
+        "pallet": numeric(("Pallets Qty", "Pallet", "Pallet Qty", "Pallets")),
+    }
+
+
+def _render_close_job(files, report_date):
+    st.markdown('<div class="section-title">รายละเอียด Report สำหรับ Close JOB</div>', unsafe_allow_html=True)
+    rows = []
+    specs = (("RP03", files.get("rp03"), ("Total Case Qty (iLPNs)",)),
+             ("RP01 16.00", files.get("rp01_1610"), ("Pallets Qty", "P/O")),
+             ("RP01 22.00", files.get("rp01_2200"), ("Pallets Qty", "P/O")))
+    for label, upload, required in specs:
+        try:
+            rows.append({"Report": label, **_close_report_metrics(upload, required)})
+        except Exception as exc:
+            st.warning(f"อ่าน {label} ไม่สำเร็จ: {exc}")
+            rows.append({"Report": label, "po": 0, "vendor": 0, "item": 0, "uom": 0, "pallet": 0})
+    table = pd.DataFrame(rows).rename(columns={"po": "PO", "vendor": "VENDOR", "item": "Item", "uom": "uom", "pallet": "pallet"})
+    st.dataframe(table, hide_index=True, use_container_width=True)
+    st.markdown('<div class="section-title">CHECK LIST</div>', unsafe_allow_html=True)
+    left, right = st.columns(2, gap="small")
+    for index, label in enumerate(CLOSE_CHECKLIST, 1):
+        with (left if index <= 5 else right):
+            st.checkbox(label, key=f"close_check_{index}", on_change=_autosave_current_report)
+    st.caption(f"สถานะ Check List ของวันที่ {report_date.strftime('%d/%m/%Y')} จะถูกบันทึกอัตโนมัติ")
+
+
 if sheet_selection == NAV[1]:
     morning_date, report_date_warnings = _sync_page("morning", _active_uploads, report_date_slot)
 else:
@@ -1947,7 +2010,9 @@ for warning in report_date_warnings:
 # =========================================================================
 # ชีตที่ 1: สถานการณ์การรับ (กะเช้าปัจจุบัน)
 # =========================================================================
-if sheet_selection == NAV[1]:
+if sheet_selection == NAV[2]:
+    _render_close_job(_active_uploads, page_date)
+elif sheet_selection == NAV[1]:
     inv_all = st.session_state.get("inv_all", 6058)
     night_received = st.session_state.get("night_received", 4240)
     morning_received = st.session_state.get("morning_received", 1818)
