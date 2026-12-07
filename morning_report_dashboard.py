@@ -2048,21 +2048,6 @@ def _render_close_job(files, report_date):
     .close-section-title {background:#1e416a;color:#fff;text-align:center;font-weight:800;padding:10px;font-size:17px;}
     .close-section-title.green {background:#4f8737;}
     </style>""", unsafe_allow_html=True)
-    st.markdown('<div class="close-section"><div class="close-section-title green">One page</div></div>', unsafe_allow_html=True)
-    one_page = pd.DataFrame([
-        ["เช้า (RP01)", "—", "ดึก", "—"],
-        ["เช้า (RP) MIS PMA", "—", "ดึก MIS PMA", "—"],
-        ["พาเลทรวม MIS", "—", "", "—"],
-    ], columns=["รายการเช้า", "ยอดเช้า", "รายการดึก", "ยอดดึก"])
-    st.dataframe(one_page, hide_index=True, use_container_width=True)
-    st.markdown('<div class="close-section"><div class="close-section-title">MIS 02.00 AM.</div></div>', unsafe_allow_html=True)
-    mis_0200 = pd.DataFrame([
-        ["Pallet กะดึก(RP)", "Pallet 02.00-05.00(RP)", "Pallet 02.00-05.00(RP42)"],
-        ["—", "—", "—"],
-        ["PO กะดึก(RP)", "PO 02.00-05.00(RP)", "PO 02.00-05.00(RP42)"],
-        ["—", "—", "—"],
-    ])
-    st.dataframe(mis_0200, hide_index=True, use_container_width=True)
     st.markdown("""<style>
     .close-job-card { background:#fff; border:1px solid #d6e1ed; border-radius:16px;
         padding:18px 18px 14px; box-shadow:0 5px 16px rgba(31,65,101,.10); min-height:100%; }
@@ -2109,6 +2094,24 @@ def _render_close_job(files, report_date):
             completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, 12))
             st.progress(completed / len(CLOSE_CHECKLIST), text=f"ดำเนินการแล้ว {completed}/{len(CLOSE_CHECKLIST)} รายการ")
             st.caption(f"บันทึกอัตโนมัติสำหรับวันที่ {report_date.strftime('%d/%m/%Y')}")
+    compact_left, compact_right = st.columns([1.05, 1], gap="small")
+    with compact_left:
+        st.markdown('<div class="close-section"><div class="close-section-title green">One page</div></div>', unsafe_allow_html=True)
+        one_page = pd.DataFrame([
+            ["เช้า (RP01)", "—", "ดึก", "—"],
+            ["เช้า (RP) MIS PMA", "—", "ดึก MIS PMA", "—"],
+            ["พาเลทรวม MIS", "—", "", "—"],
+        ], columns=["รายการเช้า", "ยอดเช้า", "รายการดึก", "ยอดดึก"])
+        st.dataframe(one_page, hide_index=True, use_container_width=True, height=150)
+    with compact_right:
+        st.markdown('<div class="close-section"><div class="close-section-title">MIS 02.00 AM.</div></div>', unsafe_allow_html=True)
+        mis_0200 = pd.DataFrame([
+            ["Pallet กะดึก(RP)", "Pallet 02.00-05.00(RP)", "Pallet 02.00-05.00(RP42)"],
+            ["—", "—", "—"],
+            ["PO กะดึก(RP)", "PO 02.00-05.00(RP)", "PO 02.00-05.00(RP42)"],
+            ["—", "—", "—"],
+        ])
+        st.dataframe(mis_0200, hide_index=True, use_container_width=True, height=150)
 
 
 if sheet_selection == NAV[1]:
