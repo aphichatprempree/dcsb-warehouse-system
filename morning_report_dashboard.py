@@ -2056,6 +2056,9 @@ def _render_close_job(files, report_date):
     .close-job-card [data-testid="stDataFrame"] { border-radius:10px; overflow:hidden; }
     .close-job-card [data-testid="stCheckbox"] { padding:5px 8px; border-bottom:1px solid #e7edf4; }
     .close-job-card [data-testid="stCheckbox"]:has(input:checked) { background:#e8f7ed; }
+    .st-key-close_job_check_card { padding:12px 14px 9px !important; }
+    .st-key-close_job_check_card [data-testid="stCheckbox"] { padding:2px 3px !important; }
+    .st-key-close_job_check_card [data-testid="stCheckbox"] label p { font-size:12px !important; line-height:1.15 !important; }
     </style>""", unsafe_allow_html=True)
     rows = []
     specs = (("RP03", files.get("rp03"),
@@ -2091,7 +2094,7 @@ def _render_close_job(files, report_date):
             st.markdown('<div class="close-job-title">CHECK LIST</div><div class="close-job-subtitle">ติดตามความคืบหน้าการปิดงานประจำวัน</div>', unsafe_allow_html=True)
             check_left, check_right = st.columns(2, gap="small")
             for index, label in enumerate(CLOSE_CHECKLIST, 1):
-                with (check_left if index <= 6 else check_right):
+                with (check_left if index <= 5 else check_right):
                     st.checkbox(label, key=f"close_check_{index}", on_change=_autosave_current_report)
             completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, 12))
             st.progress(completed / len(CLOSE_CHECKLIST), text=f"ดำเนินการแล้ว {completed}/{len(CLOSE_CHECKLIST)} รายการ")
