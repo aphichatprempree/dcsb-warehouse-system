@@ -2089,8 +2089,11 @@ def _render_close_job(files, report_date):
     with right:
         with st.container(key="close_job_check_card"):
             st.markdown('<div class="close-job-title">CHECK LIST</div><div class="close-job-subtitle">ติดตามความคืบหน้าการปิดงานประจำวัน</div>', unsafe_allow_html=True)
+            check_left, check_right = st.columns(2, gap="small")
             for index, label in enumerate(CLOSE_CHECKLIST, 1):
+                with (check_left if index <= 6 else check_right):
                 st.checkbox(label, key=f"close_check_{index}", on_change=_autosave_current_report)
+                    st.checkbox(label, key=f"close_check_{index}", on_change=_autosave_current_report)
             completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, 12))
             st.progress(completed / len(CLOSE_CHECKLIST), text=f"ดำเนินการแล้ว {completed}/{len(CLOSE_CHECKLIST)} รายการ")
             st.caption(f"บันทึกอัตโนมัติสำหรับวันที่ {report_date.strftime('%d/%m/%Y')}")
