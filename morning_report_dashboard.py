@@ -2063,7 +2063,7 @@ def _render_close_job(files, report_date):
         background:linear-gradient(135deg,#06130d 0%,#0b5f38 52%,#0bd978 100%) !important;
         border-color:#0bd978 !important; box-shadow:0 5px 0 #031b10,0 0 18px rgba(11,217,120,.35),inset 0 2px 0 rgba(245,255,249,.35),inset 0 -4px 8px rgba(0,0,0,.3) !important; }
     body:has(.close-job-theme) [data-testid="stAlert"] { background:#effff5 !important; border-color:#9be8bb !important; color:#0b5f38 !important; }
-    .close-template { width:100%; max-width:100%; border-collapse:collapse; table-layout:fixed; background:#fff; border:1px solid #8bd9ad; color:#073d25; font-size:12px; }
+    .close-template { width:100%; max-width:100%; border-collapse:collapse; table-layout:fixed; background:#fff; border:1px solid #8bd9ad; color:#073d25; font-size:12px; user-select:text; cursor:text; }
     .close-template th, .close-template td { border:1px solid #8bd9ad; padding:5px 6px; text-align:center; height:27px; line-height:1.2; overflow-wrap:anywhere; word-break:normal; }
     .close-template .main-head { background:linear-gradient(110deg,#06130d,#0b5f38 58%,#0bd978); color:#f5fff9; font-size:14px; padding:6px; }
     .close-template .fixed-label { background:#e7f8ed; color:#08733f; font-weight:800; }
