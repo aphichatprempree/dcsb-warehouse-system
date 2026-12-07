@@ -2036,6 +2036,7 @@ def _close_report_metrics(upload, required_headers, metric_columns=None, sum_met
 
 
 def _render_close_job(files, report_date):
+    st.info("ข้อมูลหน้านี้เชื่อมกับไฟล์ Import จากหน้า Night อัตโนมัติ ไม่ต้อง Import ซ้ำ")
     st.markdown("""<style>
     .close-job-card { background:#fff; border:1px solid #d6e1ed; border-radius:16px;
         padding:18px 18px 14px; box-shadow:0 5px 16px rgba(31,65,101,.10); min-height:100%; }
