@@ -2053,7 +2053,7 @@ def _render_close_job(files, report_date):
         ["เช้า (RP01)", "—", "ดึก", "—"],
         ["เช้า (RP) MIS PMA", "—", "ดึก MIS PMA", "—"],
         ["พาเลทรวม MIS", "—", "", "—"],
-    ], columns=["รายการ", "ยอดเช้า", "รายการ", "ยอดดึก"])
+    ], columns=["รายการเช้า", "ยอดเช้า", "รายการดึก", "ยอดดึก"])
     st.dataframe(one_page, hide_index=True, use_container_width=True)
     st.markdown('<div class="close-section"><div class="close-section-title">MIS 02.00 AM.</div></div>', unsafe_allow_html=True)
     mis_0200 = pd.DataFrame([
