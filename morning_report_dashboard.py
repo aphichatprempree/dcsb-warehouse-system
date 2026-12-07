@@ -39,6 +39,31 @@ def _read_report(upload, required_headers):
     return frame.dropna(how="all").reset_index(drop=True)
 
 
+def _read_summary_report(upload, required_headers):
+    """Read only the first summary table; a blank row separates it from detail rows."""
+    if upload is None:
+        return None
+    raw = pd.read_excel(upload, header=None, dtype=object)
+    required = [str(x).strip().casefold() for x in required_headers]
+    header_idx = None
+    for i, row in raw.head(30).iterrows():
+        labels = {str(v).strip().casefold() for v in row if pd.notna(v)}
+        if all(any(req == label for label in labels) for req in required):
+            header_idx = i
+            break
+    if header_idx is None:
+        raise ValueError("ไม่พบหัวตาราง Summary ของ RP03")
+    rows = []
+    for i in range(header_idx + 1, len(raw)):
+        row = raw.iloc[i]
+        if row.isna().all():
+            break
+        rows.append(row)
+    frame = pd.DataFrame(rows, columns=raw.iloc[header_idx].tolist())
+    frame.columns = [str(c).strip() for c in frame.columns]
+    return frame.loc[:, ~frame.columns.str.startswith("Unnamed:")].dropna(how="all").reset_index(drop=True)
+
+
 def _column(frame, name):
     matches = [c for c in frame.columns if c.strip().casefold() == name.casefold()]
     if not matches:
@@ -1948,10 +1973,10 @@ def _optional_column(frame, aliases):
     return next((c for c in frame.columns if str(c).strip().casefold() in aliases), None)
 
 
-def _close_report_metrics(upload, required_headers, metric_columns=None, sum_metrics=None):
+def _close_report_metrics(upload, required_headers, metric_columns=None, sum_metrics=None, summary_only=False):
     if upload is None:
         return {"po": 0, "vendor": 0, "item": 0, "uom": 0, "pallet": 0}
-    frame = _read_report(upload, required_headers)
+    frame = _read_summary_report(upload, required_headers) if summary_only else _read_report(upload, required_headers)
     metric_columns = metric_columns or {}
     sum_metrics = set(sum_metrics or ())
     def unique(aliases):
@@ -1994,7 +2019,7 @@ def _render_close_job(files, report_date):
         try:
             metric_columns = spec[3] if len(spec) > 3 else None
             sum_metrics = set(metric_columns) if metric_columns else None
-            rows.append({"Report": label, **_close_report_metrics(upload, required, metric_columns, sum_metrics)})
+            rows.append({"Report": label, **_close_report_metrics(upload, required, metric_columns, sum_metrics, summary_only=(label == "RP03"))})
         except Exception as exc:
             st.warning(f"อ่าน {label} ไม่สำเร็จ: {exc}")
             rows.append({"Report": label, "po": 0, "vendor": 0, "item": 0, "uom": 0, "pallet": 0})
