@@ -84,13 +84,18 @@ def _read_detail_from_row(upload, required_headers, first_data_row):
     """Read a detail table from a fixed Excel data row through the end of the sheet."""
     raw = pd.read_excel(upload, header=None, dtype=object)
     data_idx = first_data_row - 1
-    header_idx = data_idx - 1
+    required = [_clean_header(x) for x in required_headers]
+    header_idx = None
+    for i, row in raw.head(max(12, data_idx)).iterrows():
+        labels = {_clean_header(v) for v in row if pd.notna(v)}
+        if all(any(req in label for label in labels) for req in required):
+            header_idx = i
+            break
+    if header_idx is None:
+        raise ValueError(f"ไม่พบหัวคอลัมน์ Detail ก่อนแถวที่ {first_data_row}")
+    data_idx = max(data_idx, header_idx + 1)
     if len(raw) <= data_idx:
         raise ValueError(f"ไม่พบข้อมูลตั้งแต่แถวที่ {first_data_row}")
-    required = [_clean_header(x) for x in required_headers]
-    labels = {_clean_header(v) for v in raw.iloc[header_idx] if pd.notna(v)}
-    if not all(any(req in label for label in labels) for req in required):
-        raise ValueError(f"ไม่พบหัวคอลัมน์ Detail ก่อนแถวที่ {first_data_row}")
     frame = raw.iloc[data_idx:].copy()
     frame.columns = [str(c).strip() for c in raw.iloc[header_idx].tolist()]
     frame = frame.loc[:, ~frame.columns.str.startswith("Unnamed:")]
