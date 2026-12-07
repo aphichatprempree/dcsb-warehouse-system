@@ -18,15 +18,19 @@ def _norm_key(value):
     return value[:-2] if value.endswith(".0") else value
 
 
+def _clean_header(value):
+    return re.sub(r"\s+", " ", str(value).replace("\u00a0", " ").strip()).casefold()
+
+
 def _read_report(upload, required_headers):
     """Find the report header row from its known fields, then read its detail rows."""
     if upload is None:
         return None
     raw = pd.read_excel(upload, header=None, dtype=object)
-    required = [str(x).strip().casefold() for x in required_headers]
+    required = [_clean_header(x) for x in required_headers]
     header_idx = None
     for i, row in raw.head(30).iterrows():
-        labels = {str(v).strip().casefold() for v in row if pd.notna(v)}
+        labels = {_clean_header(v) for v in row if pd.notna(v)}
         if all(any(req in label for label in labels) for req in required):
             header_idx = i
             break
@@ -44,10 +48,10 @@ def _read_summary_report(upload, required_headers):
     if upload is None:
         return None
     raw = pd.read_excel(upload, header=None, dtype=object)
-    required = [str(x).strip().casefold() for x in required_headers]
+    required = [_clean_header(x) for x in required_headers]
     header_idx = None
     for i, row in raw.head(30).iterrows():
-        labels = {str(v).strip().casefold() for v in row if pd.notna(v)}
+        labels = {_clean_header(v) for v in row if pd.notna(v)}
         if all(any(req == label for label in labels) for req in required):
             header_idx = i
             break
@@ -56,12 +60,25 @@ def _read_summary_report(upload, required_headers):
     rows = []
     for i in range(header_idx + 1, len(raw)):
         row = raw.iloc[i]
+        row_text = " ".join(_clean_header(v) for v in row if pd.notna(v))
+        if "goods receive note (grn) report" in row_text:
+            break
         if row.isna().all():
             break
         rows.append(row)
     frame = pd.DataFrame(rows, columns=raw.iloc[header_idx].tolist())
     frame.columns = [str(c).strip() for c in frame.columns]
-    return frame.loc[:, ~frame.columns.str.startswith("Unnamed:")].dropna(how="all").reset_index(drop=True)
+    frame = frame.loc[:, ~frame.columns.str.startswith("Unnamed:")].dropna(how="all").reset_index(drop=True)
+    # Keep only the five explicitly defined Summary columns for RP03.
+    selected = [
+        _optional_column(frame, ("Total Purchase Orders",)),
+        _optional_column(frame, ("Total Vendors",)),
+        _optional_column(frame, ("Total Item",)),
+        _optional_column(frame, ("Total UOM Rec.",)),
+        _optional_column(frame, ("Total Case Rec.",)),
+    ]
+    selected = [column for column in selected if column is not None]
+    return frame.loc[:, selected] if selected else frame
 
 
 def _column(frame, name):
@@ -1969,8 +1986,8 @@ CLOSE_CHECKLIST = [
 
 
 def _optional_column(frame, aliases):
-    aliases = {str(alias).strip().casefold() for alias in aliases}
-    return next((c for c in frame.columns if str(c).strip().casefold() in aliases), None)
+    aliases = {_clean_header(alias) for alias in aliases}
+    return next((c for c in frame.columns if _clean_header(c) in aliases), None)
 
 
 def _close_report_metrics(upload, required_headers, metric_columns=None, sum_metrics=None, summary_only=False):
