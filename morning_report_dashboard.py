@@ -45,9 +45,15 @@ def _read_report(upload, required_headers):
 
 def _read_summary_report(upload, required_headers):
     """Read only the first summary table; a blank row separates it from detail rows."""
+    """Read RP03 Summary from Excel row 5 through the first blank row."""
     if upload is None:
         return None
     raw = pd.read_excel(upload, header=None, dtype=object)
+    # The supplied export has headers on Excel row 4 and data starts on row 5.
+    header_idx = 3
+    if len(raw) <= header_idx:
+        raise ValueError("RP03 ไม่มีข้อมูลถึงแถวที่ 5")
+    header_labels = {_clean_header(v) for v in raw.iloc[header_idx] if pd.notna(v)}
     required = [_clean_header(x) for x in required_headers]
     header_idx = None
     for i, row in raw.head(30).iterrows():
@@ -57,6 +63,8 @@ def _read_summary_report(upload, required_headers):
             break
     if header_idx is None:
         raise ValueError("ไม่พบหัวตาราง Summary ของ RP03")
+    if not all(any(req in label for label in header_labels) for req in required):
+        raise ValueError("ไม่พบหัวคอลัมน์ Summary ที่กำหนดก่อนข้อมูลแถวที่ 5 ของ RP03")
     rows = []
     for i in range(header_idx + 1, len(raw)):
         row = raw.iloc[i]
