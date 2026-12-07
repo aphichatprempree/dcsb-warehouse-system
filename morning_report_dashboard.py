@@ -2072,6 +2072,8 @@ def _render_close_job(files, report_date):
     .close-template .total-value { background:#effff5; color:#0b5f38; font-size:20px; font-weight:800; }
     .close-template.mis th { background:#dff4e8; color:#08733f; font-weight:800; font-size:11px; }
     .close-template.mis td { height:34px; background:#fff; }
+    .close-template-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start; margin-top:10px; }
+    @media (max-width:800px) { .close-template-grid { grid-template-columns:1fr; gap:8px; } }
     </style>""", unsafe_allow_html=True)
     st.markdown("""<style>
     .close-job-card { background:#fff; border:1px solid #d6e1ed; border-radius:16px;
@@ -2125,21 +2127,19 @@ def _render_close_job(files, report_date):
             st.progress(completed / len(CLOSE_CHECKLIST), text=f"ดำเนินการแล้ว {completed}/{len(CLOSE_CHECKLIST)} รายการ")
             st.caption(f"บันทึกอัตโนมัติสำหรับวันที่ {report_date.strftime('%d/%m/%Y')}")
     st.markdown("""
-    <table class="close-template">
+    <div class="close-template-grid"><table class="close-template">
       <tr><th class="main-head" colspan="4">One page REPORT</th></tr>
       <tr><td class="fixed-label">RP01 22.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 22.00 (ดึก)</td><td class="value-cell"></td></tr>
       <tr><td class="fixed-label">RP01 16.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 16.00 (ดึก)</td><td class="value-cell"></td></tr>
       <tr><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td></tr>
       <tr><td class="total-label" colspan="3">Total Pallet rec. one page</td><td class="total-value"></td></tr>
-    </table>
-    <div style="height:20px"></div>
-    <table class="close-template mis">
+    </table><table class="close-template mis">
       <tr><th class="main-head" colspan="3">MIS 02.00 AM.</th></tr>
       <tr><th>Pallets RP01 16.00 (ดึก)</th><th>Pallet 02.00-05.00 am.</th><th>Pallet 02.00-05.00(RP42)</th></tr>
       <tr><td></td><td></td><td></td></tr>
       <tr><th>PO RP01 16.00 (ดึก)</th><th>PO 02.00-05.00 am.</th><th>PO 02.00-05.00(RP42)</th></tr>
       <tr><td></td><td></td><td></td></tr>
-    </table>
+    </table></div>
     """, unsafe_allow_html=True)
 
 
