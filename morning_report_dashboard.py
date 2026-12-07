@@ -44,7 +44,6 @@ def _read_report(upload, required_headers):
 
 
 def _read_summary_report(upload, required_headers):
-    """Read only the first summary table; a blank row separates it from detail rows."""
     """Read RP03 Summary from Excel row 5 through the first blank row."""
     if upload is None:
         return None
@@ -55,14 +54,6 @@ def _read_summary_report(upload, required_headers):
         raise ValueError("RP03 ไม่มีข้อมูลถึงแถวที่ 5")
     header_labels = {_clean_header(v) for v in raw.iloc[header_idx] if pd.notna(v)}
     required = [_clean_header(x) for x in required_headers]
-    header_idx = None
-    for i, row in raw.head(30).iterrows():
-        labels = {_clean_header(v) for v in row if pd.notna(v)}
-        if all(any(req in label for label in labels) for req in required):
-            header_idx = i
-            break
-    if header_idx is None:
-        raise ValueError("ไม่พบหัวตาราง Summary ของ RP03")
     if not all(any(req in label for label in header_labels) for req in required):
         raise ValueError("ไม่พบหัวคอลัมน์ Summary ที่กำหนดก่อนข้อมูลแถวที่ 5 ของ RP03")
     rows = []
@@ -87,6 +78,23 @@ def _read_summary_report(upload, required_headers):
     ]
     selected = [column for column in selected if column is not None]
     return frame.loc[:, selected] if selected else frame
+
+
+def _read_detail_from_row(upload, required_headers, first_data_row):
+    """Read a detail table from a fixed Excel data row through the end of the sheet."""
+    raw = pd.read_excel(upload, header=None, dtype=object)
+    data_idx = first_data_row - 1
+    header_idx = data_idx - 1
+    if len(raw) <= data_idx:
+        raise ValueError(f"ไม่พบข้อมูลตั้งแต่แถวที่ {first_data_row}")
+    required = [_clean_header(x) for x in required_headers]
+    labels = {_clean_header(v) for v in raw.iloc[header_idx] if pd.notna(v)}
+    if not all(any(req in label for label in labels) for req in required):
+        raise ValueError(f"ไม่พบหัวคอลัมน์ Detail ก่อนแถวที่ {first_data_row}")
+    frame = raw.iloc[data_idx:].copy()
+    frame.columns = [str(c).strip() for c in raw.iloc[header_idx].tolist()]
+    frame = frame.loc[:, ~frame.columns.str.startswith("Unnamed:")]
+    return frame.dropna(how="all").reset_index(drop=True)
 
 
 def _column(frame, name):
@@ -1998,10 +2006,15 @@ def _optional_column(frame, aliases):
     return next((c for c in frame.columns if _clean_header(c) in aliases), None)
 
 
-def _close_report_metrics(upload, required_headers, metric_columns=None, sum_metrics=None, summary_only=False):
+def _close_report_metrics(upload, required_headers, metric_columns=None, sum_metrics=None, summary_only=False, detail_start_row=None):
     if upload is None:
         return {"po": 0, "vendor": 0, "item": 0, "uom": 0, "pallet": 0}
-    frame = _read_summary_report(upload, required_headers) if summary_only else _read_report(upload, required_headers)
+    if summary_only:
+        frame = _read_summary_report(upload, required_headers)
+    elif detail_start_row:
+        frame = _read_detail_from_row(upload, required_headers, detail_start_row)
+    else:
+        frame = _read_report(upload, required_headers)
     metric_columns = metric_columns or {}
     sum_metrics = set(sum_metrics or ())
     def unique(aliases):
@@ -2034,17 +2047,17 @@ def _render_close_job(files, report_date):
     </style>""", unsafe_allow_html=True)
     rows = []
     specs = (("RP03", files.get("rp03"),
-              ("Total Purchase Orders", "Total Vendors", "Total Item", "Total UOM Rec.", "Total Case Rec."),
-              {"po": "Total Purchase Orders", "vendor": "Total Vendors", "item": "Total Item",
-               "uom": "Total UOM Rec.", "pallet": "Total Case Rec."}),
+              ("Purchase Order", "Vendor Code", "Item Code", "Total UOM", "Total Case Qty (iLPNs)"),
+              {"po": "Purchase Order", "vendor": "Vendor Code", "item": "Item Code",
+               "uom": "Total UOM", "pallet": "Total Case Qty (iLPNs)"}, 13),
              ("RP01 16.00", files.get("rp01_1610"), ("Pallets Qty", "P/O")),
              ("RP01 22.00", files.get("rp01_2200"), ("Pallets Qty", "P/O")))
     for spec in specs:
         label, upload, required = spec[:3]
         try:
             metric_columns = spec[3] if len(spec) > 3 else None
-            sum_metrics = set(metric_columns) if metric_columns else None
-            rows.append({"Report": label, **_close_report_metrics(upload, required, metric_columns, sum_metrics, summary_only=(label == "RP03"))})
+            sum_metrics = {"uom", "pallet"} if metric_columns else None
+            rows.append({"Report": label, **_close_report_metrics(upload, required, metric_columns, sum_metrics, detail_start_row=(spec[4] if len(spec) > 4 else None))})
         except Exception as exc:
             st.warning(f"อ่าน {label} ไม่สำเร็จ: {exc}")
             rows.append({"Report": label, "po": 0, "vendor": 0, "item": 0, "uom": 0, "pallet": 0})
