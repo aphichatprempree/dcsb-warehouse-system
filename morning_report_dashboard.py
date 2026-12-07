@@ -1738,10 +1738,9 @@ body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys
 NAV = [
     "สรุปงานรับและงานค้างส่ง(ย้อนหลัง)",
     "สถานการณ์การรับ(Morning)",
-    "Close JOB",
 ]
-NAV_ICON = {NAV[0]: "🌙", NAV[1]: "☀️", NAV[2]: "🔌"}
-NAV_SHORT = {NAV[0]: "Night", NAV[1]: "Morning", NAV[2]: "Close JOB"}
+NAV_ICON = {NAV[0]: "🌙", NAV[1]: "☀️"}
+NAV_SHORT = {NAV[0]: "Night", NAV[1]: "Morning"}
 
 st.sidebar.markdown(
     '<div class="sb-brand"><div class="sb-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7v10l-8 4.2L4 17V7z"/><path d="M4 7l8 4.2L20 7"/><path d="M12 11.2v10"/><path d="M8 4.9 16 9.1" stroke-opacity=".6"/></svg></div><div>'
@@ -2306,27 +2305,3 @@ elif sheet_selection == NAV[0]:
                 )
             if st.session_state.get("_autosaved_at"):
                 st.caption(f"จำข้อมูลล่าสุดอัตโนมัติ · {st.session_state['_autosaved_at']}")
-
-# =========================================================================
-# ชีตที่ 3: Close JOB — สรุปข้อมูลจากหน้ารายงานกะดึก
-# =========================================================================
-elif sheet_selection == NAV[2]:
-    st.markdown('<div class="section-title">รายละเอียด Report สำหรับ Close JOB</div>', unsafe_allow_html=True)
-    close_report_rows = pd.DataFrame([
-        {"Report": "RP03", "PO": 676, "VENDOR": 261, "Item": 2047, "uom": 1019834, "pallet": 6154},
-        {"Report": "RP01 16.00", "PO": 738, "VENDOR": 304, "Item": 2207, "uom": 1088435, "pallet": 6332},
-        {"Report": "RP01 22.00", "PO": 100, "VENDOR": 82, "Item": 224, "uom": 83690, "pallet": 363},
-    ])
-    st.dataframe(
-        close_report_rows,
-        use_container_width=True,
-        hide_index=True,
-        column_config={
-            "Report": st.column_config.TextColumn("Report"),
-            "PO": st.column_config.NumberColumn("PO", format="%d"),
-            "VENDOR": st.column_config.NumberColumn("VENDOR", format="%d"),
-            "Item": st.column_config.NumberColumn("Item", format="%,d"),
-            "uom": st.column_config.NumberColumn("uom", format="%,d"),
-            "pallet": st.column_config.NumberColumn("pallet", format="%,d"),
-        },
-    )
