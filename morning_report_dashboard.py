@@ -1691,6 +1691,11 @@ def _hero_html(sheet_name, date_text=""):
 
 # สไตล์ปุ่มไอคอนในแถบข้าง (สีของเมนูใช้ธีมเดิมของแต่ละหน้า)
 SIDEBAR_TILE_CSS = r"""
+/* ล็อกแถบข้างให้แสดงตลอด: ซ่อนปุ่มพับ « และปุ่มเปิด » */
+html body [data-testid="stSidebarCollapseButton"], html body [data-testid="stSidebarCollapsedControl"],
+html body [data-testid="collapsedControl"], html body button[aria-label="Open sidebar"],
+html body button[aria-label="Close sidebar"] { display:none !important; }
+[data-testid="stSidebar"] { transform:none !important; min-width:244px; visibility:visible !important; }
 [data-testid="stSidebar"] [data-testid="stElementContainer"]:has([data-testid="stRadio"]),
 [data-testid="stSidebar"] [data-testid="stRadio"], [data-testid="stSidebar"] [data-testid="stRadio"] > div { width:100% !important; }
 [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
