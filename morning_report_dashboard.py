@@ -2074,6 +2074,10 @@ def _render_close_job(files, report_date):
     .close-template.mis td { height:34px; background:#fff; }
     .close-template-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start; margin-top:10px; }
     @media (max-width:800px) { .close-template-grid { grid-template-columns:1fr; gap:8px; } }
+    .close-template.receiving th { background:#dff4e8; color:#08733f; font-size:11px; }
+    .close-template.receiving .group-head { background:#0b3150; color:#f5fff9; font-size:14px; }
+    .close-template.receiving .value-cell { font-size:20px; font-weight:800; color:#0b5f38; }
+    .close-template.pma th { background:#0b3150; color:#f5fff9; font-size:11px; }
     </style>""", unsafe_allow_html=True)
     st.markdown("""<style>
     .close-job-card { background:#fff; border:1px solid #d6e1ed; border-radius:16px;
@@ -2140,6 +2144,19 @@ def _render_close_job(files, report_date):
       <tr><th>PO RP01 16.00 (ดึก)</th><th>PO 02.00-05.00 am.</th><th>PO 02.00-05.00(RP42)</th></tr>
       <tr><td></td><td></td><td></td></tr>
     </table></div>
+    <div class="close-template-grid">
+      <table class="close-template receiving">
+        <tr><th class="main-head" colspan="10">Receiving report</th></tr>
+        <tr><th class="group-head" colspan="5">SCHEDULE</th><th class="group-head" colspan="5">TOTAL RECEIVING</th></tr>
+        <tr><th>Total purchase Orders</th><th>Total Vendors</th><th>Total Item</th><th>Total UOM Rec.</th><th>Total Case Rec.</th><th>Total Orders</th><th>Total Vendors</th><th>Total Item</th><th>Total UOM Rec.</th><th>Total Case Rec.</th></tr>
+        <tr><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td></tr>
+      </table>
+      <table class="close-template pma">
+        <tr><th class="main-head" colspan="6">PMA TYP</th></tr>
+        <tr><th>พาเลทรวมรับรวม</th><th>พาเลทรับกะเช้า</th><th>พาเลทรับกะดึก</th><th>เวลารับจบงาน</th><th>งานค้าง (พาเลท)</th><th>เลื่อนส่ง</th></tr>
+        <tr><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td></tr>
+      </table>
+    </div>
     """, unsafe_allow_html=True)
 
 
