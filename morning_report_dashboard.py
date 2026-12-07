@@ -2063,9 +2063,11 @@ def _render_close_job(files, report_date):
         background:linear-gradient(135deg,#06130d 0%,#0b5f38 52%,#0bd978 100%) !important;
         border-color:#0bd978 !important; box-shadow:0 5px 0 #031b10,0 0 18px rgba(11,217,120,.35),inset 0 2px 0 rgba(245,255,249,.35),inset 0 -4px 8px rgba(0,0,0,.3) !important; }
     body:has(.close-job-theme) [data-testid="stAlert"] { background:#effff5 !important; border-color:#9be8bb !important; color:#0b5f38 !important; }
-    .close-template { width:100%; max-width:100%; border-collapse:collapse; table-layout:fixed; background:#fff; border:1px solid #8bd9ad; color:#073d25; font-size:12px; user-select:text; cursor:text; }
+    .close-template { width:100%; max-width:100%; border-collapse:collapse; table-layout:fixed; background:#fff; border:1px solid #58c98b; color:#073d25; font-size:12px; user-select:text; cursor:text; box-shadow:0 5px 14px rgba(4,65,35,.18),0 0 0 1px rgba(66,255,155,.14); border-radius:7px; overflow:hidden; }
     .close-template th, .close-template td { border:1px solid #8bd9ad; padding:5px 6px; text-align:center; height:27px; line-height:1.2; overflow-wrap:anywhere; word-break:normal; }
     .close-template .main-head { background:linear-gradient(110deg,#06130d,#0b5f38 58%,#0bd978); color:#f5fff9; font-size:14px; padding:6px; }
+    .close-template.onepage .main-head { background:linear-gradient(110deg,#06130d,#0b5f38 58%,#0bd978); text-shadow:0 1px 3px rgba(0,0,0,.5); }
+    .close-template.mis .main-head { background:linear-gradient(110deg,#073d25,#0b8f55 55%,#42ff9b); color:#f5fff9; text-shadow:0 1px 3px rgba(0,0,0,.45); }
     .close-template .fixed-label { background:#e7f8ed; color:#08733f; font-weight:800; }
     .close-template .value-cell { background:#fff; color:#073d25; }
     .close-template .total-label { background:#0b3150; color:#f5fff9; font-weight:800; }
@@ -2074,10 +2076,12 @@ def _render_close_job(files, report_date):
     .close-template.mis td { height:34px; background:#fff; }
     .close-template-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start; margin-top:10px; }
     @media (max-width:800px) { .close-template-grid { grid-template-columns:1fr; gap:8px; } }
-    .close-template.receiving th { background:#dff4e8; color:#08733f; font-size:11px; }
+    .close-template.receiving th { background:#dff4e8; color:#08733f; font-size:11px; text-shadow:0 1px 0 #fff; }
+    .close-template.receiving .main-head { background:linear-gradient(110deg,#173d24,#4f8737,#0bd978); color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.45); }
     .close-template.receiving .group-head { background:#0b3150; color:#f5fff9; font-size:14px; }
     .close-template.receiving .value-cell { font-size:20px; font-weight:800; color:#0b5f38; }
-    .close-template.pma th { background:#0b3150; color:#f5fff9; font-size:11px; }
+    .close-template.pma th { background:#0b3150; color:#f5fff9; font-size:11px; text-shadow:0 1px 3px rgba(0,0,0,.35); }
+    .close-template.pma .main-head { background:linear-gradient(110deg,#06130d,#0b3150 58%,#0b8f55); }
     </style>""", unsafe_allow_html=True)
     st.markdown("""<style>
     .close-job-card { background:#fff; border:1px solid #d6e1ed; border-radius:16px;
@@ -2131,7 +2135,7 @@ def _render_close_job(files, report_date):
             st.progress(completed / len(CLOSE_CHECKLIST), text=f"ดำเนินการแล้ว {completed}/{len(CLOSE_CHECKLIST)} รายการ")
             st.caption(f"บันทึกอัตโนมัติสำหรับวันที่ {report_date.strftime('%d/%m/%Y')}")
     st.markdown("""
-    <div class="close-template-grid"><table class="close-template">
+    <div class="close-template-grid"><table class="close-template onepage">
       <tr><th class="main-head" colspan="4">One page REPORT</th></tr>
       <tr><td class="fixed-label">RP01 22.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 22.00 (ดึก)</td><td class="value-cell"></td></tr>
       <tr><td class="fixed-label">RP01 16.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 16.00 (ดึก)</td><td class="value-cell"></td></tr>
