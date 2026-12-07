@@ -1955,10 +1955,10 @@ def _close_report_metrics(upload, required_headers, metric_columns=None, sum_met
     metric_columns = metric_columns or {}
     sum_metrics = set(sum_metrics or ())
     def unique(aliases):
-        col = aliases if isinstance(aliases, str) else _optional_column(frame, aliases)
+        col = _optional_column(frame, (aliases,)) if isinstance(aliases, str) else _optional_column(frame, aliases)
         return int(frame[col].map(_norm_key).replace("", pd.NA).dropna().nunique()) if col else len(frame)
     def numeric(aliases):
-        col = aliases if isinstance(aliases, str) else _optional_column(frame, aliases)
+        col = _optional_column(frame, (aliases,)) if isinstance(aliases, str) else _optional_column(frame, aliases)
         if not col:
             return 0
         value = pd.to_numeric(frame[col], errors="coerce").fillna(0).sum()
