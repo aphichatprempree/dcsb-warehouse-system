@@ -2208,6 +2208,14 @@ def _fmt_close_number(value):
     return f"{number:,.0f}" if number.is_integer() else f"{number:,.2f}"
 
 
+def _one_page_shift_pallet(upload, shift):
+    """รวม Pallets Qty ของ RP01 ตาม Window Time สำหรับตาราง One page."""
+    if upload is None:
+        return 0
+    frame = _read_report(upload, ["Pallets Qty", "Window Time"])
+    return _sum_numeric(frame, "Pallets Qty", _window_mask(frame, shift))
+
+
 def _render_close_job(files, report_date):
     st.markdown('<div class="close-job-theme" aria-hidden="true"></div>', unsafe_allow_html=True)
     st.markdown(CLOSE_JOB_CSS, unsafe_allow_html=True)
@@ -2269,6 +2277,26 @@ def _render_close_job(files, report_date):
         f'<td>{_fmt_close_number(r.Item)}</td><td>{_fmt_close_number(r.uom)}</td><td>{_fmt_close_number(r.pallet)}</td></tr>'
         for r in table.itertuples(index=False)
     )
+    one_page = {"22_morning": 0, "22_night": 0, "16_morning": 0, "16_night": 0}
+    try:
+        one_page["22_morning"] = _one_page_shift_pallet(files.get("rp01_2200"), "morning")
+        one_page["22_night"] = _one_page_shift_pallet(files.get("rp01_2200"), "night")
+        one_page["16_morning"] = _one_page_shift_pallet(files.get("rp01_1610"), "morning")
+        one_page["16_night"] = _one_page_shift_pallet(files.get("rp01_1610"), "night")
+    except Exception as exc:
+        st.warning(f"อ่านข้อมูล One page ไม่สำเร็จ: {exc}")
+    pallet_rec_morning = one_page["22_morning"] - one_page["16_morning"]
+    pallet_rec_night = one_page["22_night"] - one_page["16_night"]
+    total_pallet_rec = pallet_rec_morning + pallet_rec_night
+    one_page_values = {
+        "22_morning": _fmt_close_number(one_page["22_morning"]),
+        "22_night": _fmt_close_number(one_page["22_night"]),
+        "16_morning": _fmt_close_number(one_page["16_morning"]),
+        "16_night": _fmt_close_number(one_page["16_night"]),
+        "rec_morning": _fmt_close_number(pallet_rec_morning),
+        "rec_night": _fmt_close_number(pallet_rec_night),
+        "total": _fmt_close_number(total_pallet_rec),
+    }
     left, right = st.columns([3.3, 1], gap="small")
     with left:
         with st.container(key="close_job_report_card"):
@@ -2283,10 +2311,10 @@ def _render_close_job(files, report_date):
             '<div class="close-template-grid nested">'
             '<div class="tpl-wrap"><table class="close-template onepage">'
             '<tr><th class="main-head" colspan="4">One page report</th></tr>'
-            '<tr><td class="fixed-label">RP01 22.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 22.00 (ดึก)</td><td class="value-cell"></td></tr>'
-            '<tr><td class="fixed-label">RP01 16.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 16.00 (ดึก)</td><td class="value-cell"></td></tr>'
-            '<tr><td class="fixed-label">Pallet rec (เช้า).</td><td class="value-cell"></td><td class="fixed-label">Pallet rec (ดึก).</td><td class="value-cell"></td></tr>'
-            '<tr><td class="total-label" colspan="3">Total Pallet rec. one page</td><td class="total-value"></td></tr>'
+            f'<tr><td class="fixed-label">RP01 22.00 (เช้า)</td><td class="value-cell">{one_page_values["22_morning"]}</td><td class="fixed-label">RP01 22.00 (ดึก)</td><td class="value-cell">{one_page_values["22_night"]}</td></tr>'
+            f'<tr><td class="fixed-label">RP01 16.00 (เช้า)</td><td class="value-cell">{one_page_values["16_morning"]}</td><td class="fixed-label">RP01 16.00 (ดึก)</td><td class="value-cell">{one_page_values["16_night"]}</td></tr>'
+            f'<tr><td class="fixed-label">Pallet rec (เช้า).</td><td class="value-cell">{one_page_values["rec_morning"]}</td><td class="fixed-label">Pallet rec (ดึก).</td><td class="value-cell">{one_page_values["rec_night"]}</td></tr>'
+            f'<tr><td class="total-label" colspan="3">Total Pallet rec. one page</td><td class="total-value">{one_page_values["total"]}</td></tr>'
             '</table></div>'
             '<div class="tpl-wrap"><table class="close-template mis">'
             '<tr><th class="main-head" colspan="3">MIS 02.00 AM.</th></tr>'
