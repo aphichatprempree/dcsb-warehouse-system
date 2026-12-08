@@ -2285,7 +2285,7 @@ def _render_close_job(files, report_date):
             '<tr><th class="main-head" colspan="4">One page report</th></tr>'
             '<tr><td class="fixed-label">RP01 22.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 22.00 (ดึก)</td><td class="value-cell"></td></tr>'
             '<tr><td class="fixed-label">RP01 16.00 (เช้า)</td><td class="value-cell"></td><td class="fixed-label">RP01 16.00 (ดึก)</td><td class="value-cell"></td></tr>'
-            '<tr><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td><td class="fixed-label">Pallet rec.</td><td class="value-cell"></td></tr>'
+            '<tr><td class="fixed-label">Pallet rec (เช้า).</td><td class="value-cell"></td><td class="fixed-label">Pallet rec (ดึก).</td><td class="value-cell"></td></tr>'
             '<tr><td class="total-label" colspan="3">Total Pallet rec. one page</td><td class="total-value"></td></tr>'
             '</table></div>'
             '<div class="tpl-wrap"><table class="close-template mis">'
