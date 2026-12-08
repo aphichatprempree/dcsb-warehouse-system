@@ -2125,6 +2125,8 @@ def _close_report_metrics(upload, required_headers, metric_columns=None, sum_met
 CLOSE_JOB_CSS = """<style>
 body:has(.close-job-theme) [data-testid="stAppViewContainer"] { background:#EDF1F6; }
 body:has(.close-job-theme) .block-container { padding-top:.4rem; }
+body:has(.close-job-theme) [data-testid="stVerticalBlock"] { gap: .2rem !important; }
+body:has(.close-job-theme) [data-testid="stElementContainer"] { margin-bottom: 0 !important; }
 [data-testid="stElementContainer"]:has(.close-job-theme), [data-testid="stElementContainer"]:has(style) { display:none !important; }
 /* ---------- header ---------- */
 body:has(.close-job-theme) .hero { max-width:none; text-align:left; background:linear-gradient(115deg,#112240 0%,#1D3A63 58%,#0E7C86 130%); border:0; border-radius:16px; padding:9px 20px; box-shadow:0 1px 2px rgba(17,34,64,.08),0 8px 22px rgba(17,34,64,.14); }
@@ -2168,7 +2170,7 @@ body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] lab
 /* ---------- report templates ---------- */
 .close-template-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:stretch; margin-top:5px; }
 .close-template-grid.nested { margin-top:0; }
-.close-template-grid.single { grid-template-columns:minmax(0,1fr); }
+.close-template-grid.single { grid-template-columns:minmax(0,1fr); margin-top:0; }
 @media (max-width:900px) { .close-template-grid { grid-template-columns:minmax(0,1fr); } }
 .tpl-wrap { border:1px solid #D6DFEA; border-radius:14px; box-shadow:0 1px 2px rgba(17,34,64,.06),0 8px 22px rgba(17,34,64,.07); overflow-x:auto; overflow-y:hidden; background:#fff; min-width:0; }
 .close-template { width:100%; height:100%; margin:0; border-collapse:collapse; table-layout:fixed; font-size:15px; color:#112240; background:#fff; user-select:text; cursor:text; }
