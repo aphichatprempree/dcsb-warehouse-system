@@ -2297,16 +2297,17 @@ def _pma_typ_summary(upload):
 
 
 def _mis_0200_metrics(rp01_upload, rp42_upload):
-    result = {"rp01_night_pallet": 0, "rp01_0205_pallet": 0, "rp01_0205_po": 0, "rp42_pallet": 0, "rp42_po": 0}
+    result = {"rp01_night_pallet": 0, "rp01_night_po": 0, "rp01_0205_pallet": 0, "rp01_0205_po": 0, "rp42_pallet": 0, "rp42_po": 0}
     if rp01_upload is not None:
         frame = _read_report(rp01_upload, ["Pallets Qty", "P/O", "Window Time"])
         minutes = frame[_column(frame, "Window Time")].map(_minutes_since_midnight)
         pallet = pd.to_numeric(frame[_column(frame, "Pallets Qty")], errors="coerce").fillna(0)
         night = minutes.notna() & (minutes < 5 * 60)
         early = minutes.notna() & (minutes >= 2 * 60) & (minutes < 5 * 60)
-        result["rp01_night_pallet"] = pallet[night].sum()
-        result["rp01_0205_pallet"] = pallet[early].sum()
         po = frame[_column(frame, "P/O")].map(_norm_key)
+        result["rp01_night_pallet"] = pallet[night].sum()
+        result["rp01_night_po"] = po[night].replace("", pd.NA).dropna().nunique()
+        result["rp01_0205_pallet"] = pallet[early].sum()
         result["rp01_0205_po"] = po[early].replace("", pd.NA).dropna().nunique()
     if rp42_upload is not None:
         frame = _read_detail_from_row(
@@ -2463,7 +2464,7 @@ def _render_close_job(files, report_date):
             '<tr><th>Pallets RP01 16.00 (ดึก)</th><th>Pallet 02.00-05.00 am.</th><th>Pallet 02.00-05.00 (RP42)</th></tr>'
             f'<tr><td>{_fmt_close_number(mis_metrics["rp01_night_pallet"])}</td><td>{_fmt_close_number(mis_metrics["rp01_0205_pallet"])}</td><td>{_fmt_close_number(mis_metrics["rp42_pallet"])}</td></tr>'
             '<tr><th>PO RP01 16.00 (ดึก)</th><th>PO 02.00-05.00 am.</th><th>PO 02.00-05.00 (RP42)</th></tr>'
-            f'<tr><td>{_fmt_close_number(mis_metrics["rp01_night_pallet"])}</td><td>{_fmt_close_number(mis_metrics["rp01_0205_po"])}</td><td>{_fmt_close_number(mis_metrics["rp42_po"])}</td></tr>'
+            f'<tr><td>{_fmt_close_number(mis_metrics["rp01_night_po"])}</td><td>{_fmt_close_number(mis_metrics["rp01_0205_po"])}</td><td>{_fmt_close_number(mis_metrics["rp42_po"])}</td></tr>'
             '</table></div></div>',
             unsafe_allow_html=True,
         )
