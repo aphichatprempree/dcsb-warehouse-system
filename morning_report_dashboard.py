@@ -542,6 +542,19 @@ def _save_close_mis(report_date, metrics):
     return True
 
 
+def _save_close_dashboard(report_date, dashboard):
+    store = _load_report_store_for_save()
+    records = store.setdefault("records", {})
+    key = f"history:{report_date}"
+    existing = records.get(key) or records.get(report_date) or {}
+    if existing.get("close_dashboard") == dashboard:
+        return False
+    records[key] = {**existing, "close_dashboard": dashboard, "updated_at": pd.Timestamp.now().isoformat(timespec="seconds")}
+    store["latest_date"] = max(str(store.get("latest_date") or ""), report_date)
+    _write_report_store(store)
+    return True
+
+
 def _autosave_current_report():
     report_date = st.session_state.get("h_date_input")
     if not report_date:
@@ -2472,6 +2485,28 @@ def _render_close_job(files, report_date):
             _save_close_mis(date_key, mis_metrics)
         except OSError as exc:
             st.warning(f"บันทึกยอด MIS 02.00 AM ไม่สำเร็จ: {exc}")
+    stored_dashboard = stored_record.get("close_dashboard") or {}
+    has_close_files = any(files.get(key) is not None for key in ("rp01_1610", "rp01_2200", "close_rp01_new_day", "close_rp42"))
+    if not has_close_files and stored_dashboard:
+        one_page.update(stored_dashboard.get("one_page") or {})
+        pma_metrics.update(stored_dashboard.get("pma_metrics") or {})
+        pma_rows = stored_dashboard.get("pma_rows") or pma_rows
+    elif has_close_files:
+        try:
+            _save_close_dashboard(date_key, {
+                "one_page": one_page,
+                "pma_metrics": pma_metrics,
+                "pma_rows": pma_rows,
+            })
+        except OSError as exc:
+            st.warning(f"บันทึกยอด One page/PMA TYP ไม่สำเร็จ: {exc}")
+    pma_total_pallet = sum(float(row.get("pallet", 0)) for row in pma_rows)
+    pma_total_count = sum(int(row.get("pma_count", 0)) for row in pma_rows)
+    pma_rows_html = "".join(
+        f'<tr><td>{row.get("pma_count", 0):,}</td><td>{html.escape(row["type"])}</td><td>{html.escape(str(row["pma"]))}</td><td>{_fmt_close_number(row["pallet"])}</td>'
+        f'<td>{(float(row["pallet"]) / pma_total_pallet * 100 if pma_total_pallet else 0):.1f}%</td></tr>'
+        for row in pma_rows
+    )
     left, right = st.columns([3.3, 1], gap="small")
     with left:
         with st.container(key="close_job_report_card"):
