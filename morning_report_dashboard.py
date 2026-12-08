@@ -2318,10 +2318,10 @@ def _mis_0200_metrics(rp01_upload, rp42_upload):
         night = minutes.notna() & (minutes < 5 * 60)
         early = minutes.notna() & (minutes >= 2 * 60) & (minutes < 5 * 60)
         po = frame[_column(frame, "P/O")].map(_norm_key)
-        result["rp01_night_pallet"] = pallet[night].sum()
-        result["rp01_night_po"] = po[night].replace("", pd.NA).dropna().nunique()
-        result["rp01_0205_pallet"] = pallet[early].sum()
-        result["rp01_0205_po"] = po[early].replace("", pd.NA).dropna().nunique()
+        result["rp01_night_pallet"] = float(pallet[night].sum())
+        result["rp01_night_po"] = int(po[night].replace("", pd.NA).dropna().nunique())
+        result["rp01_0205_pallet"] = float(pallet[early].sum())
+        result["rp01_0205_po"] = int(po[early].replace("", pd.NA).dropna().nunique())
     if rp42_upload is not None:
         frame = _read_detail_from_row(
             rp42_upload,
@@ -2333,9 +2333,9 @@ def _mis_0200_metrics(rp01_upload, rp42_upload):
         valid_status = status.isin({"intransit", "receiving started"})
         early = minutes.notna() & (minutes >= 2 * 60) & (minutes < 5 * 60) & valid_status
         pallet = pd.to_numeric(frame[_column(frame, "Pallets Qty")], errors="coerce").fillna(0)
-        result["rp42_pallet"] = pallet[early].sum()
+        result["rp42_pallet"] = float(pallet[early].sum())
         po = frame[_column(frame, "P/O")].map(_norm_key)
-        result["rp42_po"] = po[early].replace("", pd.NA).dropna().nunique()
+        result["rp42_po"] = int(po[early].replace("", pd.NA).dropna().nunique())
     return result
 
 
