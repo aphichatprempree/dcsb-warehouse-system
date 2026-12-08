@@ -529,6 +529,19 @@ def _save_close_report(report_date, rows):
     return True
 
 
+def _save_close_mis(report_date, metrics):
+    store = _load_report_store_for_save()
+    records = store.setdefault("records", {})
+    key = f"history:{report_date}"
+    existing = records.get(key) or records.get(report_date) or {}
+    if existing.get("close_mis") == metrics:
+        return False
+    records[key] = {**existing, "close_mis": metrics, "updated_at": pd.Timestamp.now().isoformat(timespec="seconds")}
+    store["latest_date"] = max(str(store.get("latest_date") or ""), report_date)
+    _write_report_store(store)
+    return True
+
+
 def _autosave_current_report():
     report_date = st.session_state.get("h_date_input")
     if not report_date:
@@ -2440,6 +2453,14 @@ def _render_close_job(files, report_date):
         "delayed": delayed_pallet,
     }
     mis_metrics = _mis_0200_metrics(files.get("close_rp01_new_day"), files.get("close_rp42"))
+    stored_mis = stored_record.get("close_mis") or {}
+    if files.get("close_rp01_new_day") is None and files.get("close_rp42") is None and stored_mis:
+        mis_metrics = {**mis_metrics, **stored_mis}
+    elif files.get("close_rp01_new_day") is not None or files.get("close_rp42") is not None:
+        try:
+            _save_close_mis(date_key, mis_metrics)
+        except OSError as exc:
+            st.warning(f"บันทึกยอด MIS 02.00 AM ไม่สำเร็จ: {exc}")
     left, right = st.columns([3.3, 1], gap="small")
     with left:
         with st.container(key="close_job_report_card"):
