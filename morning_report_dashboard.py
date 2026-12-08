@@ -2171,10 +2171,11 @@ body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] lab
 .close-template-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:stretch; margin-top:5px; }
 .close-template-grid.nested { margin-top:0; }
 .close-template-grid.single { grid-template-columns:minmax(0,1fr); margin-top:0; }
-.bottom-report-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; margin-top:-12px; position:relative; z-index:2; }
+.bottom-report-grid { display:block; width:100%; margin-top:-220px; position:relative; z-index:2; }
 .bottom-report-grid .close-template-grid.single { margin-top:0 !important; min-width:0; }
-.bottom-report-grid .close-template { min-width:0 !important; width:100%; table-layout:fixed; font-size:9px; }
-.bottom-report-grid .close-template th, .bottom-report-grid .close-template td { padding:1px 2px; height:22px; line-height:1.05; overflow-wrap:anywhere; }
+.bottom-report-grid .close-template { min-width:0 !important; width:100% !important; table-layout:fixed; font-size:7px; }
+.bottom-report-grid .close-template th, .bottom-report-grid .close-template td { padding:1px 2px; height:18px; line-height:1; overflow-wrap:anywhere; }
+.bottom-report-grid .tpl-wrap { width:100%; overflow:hidden; }
 @media (max-width:900px) { .close-template-grid { grid-template-columns:minmax(0,1fr); } }
 .tpl-wrap { border:1px solid #D6DFEA; border-radius:14px; box-shadow:0 1px 2px rgba(17,34,64,.06),0 8px 22px rgba(17,34,64,.07); overflow-x:auto; overflow-y:hidden; background:#fff; min-width:0; }
 .close-template { width:100%; height:100%; margin:0; border-collapse:collapse; table-layout:fixed; font-size:15px; color:#112240; background:#fff; user-select:text; cursor:text; }
