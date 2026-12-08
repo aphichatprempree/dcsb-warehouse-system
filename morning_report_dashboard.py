@@ -2309,7 +2309,11 @@ def _mis_0200_metrics(rp01_upload, rp42_upload):
         po = frame[_column(frame, "P/O")].map(_norm_key)
         result["rp01_0205_po"] = po[early].replace("", pd.NA).dropna().nunique()
     if rp42_upload is not None:
-        frame = _read_report(rp42_upload, ["Pallets Qty", "P/O", "Window Time", "ASN_STATUS_DESC"])
+        frame = _read_detail_from_row(
+            rp42_upload,
+            ["Pallets Qty", "P/O", "Window Time", "ASN_STATUS_DESC"],
+            5,
+        )
         minutes = frame[_column(frame, "Window Time")].map(_minutes_since_midnight)
         status = frame[_column(frame, "ASN_STATUS_DESC")].astype(str).str.strip().str.casefold()
         valid_status = status.isin({"intransit", "receiving started"})
