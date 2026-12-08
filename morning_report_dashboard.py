@@ -2265,13 +2265,14 @@ def _pma_typ_summary(upload):
         work["pma"] = ""
     if pma_col:
         work["pma"] = work["pma"].replace("", pd.NA).fillna("ไม่ระบุ PMA")
-    grouped = work.groupby("type", sort=False)
+    pma_values = work["pma"].replace("ไม่ระบุ PMA", pd.NA).dropna().drop_duplicates()
+    type_values = work["type"].drop_duplicates()
     return [{
-        "type": name,
-        "pma": ", ".join(str(value) for value in group["pma"].drop_duplicates()),
-        "pma_count": group["pma"].replace("ไม่ระบุ PMA", pd.NA).dropna().nunique() if pma_col else 0,
-        "pallet": group["pallet"].sum(),
-    } for name, group in grouped]
+        "type": ", ".join(str(value) for value in type_values),
+        "pma": ", ".join(str(value) for value in pma_values),
+        "pma_count": int(pma_values.nunique()) if pma_col else 0,
+        "pallet": work["pallet"].sum(),
+    }]
 
 
 def _render_close_job(files, report_date):
@@ -2374,7 +2375,7 @@ def _render_close_job(files, report_date):
     pma_total_pallet = sum(float(row["pallet"]) for row in pma_rows)
     pma_total_count = sum(int(row.get("pma_count", 0)) for row in pma_rows)
     pma_rows_html = "".join(
-        f'<tr><td>{row.get("pma_count", 0):,}</td><td>{html.escape(row["type"])}<br><small>{html.escape(str(row["pma"]))}</small></td><td>{_fmt_close_number(row["pallet"])}</td>'
+        f'<tr><td>{row.get("pma_count", 0):,}</td><td>{html.escape(row["type"])}</td><td>{html.escape(str(row["pma"]))}</td><td>{_fmt_close_number(row["pallet"])}</td>'
         f'<td>{(float(row["pallet"]) / pma_total_pallet * 100 if pma_total_pallet else 0):.1f}%</td></tr>'
         for row in pma_rows
     )
@@ -2443,10 +2444,10 @@ def _render_close_job(files, report_date):
         f'<tr><td class="total-value">{_fmt_close_number(pma_metrics["total_receive"])}</td><td class="total-value">{_fmt_close_number(pma_metrics["morning_receive"])}</td><td class="total-value">{_fmt_close_number(pma_metrics["night_receive"])}</td><td class="total-value">{pma_metrics["finish_time"]}</td><td class="total-value">{_fmt_close_number(pma_metrics["remaining"])}</td><td class="total-value">{_fmt_close_number(pma_metrics["delayed"])}</td></tr>'
         '</table></div></div>'
         '<div class="close-template-grid single"><div class="tpl-wrap"><table class="close-template pma">'
-        '<tr><th class="main-head" colspan="4">Pallets PMA TYP</th></tr>'
-        '<tr><th>PMA</th><th>PMA TYP / PMA Number</th><th>Pallets</th><th>%</th></tr>'
+        '<tr><th class="main-head" colspan="5">Pallets PMA TYP</th></tr>'
+        '<tr><th>PMA</th><th>PMA TYP</th><th>PMA Number</th><th>Pallets</th><th>%</th></tr>'
         + pma_rows_html +
-        f'<tr><td><b>รวม</b></td><td><b>{pma_total_count:,}</b></td><td><b>{_fmt_close_number(pma_total_pallet)}</b></td><td><b>100%</b></td></tr>'
+        f'<tr><td><b>รวม</b></td><td></td><td></td><td><b>{_fmt_close_number(pma_total_pallet)}</b></td><td><b>100%</b></td></tr>'
         '</table></div></div>',
         unsafe_allow_html=True,
     )
