@@ -2045,6 +2045,8 @@ def _close_report_metrics(upload, required_headers, metric_columns=None, sum_met
 
 CLOSE_JOB_CSS = """<style>
 body:has(.close-job-theme) [data-testid="stAppViewContainer"] { background:#EDF1F6; }
+body:has(.close-job-theme) .block-container { padding-top:.4rem; }
+[data-testid="stElementContainer"]:has(.close-job-theme), [data-testid="stElementContainer"]:has(style) { display:none !important; }
 /* ---------- header ---------- */
 body:has(.close-job-theme) .hero { max-width:none; text-align:left; background:linear-gradient(115deg,#112240 0%,#1D3A63 58%,#0E7C86 130%); border:0; border-radius:16px; padding:9px 20px; box-shadow:0 1px 2px rgba(17,34,64,.08),0 8px 22px rgba(17,34,64,.14); }
 body:has(.close-job-theme) .hero-main { display:grid; grid-template-columns:auto 1fr; column-gap:12px; align-items:baseline; }
@@ -2055,12 +2057,10 @@ body:has(.close-job-theme) .hero-bar { display:none !important; }
 body:has(.close-job-theme) .hero-date { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.28); border-radius:12px; box-shadow:none; padding:3px 14px 4px; }
 body:has(.close-job-theme) .hero-date-label { color:rgba(255,255,255,.75); font-size:.82rem; font-weight:500; }
 body:has(.close-job-theme) .hero-date-value { color:#fff; font-size:1.45rem; text-shadow:none; }
-/* ---------- sidebar + notice ---------- */
+/* ---------- sidebar ---------- */
 body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
     background:linear-gradient(135deg,#112240 0%,#1D3A63 55%,#0E7C86 100%) !important; border-color:#0E7C86 !important;
     box-shadow:0 5px 0 #0A1A33,0 8px 16px rgba(17,34,64,.3),inset 0 2px 0 rgba(255,255,255,.25),inset 0 -4px 8px rgba(0,0,0,.25) !important; }
-body:has(.close-job-theme) [data-testid="stAlert"] { background:#DDF1F2 !important; border:0 !important; border-radius:10px !important; padding:.35rem .75rem !important; min-height:0 !important; font-size:.96rem; color:#0A5A62 !important; }
-body:has(.close-job-theme) [data-testid="stAlert"] * { color:#0A5A62 !important; }
 /* ---------- cards ---------- */
 .st-key-close_job_report_card, .st-key-close_job_check_card { background:#fff; border:1px solid #D6DFEA; border-radius:14px; box-shadow:0 1px 2px rgba(17,34,64,.06),0 8px 22px rgba(17,34,64,.07); padding:12px 14px 10px !important; }
 .close-job-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
@@ -2076,7 +2076,7 @@ body:has(.close-job-theme) [data-testid="stAlert"] * { color:#0A5A62 !important;
 .close-sum tr:nth-child(even) td { background:#F5F8FB; }
 .close-sum tr:last-child td { border-bottom:0; }
 /* checklist */
-.st-key-close_job_check_card [data-testid="stCheckbox"] { padding:4px 8px !important; margin-bottom:2px; min-height:0 !important; border:1px solid #D6DFEA; border-radius:9px; background:#F5F8FB; }
+.st-key-close_job_check_card [data-testid="stCheckbox"] { padding:2px 8px !important; margin-bottom:1px; min-height:0 !important; border:1px solid #D6DFEA; border-radius:9px; background:#F5F8FB; }
 .st-key-close_job_check_card [data-testid="stCheckbox"] label p { font-size:.94rem !important; font-weight:500 !important; line-height:1.2 !important; }
 .st-key-close_job_check_card [data-testid="stCheckbox"]:has(input:checked) { background:#DDF1F2; border-color:transparent; }
 .st-key-close_job_check_card [data-testid="stCheckbox"]:has(input:checked) label p { color:#0A5A62; text-decoration:line-through; text-decoration-color:rgba(14,124,134,.5); }
@@ -2100,6 +2100,7 @@ body:has(.close-job-theme) [data-testid="stAlert"] * { color:#0A5A62 !important;
 .close-template .value-cell { background:#fff; }
 .close-template .fixed-label { font-weight:700; }
 .close-template .total-value { font-size:24px; font-weight:700; }
+.close-template th.main-head, .close-template th.group-head { color:#fff !important; }
 .close-template.onepage .main-head { background:#0E7C86; }
 .close-template.onepage .fixed-label { background:#DDF1F2; color:#0A5A62; }
 .close-template.onepage .total-label { background:#0E7C86; color:#fff; font-weight:700; }
@@ -2130,7 +2131,6 @@ def _fmt_close_number(value):
 
 def _render_close_job(files, report_date):
     st.markdown('<div class="close-job-theme" aria-hidden="true"></div>', unsafe_allow_html=True)
-    st.info("ข้อมูลหน้านี้เชื่อมกับไฟล์ Import จากหน้า Night อัตโนมัติ ไม่ต้อง Import ซ้ำ")
     st.markdown(CLOSE_JOB_CSS, unsafe_allow_html=True)
     rows = []
     specs = (("RP03", files.get("rp03"),
@@ -2161,7 +2161,7 @@ def _render_close_job(files, report_date):
         f'<td>{_fmt_close_number(r.Item)}</td><td>{_fmt_close_number(r.uom)}</td><td>{_fmt_close_number(r.pallet)}</td></tr>'
         for r in table.itertuples(index=False)
     )
-    left, right = st.columns([2.9, 1], gap="small")
+    left, right = st.columns([3.3, 1], gap="small")
     with left:
         with st.container(key="close_job_report_card"):
             st.markdown(
