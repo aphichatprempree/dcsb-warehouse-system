@@ -1,10 +1,13 @@
 import json
+import os
+import shutil
 import hashlib
 import html
 import math
 import re
 from pathlib import Path
 from datetime import date, datetime, time
+from time import sleep as _sleep
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -426,16 +429,66 @@ MORNING_DEFAULTS = {k: 0 for k in (
 )}
 
 
-REPORT_STORE_PATH = Path(__file__).with_name("daily_reports.json")
+# ตั้งโฟลเดอร์เก็บข้อมูลถาวรได้ด้วยตัวแปรสภาพแวดล้อม DCSB_DATA_DIR
+# (ถ้าไม่ตั้ง จะเก็บข้างไฟล์โค้ดเหมือนเดิม) · ควรชี้ไปดิสก์ที่ไม่ถูกล้างตอนรีสตาร์ต/deploy
+REPORT_STORE_PATH = Path(os.environ.get("DCSB_DATA_DIR") or Path(__file__).parent) / "daily_reports.json"
+REPORT_BACKUP_PATH = REPORT_STORE_PATH.with_suffix(".json.bak")
+
+
+def _read_report_store_file(path):
+    with path.open("r", encoding="utf-8") as stream:
+        data = json.load(stream)
+    if not isinstance(data, dict) or not isinstance(data.get("records"), dict):
+        raise ValueError("รูปแบบไฟล์บันทึกไม่ถูกต้อง")
+    return data
 
 
 def _load_report_store():
+    """อ่านเพื่อแสดงผล: ถ้าไฟล์หลักอ่านไม่ได้ ลองไฟล์สำรอง ถ้าไม่มีเลยจึงคืนค่าว่าง"""
+    for path in (REPORT_STORE_PATH, REPORT_BACKUP_PATH):
+        try:
+            return _read_report_store_file(path)
+        except (OSError, ValueError, TypeError):
+            continue
+    return {"records": {}}
+
+
+def _load_report_store_for_save():
+    """อ่านก่อนเขียนทับ: ห้ามเริ่มจากค่าว่างถ้าไฟล์เดิมมีอยู่ ไม่งั้นข้อมูลเก่าทั้งหมดจะถูกเขียนทับ"""
+    if not REPORT_STORE_PATH.exists():
+        try:
+            return _read_report_store_file(REPORT_BACKUP_PATH)
+        except (OSError, ValueError, TypeError):
+            return {"records": {}}
+    last_error = None
+    for _ in range(4):
+        try:
+            return _read_report_store_file(REPORT_STORE_PATH)
+        except (OSError, ValueError, TypeError) as exc:
+            last_error = exc
+            _sleep(0.15)
     try:
-        with REPORT_STORE_PATH.open("r", encoding="utf-8") as stream:
-            data = json.load(stream)
-        return data if isinstance(data.get("records"), dict) else {"records": {}}
+        data = _read_report_store_file(REPORT_BACKUP_PATH)
     except (OSError, ValueError, TypeError):
-        return {"records": {}}
+        raise OSError(f"อ่านไฟล์บันทึกเดิมไม่ได้ จึงไม่เขียนทับเพื่อป้องกันข้อมูลหาย ({last_error})")
+    try:
+        shutil.copy2(REPORT_STORE_PATH, REPORT_STORE_PATH.with_name(f"daily_reports.corrupt-{int(pd.Timestamp.now().timestamp())}.json"))
+    except OSError:
+        pass
+    return data
+
+
+def _write_report_store(store):
+    temp_path = REPORT_STORE_PATH.with_suffix(".json.tmp")
+    REPORT_STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with temp_path.open("w", encoding="utf-8") as stream:
+        json.dump(store, stream, ensure_ascii=False, indent=2)
+    if REPORT_STORE_PATH.exists():
+        try:
+            shutil.copy2(REPORT_STORE_PATH, REPORT_BACKUP_PATH)
+        except OSError:
+            pass
+    temp_path.replace(REPORT_STORE_PATH)
 
 
 def _get_report_record(report_date, page="history"):
@@ -444,19 +497,36 @@ def _get_report_record(report_date, page="history"):
 
 
 def _save_report_record(report_date, values, page="history"):
-    store = _load_report_store()
+    store = _load_report_store_for_save()
     fields = MORNING_DEFAULTS if page == "morning" else REPORT_DEFAULTS
-    store.setdefault("records", {})[f"{page}:{report_date}"] = {
+    records = store.setdefault("records", {})
+    key = f"{page}:{report_date}"
+    # รวมกับข้อมูลเดิมของวันนั้น เพื่อไม่ให้ฟิลด์ที่หน้านี้ไม่ได้แก้ (เช่น ตารางสรุป Close JOB) หายไป
+    existing = records.get(key) or (records.get(report_date) if page == "history" else None) or {}
+    records[key] = {
+        **existing,
         **{field: values.get(field, fields[field]) for field in fields},
         **({field: values.get(field, "") for field in HISTORY_PO_FIELDS} if page == "history" else {}),
         **({field: bool(values.get(field, False)) for field in CLOSE_CHECKLIST_FIELDS} if page == "history" else {}),
         "updated_at": pd.Timestamp.now().isoformat(timespec="seconds"),
     }
-    store["morning_latest_date" if page == "morning" else "latest_date"] = report_date
-    temp_path = REPORT_STORE_PATH.with_suffix(".json.tmp")
-    with temp_path.open("w", encoding="utf-8") as stream:
-        json.dump(store, stream, ensure_ascii=False, indent=2)
-    temp_path.replace(REPORT_STORE_PATH)
+    pointer = "morning_latest_date" if page == "morning" else "latest_date"
+    store[pointer] = max(str(store.get(pointer) or ""), report_date)
+    _write_report_store(store)
+
+
+def _save_close_report(report_date, rows):
+    """เก็บตารางสรุป Report ของหน้า Close JOB ไว้ในบันทึกของวันที่นั้น"""
+    store = _load_report_store_for_save()
+    records = store.setdefault("records", {})
+    key = f"history:{report_date}"
+    existing = records.get(key) or records.get(report_date) or {}
+    if existing.get("close_report") == rows:
+        return False
+    records[key] = {**existing, "close_report": rows, "updated_at": pd.Timestamp.now().isoformat(timespec="seconds")}
+    store["latest_date"] = max(str(store.get("latest_date") or ""), report_date)
+    _write_report_store(store)
+    return True
 
 
 def _autosave_current_report():
@@ -1908,16 +1978,21 @@ def _sync_page(page_id, files, date_slot):
     new_import = signature != st.session_state.get(signature_key)
     if is_morning:
         rp01_date = imported.get("report_date")
-        if rp01_date:
+        if rp01_date and new_import:
+            # ใช้วันที่ในไฟล์เฉพาะตอนนำเข้าไฟล์ใหม่ เพื่อให้ผู้ใช้เลือกดูวันที่ย้อนหลังต่อได้
             st.session_state["m_date_input"] = rp01_date
         elif "m_date_input" not in st.session_state:
             latest = REPORT_STORE.get("morning_latest_date")
-            st.session_state["m_date_input"] = date.fromisoformat(latest) if latest else date.today()
+            st.session_state["m_date_input"] = (
+                st.session_state.get("_remembered_m_date")
+                or (date.fromisoformat(latest) if latest else date.today())
+            )
         with date_slot.container():
             st.markdown('<div class="sb-label">วันที่รายงาน</div>', unsafe_allow_html=True)
             chosen_date = st.date_input(
                 "ประจำวันที่ (กะเช้าปัจจุบัน)", value=st.session_state["m_date_input"], key="m_date_input"
             )
+        st.session_state["_remembered_m_date"] = chosen_date  # widget ถูกล้างเมื่อสลับหน้า จึงจำวันที่ไว้อีกชุด
         selected_morning_date = chosen_date.strftime("%Y-%m-%d")
         record = _get_report_record(selected_morning_date, page="morning")
         for field, default_value in MORNING_DEFAULTS.items():
@@ -1942,16 +2017,20 @@ def _sync_page(page_id, files, date_slot):
             st.sidebar.error(f"บันทึกอัตโนมัติไม่สำเร็จ: {st.session_state['_morning_autosave_error']}")
     else:
         rp01_date = imported.get("report_date")
-        if rp01_date:
+        if rp01_date and new_import:
             st.session_state["h_date_input"] = rp01_date
         elif "h_date_input" not in st.session_state:
             latest = REPORT_STORE.get("latest_date")
-            st.session_state["h_date_input"] = date.fromisoformat(latest) if latest else date.today()
+            st.session_state["h_date_input"] = (
+                st.session_state.get("_remembered_h_date")
+                or (date.fromisoformat(latest) if latest else date.today())
+            )
         with date_slot.container():
             st.markdown('<div class="sb-label">วันที่รายงาน</div>', unsafe_allow_html=True)
             chosen_date = st.date_input(
                 "ประจำวันที่ (ย้อนหลัง)", value=st.session_state["h_date_input"], key="h_date_input"
             )
+        st.session_state["_remembered_h_date"] = chosen_date
         selected_report_date = chosen_date.strftime("%Y-%m-%d")
         record = _get_report_record(selected_report_date, page="history")
         for field, default_value in REPORT_DEFAULTS.items():
@@ -2145,15 +2224,44 @@ def _render_close_job(files, report_date):
               ("P/O", "Vendor", "Item Name", "UOM Qty", "Pallets Qty"),
               {"po": "P/O", "vendor": "Vendor", "item": "Item Name",
                "uom": "UOM Qty", "pallet": "Pallets Qty"}, 5))
+    metric_keys = ("po", "vendor", "item", "uom", "pallet")
+    date_key = report_date.strftime("%Y-%m-%d")
+    stored_record = _get_report_record(date_key, page="history") or {}
+    stored_rows = {
+        row.get("Report"): row for row in (stored_record.get("close_report") or []) if isinstance(row, dict)
+    }
+
+    def _stored_or_zero(label):
+        saved = stored_rows.get(label) or {}
+        return {"Report": label, **{key: saved.get(key, 0) for key in metric_keys}}
+
+    computed_any = False
     for spec in specs:
         label, upload, required = spec[:3]
+        if upload is None:
+            # ไม่มีไฟล์ในรอบนี้ (เช่น เปิดวันที่ย้อนหลัง) ให้ใช้ตัวเลขที่บันทึกไว้ของวันนั้น
+            rows.append(_stored_or_zero(label))
+            continue
         try:
             metric_columns = spec[3] if len(spec) > 3 else None
             sum_metrics = {"uom", "pallet"} if metric_columns else None
             rows.append({"Report": label, **_close_report_metrics(upload, required, metric_columns, sum_metrics, detail_start_row=(spec[4] if len(spec) > 4 else None))})
+            computed_any = True
         except Exception as exc:
             st.warning(f"อ่าน {label} ไม่สำเร็จ: {exc}")
-            rows.append({"Report": label, "po": 0, "vendor": 0, "item": 0, "uom": 0, "pallet": 0})
+            rows.append(_stored_or_zero(label))
+    if computed_any:
+        try:
+            _save_close_report(date_key, rows)
+        except OSError as exc:
+            st.warning(f"บันทึกตารางสรุป Report ไม่สำเร็จ: {exc}")
+    has_uploads = any(spec[1] is not None for spec in specs)
+    if has_uploads:
+        report_subtitle = "สรุปข้อมูลจากไฟล์รายงานที่นำเข้า · บันทึกอัตโนมัติ"
+    elif stored_rows:
+        report_subtitle = f"แสดงข้อมูลที่บันทึกไว้ของวันที่ {report_date.strftime('%d/%m/%Y')}"
+    else:
+        report_subtitle = "ยังไม่มีข้อมูลของวันนี้ · นำเข้าไฟล์รายงานเพื่อบันทึก"
     table = pd.DataFrame(rows).rename(columns={"po": "PO", "vendor": "VENDOR", "item": "Item", "uom": "uom", "pallet": "pallet"})
     table = table[["Report", "PO", "VENDOR", "Item", "uom", "pallet"]]
     sum_rows = "".join(
@@ -2166,7 +2274,7 @@ def _render_close_job(files, report_date):
         with st.container(key="close_job_report_card"):
             st.markdown(
                 '<div class="close-job-title">รายละเอียด Report สำหรับ Close JOB</div>'
-                '<div class="close-job-subtitle">สรุปข้อมูลจากไฟล์รายงานที่นำเข้า</div>'
+                f'<div class="close-job-subtitle">{html.escape(report_subtitle)}</div>'
                 '<div class="close-sum-wrap"><table class="close-sum"><thead><tr><th>Report</th><th>PO</th><th>Vendor</th>'
                 '<th>Item</th><th>UOM</th><th>Pallet</th></tr></thead><tbody>' + sum_rows + '</tbody></table></div>',
                 unsafe_allow_html=True,
