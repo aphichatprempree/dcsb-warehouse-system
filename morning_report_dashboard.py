@@ -2226,7 +2226,7 @@ def _pma_typ_summary(upload):
     if upload is None:
         return []
     frame = _read_report(upload, ["Pallets Qty"])
-    type_col = _optional_column(frame, ("PMA TYP", "PMA TYPE", "PMA Type", "Product Type", "ประเภท PMA"))
+    type_col = _optional_column(frame, ("Pallets PMA TYP", "PMA TYP", "PMA TYPE", "PMA Type", "Product Type", "ประเภท PMA"))
     if type_col is None:
         return []
     pallet_col = _column(frame, "Pallets Qty")
@@ -2416,7 +2416,7 @@ def _render_close_job(files, report_date):
         f'<tr><td class="total-value">{_fmt_close_number(pma_metrics["total_receive"])}</td><td class="total-value">{_fmt_close_number(pma_metrics["morning_receive"])}</td><td class="total-value">{_fmt_close_number(pma_metrics["night_receive"])}</td><td class="total-value">{pma_metrics["finish_time"]}</td><td class="total-value">{_fmt_close_number(pma_metrics["remaining"])}</td><td class="total-value">{_fmt_close_number(pma_metrics["delayed"])}</td></tr>'
         '</table></div></div>'
         '<div class="close-template-grid single"><div class="tpl-wrap"><table class="close-template pma">'
-        '<tr><th class="main-head" colspan="4">Pallets ตาม PMA TYP</th></tr>'
+        '<tr><th class="main-head" colspan="4">Pallets PMA TYP</th></tr>'
         '<tr><th>PMA TYP</th><th>PMA</th><th>Pallets</th><th>%</th></tr>'
         + pma_rows_html +
         f'<tr><td><b>รวม</b></td><td><b>{pma_total_count:,}</b></td><td><b>{_fmt_close_number(pma_total_pallet)}</b></td><td><b>100%</b></td></tr>'
