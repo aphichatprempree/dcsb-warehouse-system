@@ -2232,7 +2232,7 @@ def _render_close_job(files, report_date):
              ("RP01 16.00", files.get("rp01_1610"),
               ("P/O", "Vendor", "Item Name", "UOM Qty", "Pallets Qty"),
               {"po": "P/O", "vendor": "Vendor", "item": "Item Name",
-               "uom": "UOM Qty", "pallet": "Pallets Qty"}, 5),
+               "uom": "UOM Qty", "pallet": "Pallets Qty"}),
              ("RP01 22.00", files.get("rp01_2200"),
               ("P/O", "Vendor", "Item Name", "UOM Qty", "Pallets Qty"),
               {"po": "P/O", "vendor": "Vendor", "item": "Item Name",
@@ -2303,7 +2303,7 @@ def _render_close_job(files, report_date):
         "total": _fmt_close_number(total_pallet_rec),
     }
     report_by_name = {row.get("Report"): row for row in rows}
-    schedule = report_by_name.get("RP01 16.10", {})
+    schedule = report_by_name.get("RP01 16.00", {})
     total_receiving = report_by_name.get("RP03", {})
     receiving_values = {
         "schedule_po": _fmt_close_number(schedule.get("po", 0)),
