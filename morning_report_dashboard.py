@@ -2227,24 +2227,52 @@ def _pma_typ_summary(upload):
         return []
     frame = _read_report(upload, ["Pallets Qty"])
     type_col = _optional_column(frame, ("Pallets PMA TYP", "PMA TYP", "PMA TYPE", "PMA Type", "Product Type", "ประเภท PMA"))
-    if type_col is None:
-        return []
     pallet_col = _column(frame, "Pallets Qty")
     pma_col = _optional_column(frame, ("PMA", "PMA Code", "PMA No", "PMA Number"))
+    pma_type_map = {
+        1: "Fresh RTE Food", 2: "Fresh RTE Food", 3: "Fresh RTE Food", 5: "Counter Drink",
+        6: "Fresh RTE Food", 7: "Fresh RTE Food", 8: "Fresh RTE Food", 10: "Package Bev.",
+        11: "Package Bev.", 12: "Non Food", 14: "Non Food", 16: "Fresh RTE Food",
+        18: "Non Food", 19: "Fresh RTE Food", 20: "Fresh RTE Food", 21: "Fresh RTE Food",
+        22: "Fresh RTE Food", 23: "Fresh RTE Food", 24: "Fresh RTE Food", 25: "Fresh RTE Food",
+        27: "Non Food", 28: "Non Food", 29: "Package Bev.", 32: "Process Food",
+        33: "Process Food", 34: "Process Food", 35: "Non Food", 36: "Fresh RTE Food",
+        38: "Package Bev.", 39: "Non Food", 40: "Process Food", 41: "Process Food",
+        42: "Package Bev.", 43: "Non Food", 44: "Package Bev.", 45: "Package Bev.",
+        46: "Non Food", 49: "Package Bev.", 50: "Non Food", 51: "Non Food", 52: "Non Food",
+        53: "Non Food", 54: "Non Food", 55: "Non Food", 56: "Non Food", 58: "Non Food",
+        59: "Non Food", 60: "Fresh RTE Food", 61: "Fresh RTE Food", 62: "Counter Drink",
+        63: "Process Food", 64: "Non Food", 66: "Non Food", 68: "Non Food", 69: "Non Food",
+        70: "Non Food", 71: "Non Food", 72: "Non Food", 73: "Counter Drink", 74: "Non Food",
+        75: "Counter Drink", 76: "Counter Drink", 78: "Fresh RTE Food", 79: "Counter Drink",
+        80: "Fresh RTE Food", 82: "Fresh RTE Food", 83: "Fresh RTE Food", 85: "Fresh RTE Food",
+        86: "Non Food", 87: "Counter Drink", 95: "Counter Drink",
+    }
+    if type_col is None and pma_col is None:
+        return []
+    def _mapped_type(value):
+        try:
+            return pma_type_map.get(int(float(value)), "ไม่พบประเภท")
+        except (TypeError, ValueError):
+            return "ไม่พบประเภท"
     work = pd.DataFrame({
-        "type": frame[type_col].map(lambda value: str(value).strip() if pd.notna(value) else "ไม่พบประเภท"),
+        "type": frame[type_col].map(lambda value: str(value).strip() if pd.notna(value) else "ไม่พบประเภท") if type_col else frame[pma_col].map(_mapped_type),
         "pallet": pd.to_numeric(frame[pallet_col], errors="coerce").fillna(0),
     })
     if pma_col:
         work["pma"] = frame[pma_col].map(_norm_key)
     else:
         work["pma"] = ""
+    if pma_col:
+        work["pma"] = work["pma"].replace("", pd.NA).fillna("ไม่ระบุ PMA")
+        grouped = work.groupby(["pma", "type"], sort=False, dropna=False)
+        return [{
+            "type": name[1],
+            "pma": name[0],
+            "pallet": group["pallet"].sum(),
+        } for name, group in grouped]
     grouped = work.groupby("type", sort=False)
-    return [{
-        "type": name,
-        "pma": int(group["pma"].replace("", pd.NA).dropna().nunique()) if pma_col else len(group),
-        "pallet": group["pallet"].sum(),
-    } for name, group in grouped]
+    return [{"type": name, "pma": "ไม่ระบุ", "pallet": group["pallet"].sum()} for name, group in grouped]
 
 
 def _render_close_job(files, report_date):
@@ -2345,9 +2373,9 @@ def _render_close_job(files, report_date):
     }
     pma_rows = _pma_typ_summary(files.get("rp01_2200"))
     pma_total_pallet = sum(float(row["pallet"]) for row in pma_rows)
-    pma_total_count = sum(int(row["pma"]) for row in pma_rows)
+    pma_total_count = len({str(row["pma"]) for row in pma_rows if row["pma"] != "ไม่ระบุ"})
     pma_rows_html = "".join(
-        f'<tr><td>{html.escape(row["type"])}</td><td>{row["pma"]:,}</td><td>{_fmt_close_number(row["pallet"])}</td>'
+        f'<tr><td>{html.escape(str(row["pma"]))}</td><td>{html.escape(row["type"])}</td><td>{_fmt_close_number(row["pallet"])}</td>'
         f'<td>{(float(row["pallet"]) / pma_total_pallet * 100 if pma_total_pallet else 0):.1f}%</td></tr>'
         for row in pma_rows
     )
@@ -2417,7 +2445,7 @@ def _render_close_job(files, report_date):
         '</table></div></div>'
         '<div class="close-template-grid single"><div class="tpl-wrap"><table class="close-template pma">'
         '<tr><th class="main-head" colspan="4">Pallets PMA TYP</th></tr>'
-        '<tr><th>PMA TYP</th><th>PMA</th><th>Pallets</th><th>%</th></tr>'
+        '<tr><th>PMA</th><th>PMA TYP</th><th>Pallets</th><th>%</th></tr>'
         + pma_rows_html +
         f'<tr><td><b>รวม</b></td><td><b>{pma_total_count:,}</b></td><td><b>{_fmt_close_number(pma_total_pallet)}</b></td><td><b>100%</b></td></tr>'
         '</table></div></div>',
