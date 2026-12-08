@@ -2330,7 +2330,7 @@ def _mis_0200_metrics(rp01_upload, rp42_upload):
         )
         minutes = frame[_column(frame, "Window Time")].map(_minutes_since_midnight)
         status = frame[_column(frame, "ASN_STATUS_DESC")].astype(str).str.strip().str.casefold()
-        valid_status = status.isin({"intransit", "receiving started"})
+        valid_status = status.isin({"intransit", "receiving started", ""})
         early = minutes.notna() & (minutes >= 2 * 60) & (minutes < 5 * 60) & valid_status
         pallet = pd.to_numeric(frame[_column(frame, "Pallets Qty")], errors="coerce").fillna(0)
         result["rp42_pallet"] = float(pallet[early].sum())
