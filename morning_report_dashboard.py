@@ -2209,11 +2209,16 @@ def _fmt_close_number(value):
 
 
 def _one_page_shift_pallet(upload, shift):
-    """รวม Pallets Qty ของ RP01 ตาม Window Time สำหรับตาราง One page."""
+    """รวม Pallets Qty ของ RP01 ตามเกณฑ์ One page: ดึก 00:00-04:59, เช้าคือเวลาที่เหลือ."""
     if upload is None:
         return 0
     frame = _read_report(upload, ["Pallets Qty", "Window Time"])
-    return _sum_numeric(frame, "Pallets Qty", _window_mask(frame, shift))
+    minutes = frame[_column(frame, "Window Time")].map(_minutes_since_midnight)
+    if shift == "night":
+        mask = minutes.notna() & (minutes < 5 * 60)
+    else:
+        mask = minutes.notna() & (minutes >= 5 * 60)
+    return _sum_numeric(frame, "Pallets Qty", mask)
 
 
 def _render_close_job(files, report_date):
@@ -2285,8 +2290,8 @@ def _render_close_job(files, report_date):
         one_page["16_night"] = _one_page_shift_pallet(files.get("rp01_1610"), "night")
     except Exception as exc:
         st.warning(f"อ่านข้อมูล One page ไม่สำเร็จ: {exc}")
-    pallet_rec_morning = one_page["22_morning"] - one_page["16_morning"]
-    pallet_rec_night = one_page["22_night"] - one_page["16_night"]
+    pallet_rec_morning = one_page["16_morning"] - one_page["22_morning"]
+    pallet_rec_night = one_page["16_night"] - one_page["22_night"]
     total_pallet_rec = pallet_rec_morning + pallet_rec_night
     one_page_values = {
         "22_morning": _fmt_close_number(one_page["22_morning"]),
