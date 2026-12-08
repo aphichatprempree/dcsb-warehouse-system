@@ -478,11 +478,20 @@ def _load_report_store_for_save():
     return data
 
 
+def _json_default(value):
+    """แปลงค่าชนิด NumPy/Pandas ให้บันทึกเป็น JSON ได้"""
+    if hasattr(value, "item"):
+        return value.item()
+    if isinstance(value, (date, datetime, time, pd.Timestamp)):
+        return value.isoformat()
+    return str(value)
+
+
 def _write_report_store(store):
     temp_path = REPORT_STORE_PATH.with_suffix(".json.tmp")
     REPORT_STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
     with temp_path.open("w", encoding="utf-8") as stream:
-        json.dump(store, stream, ensure_ascii=False, indent=2)
+        json.dump(store, stream, ensure_ascii=False, indent=2, default=_json_default)
     if REPORT_STORE_PATH.exists():
         try:
             shutil.copy2(REPORT_STORE_PATH, REPORT_BACKUP_PATH)
