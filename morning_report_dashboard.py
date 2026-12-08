@@ -2171,11 +2171,13 @@ body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] lab
 .close-template-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:stretch; margin-top:5px; }
 .close-template-grid.nested { margin-top:0; }
 .close-template-grid.single { grid-template-columns:minmax(0,1fr); margin-top:0; }
-.bottom-report-grid { display:block; width:100%; margin-top:-160px; position:relative; z-index:1; }
+.bottom-report-grid { display:block; width:100%; margin-top:0; position:relative; z-index:1; }
 .bottom-report-grid .close-template-grid.single { margin-top:0 !important; min-width:0; }
 .bottom-report-grid .close-template { min-width:0 !important; max-width:100%; width:100% !important; table-layout:fixed; font-size:6px; }
 .bottom-report-grid .close-template th, .bottom-report-grid .close-template td { padding:1px 1px; height:15px; line-height:.95; overflow-wrap:anywhere; }
 .bottom-report-grid .tpl-wrap { width:100%; overflow:hidden; }
+body:has(.close-job-theme) .st-key-close_job_check_card [data-testid="stCheckbox"] { padding:1px 5px !important; margin-bottom:0 !important; min-height:0 !important; }
+body:has(.close-job-theme) .st-key-close_job_check_card [data-testid="stCheckbox"] label p { font-size:.78rem !important; line-height:1 !important; }
 @media (max-width:900px) { .close-template-grid { grid-template-columns:minmax(0,1fr); } }
 .tpl-wrap { border:1px solid #D6DFEA; border-radius:14px; box-shadow:0 1px 2px rgba(17,34,64,.06),0 8px 22px rgba(17,34,64,.07); overflow-x:auto; overflow-y:hidden; background:#fff; min-width:0; }
 .close-template { width:100%; height:100%; margin:0; border-collapse:collapse; table-layout:fixed; font-size:15px; color:#112240; background:#fff; user-select:text; cursor:text; }
@@ -2440,7 +2442,7 @@ def _render_close_job(files, report_date):
                 unsafe_allow_html=True,
             )
             st.markdown(
-                '<div class="tpl-wrap" style="margin-top:10px"><table class="close-template pma" style="font-size:11px">'
+                '<div class="tpl-wrap" style="margin-top:4px"><table class="close-template pma">'
                 '<tr><th class="main-head" colspan="5">Pallets PMA TYP</th></tr>'
                 '<tr><th>PMA</th><th>PMA TYP</th><th>PMA Number</th><th>Pallets</th><th>%</th></tr>'
                 + pma_rows_html +
