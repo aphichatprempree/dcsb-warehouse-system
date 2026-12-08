@@ -2166,7 +2166,7 @@ body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] lab
 .close-progress-text { color:#112240; font-weight:700; font-size:.94rem; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .close-caption { color:#46566C; font-size:.84rem; margin-top:5px; }
 /* ---------- report templates ---------- */
-.close-template-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; align-items:stretch; margin-top:10px; }
+.close-template-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:stretch; margin-top:5px; }
 .close-template-grid.nested { margin-top:0; }
 .close-template-grid.single { grid-template-columns:minmax(0,1fr); }
 @media (max-width:900px) { .close-template-grid { grid-template-columns:minmax(0,1fr); } }
@@ -2187,13 +2187,16 @@ body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] lab
 .close-template.mis .main-head { background:#4A47B0; }
 .close-template.mis th { background:#E6E5F8; color:#38358C; }
 .close-template.mis td { height:34px; background:#fff; }
-.close-template.receiving { min-width:720px; }
+.close-template.receiving { min-width:720px; font-size:11px; }
+.close-template.receiving th, .close-template.receiving td { padding:2px 4px; height:25px; line-height:1.05; }
 .close-template.receiving .main-head { background:#1D3A63; }
 .close-template.receiving .group-head { color:#fff; font-size:14px; letter-spacing:.1em; border-color:transparent; }
 .close-template.receiving .group-head.a { background:#2C5489; } .close-template.receiving .group-head.b { background:#0E7C86; }
 .close-template.receiving th { background:#E1E9F4; color:#16305A; }
 .close-template.receiving .value-cell { height:40px; font-size:24px; font-weight:700; color:#16305A; }
 .close-template.receiving .sep { border-left:2px solid #1D3A63; }
+.close-template.pma { font-size:11px; }
+.close-template.pma th, .close-template.pma td { padding:2px 4px; height:25px; line-height:1.05; }
 .close-template.pma .main-head { background:#9D2F67; }
 .close-template.pma th { background:#F8E4EE; color:#6F1D47; }
 .close-template.pma .total-value { height:40px; background:#fff; color:#6F1D47; }
