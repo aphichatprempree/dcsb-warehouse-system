@@ -2221,6 +2221,32 @@ def _one_page_shift_pallet(upload, shift):
     return _sum_numeric(frame, "Pallets Qty", mask)
 
 
+def _pma_typ_summary(upload):
+    """สรุปประเภท PMA และ Pallets จาก RP01 22.00."""
+    if upload is None:
+        return []
+    frame = _read_report(upload, ["Pallets Qty"])
+    type_col = _optional_column(frame, ("PMA TYP", "PMA TYPE", "PMA Type", "Product Type", "ประเภท PMA"))
+    if type_col is None:
+        return []
+    pallet_col = _column(frame, "Pallets Qty")
+    pma_col = _optional_column(frame, ("PMA", "PMA Code", "PMA No", "PMA Number"))
+    work = pd.DataFrame({
+        "type": frame[type_col].map(lambda value: str(value).strip() if pd.notna(value) else "ไม่พบประเภท"),
+        "pallet": pd.to_numeric(frame[pallet_col], errors="coerce").fillna(0),
+    })
+    if pma_col:
+        work["pma"] = frame[pma_col].map(_norm_key)
+    else:
+        work["pma"] = ""
+    grouped = work.groupby("type", sort=False)
+    return [{
+        "type": name,
+        "pma": int(group["pma"].replace("", pd.NA).dropna().nunique()) if pma_col else len(group),
+        "pallet": group["pallet"].sum(),
+    } for name, group in grouped]
+
+
 def _render_close_job(files, report_date):
     st.markdown('<div class="close-job-theme" aria-hidden="true"></div>', unsafe_allow_html=True)
     st.markdown(CLOSE_JOB_CSS, unsafe_allow_html=True)
@@ -2317,6 +2343,23 @@ def _render_close_job(files, report_date):
         "total_uom": _fmt_close_number(total_receiving.get("uom", 0)),
         "total_pallet": _fmt_close_number(total_receiving.get("pallet", 0)),
     }
+    pma_rows = _pma_typ_summary(files.get("rp01_2200"))
+    pma_total_pallet = sum(float(row["pallet"]) for row in pma_rows)
+    pma_total_count = sum(int(row["pma"]) for row in pma_rows)
+    pma_rows_html = "".join(
+        f'<tr><td>{html.escape(row["type"])}</td><td>{row["pma"]:,}</td><td>{_fmt_close_number(row["pallet"])}</td>'
+        f'<td>{(float(row["pallet"]) / pma_total_pallet * 100 if pma_total_pallet else 0):.1f}%</td></tr>'
+        for row in pma_rows
+    )
+    delayed_pallet = float(st.session_state.get("hist_delayed", 0) or 0)
+    pma_metrics = {
+        "total_receive": one_page["16_morning"] + one_page["16_night"] + one_page["22_morning"] + one_page["22_night"],
+        "morning_receive": pallet_rec_morning,
+        "night_receive": pallet_rec_night,
+        "finish_time": "22:00:00",
+        "remaining": one_page["22_morning"] + one_page["22_night"] - delayed_pallet,
+        "delayed": delayed_pallet,
+    }
     left, right = st.columns([3.3, 1], gap="small")
     with left:
         with st.container(key="close_job_report_card"):
@@ -2370,7 +2413,13 @@ def _render_close_job(files, report_date):
         '<div class="close-template-grid single"><div class="tpl-wrap"><table class="close-template pma">'
         '<tr><th class="main-head" colspan="6">PMA TYP</th></tr>'
         '<tr><th>พาเลทรวมรับรวม</th><th>พาเลทรับกะเช้า</th><th>พาเลทรับกะดึก</th><th>เวลารับจบงาน</th><th>งานค้าง (พาเลท)</th><th>เลื่อนส่ง</th></tr>'
-        '<tr><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td><td class="total-value"></td></tr>'
+        f'<tr><td class="total-value">{_fmt_close_number(pma_metrics["total_receive"])}</td><td class="total-value">{_fmt_close_number(pma_metrics["morning_receive"])}</td><td class="total-value">{_fmt_close_number(pma_metrics["night_receive"])}</td><td class="total-value">{pma_metrics["finish_time"]}</td><td class="total-value">{_fmt_close_number(pma_metrics["remaining"])}</td><td class="total-value">{_fmt_close_number(pma_metrics["delayed"])}</td></tr>'
+        '</table></div></div>'
+        '<div class="close-template-grid single"><div class="tpl-wrap"><table class="close-template pma">'
+        '<tr><th class="main-head" colspan="4">Pallets ตาม PMA TYP</th></tr>'
+        '<tr><th>PMA TYP</th><th>PMA</th><th>Pallets</th><th>%</th></tr>'
+        + pma_rows_html +
+        f'<tr><td><b>รวม</b></td><td><b>{pma_total_count:,}</b></td><td><b>{_fmt_close_number(pma_total_pallet)}</b></td><td><b>100%</b></td></tr>'
         '</table></div></div>',
         unsafe_allow_html=True,
     )
