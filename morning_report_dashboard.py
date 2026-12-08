@@ -1951,6 +1951,15 @@ _page_uploads = {
     page: _render_upload_section(page, page == import_pick and sheet_selection != NAV[2])
     for page in IMPORT_NAMES
 }
+close_job_uploads = {"close_rp01_new_day": None, "close_rp42": None}
+if sheet_selection == NAV[2]:
+    st.sidebar.markdown('<div class="sb-label">Import เฉพาะ Close JOB</div>', unsafe_allow_html=True)
+    close_job_uploads["close_rp01_new_day"] = st.sidebar.file_uploader(
+        "RP01 New Day", type=["xlsx", "xls"], key="close_job_rp01_new_day"
+    )
+    close_job_uploads["close_rp42"] = st.sidebar.file_uploader(
+        "RP42", type=["xlsx", "xls"], key="close_job_rp42"
+    )
 _active_uploads = _page_uploads[_page_id]
 uploaded_rp01_1610 = _active_uploads["rp01_1610"]
 uploaded_rp01_2200 = _active_uploads["rp01_2200"]
@@ -2287,6 +2296,31 @@ def _pma_typ_summary(upload):
     }]
 
 
+def _mis_0200_metrics(rp01_upload, rp42_upload):
+    result = {"rp01_night_pallet": 0, "rp01_0205_pallet": 0, "rp01_0205_po": 0, "rp42_pallet": 0, "rp42_po": 0}
+    if rp01_upload is not None:
+        frame = _read_report(rp01_upload, ["Pallets Qty", "P/O", "Window Time"])
+        minutes = frame[_column(frame, "Window Time")].map(_minutes_since_midnight)
+        pallet = pd.to_numeric(frame[_column(frame, "Pallets Qty")], errors="coerce").fillna(0)
+        night = minutes.notna() & (minutes < 5 * 60)
+        early = minutes.notna() & (minutes >= 2 * 60) & (minutes < 5 * 60)
+        result["rp01_night_pallet"] = pallet[night].sum()
+        result["rp01_0205_pallet"] = pallet[early].sum()
+        po = frame[_column(frame, "P/O")].map(_norm_key)
+        result["rp01_0205_po"] = po[early].replace("", pd.NA).dropna().nunique()
+    if rp42_upload is not None:
+        frame = _read_report(rp42_upload, ["Pallets Qty", "P/O", "Window Time", "ASN_STATUS_DESC"])
+        minutes = frame[_column(frame, "Window Time")].map(_minutes_since_midnight)
+        status = frame[_column(frame, "ASN_STATUS_DESC")].astype(str).str.strip().str.casefold()
+        valid_status = status.isin({"intransit", "receiving started"})
+        early = minutes.notna() & (minutes >= 2 * 60) & (minutes < 5 * 60) & valid_status
+        pallet = pd.to_numeric(frame[_column(frame, "Pallets Qty")], errors="coerce").fillna(0)
+        result["rp42_pallet"] = pallet[early].sum()
+        po = frame[_column(frame, "P/O")].map(_norm_key)
+        result["rp42_po"] = po[early].replace("", pd.NA).dropna().nunique()
+    return result
+
+
 def _render_close_job(files, report_date):
     st.markdown('<div class="close-job-theme" aria-hidden="true"></div>', unsafe_allow_html=True)
     st.markdown(CLOSE_JOB_CSS, unsafe_allow_html=True)
@@ -2400,6 +2434,7 @@ def _render_close_job(files, report_date):
         "remaining": one_page["22_morning"] + one_page["22_night"] - delayed_pallet,
         "delayed": delayed_pallet,
     }
+    mis_metrics = _mis_0200_metrics(files.get("close_rp01_new_day"), files.get("close_rp42"))
     left, right = st.columns([3.3, 1], gap="small")
     with left:
         with st.container(key="close_job_report_card"):
@@ -2422,9 +2457,9 @@ def _render_close_job(files, report_date):
             '<div class="tpl-wrap"><table class="close-template mis">'
             '<tr><th class="main-head" colspan="3">MIS 02.00 AM.</th></tr>'
             '<tr><th>Pallets RP01 16.00 (ดึก)</th><th>Pallet 02.00-05.00 am.</th><th>Pallet 02.00-05.00 (RP42)</th></tr>'
-            '<tr><td></td><td></td><td></td></tr>'
+            f'<tr><td>{_fmt_close_number(mis_metrics["rp01_night_pallet"])}</td><td>{_fmt_close_number(mis_metrics["rp01_0205_pallet"])}</td><td>{_fmt_close_number(mis_metrics["rp42_pallet"])}</td></tr>'
             '<tr><th>PO RP01 16.00 (ดึก)</th><th>PO 02.00-05.00 am.</th><th>PO 02.00-05.00 (RP42)</th></tr>'
-            '<tr><td></td><td></td><td></td></tr>'
+            f'<tr><td>{_fmt_close_number(mis_metrics["rp01_night_pallet"])}</td><td>{_fmt_close_number(mis_metrics["rp01_0205_po"])}</td><td>{_fmt_close_number(mis_metrics["rp42_po"])}</td></tr>'
             '</table></div></div>',
             unsafe_allow_html=True,
         )
@@ -2487,7 +2522,7 @@ for warning in report_date_warnings:
 # ชีตที่ 1: สถานการณ์การรับ (กะเช้าปัจจุบัน)
 # =========================================================================
 if sheet_selection == NAV[2]:
-    _render_close_job(_active_uploads, page_date)
+    _render_close_job({**_active_uploads, **close_job_uploads}, page_date)
 elif sheet_selection == NAV[1]:
     inv_all = st.session_state.get("inv_all", 6058)
     night_received = st.session_state.get("night_received", 4240)
