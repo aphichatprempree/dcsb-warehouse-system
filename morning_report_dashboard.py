@@ -2202,15 +2202,15 @@ body:has(.close-job-theme) .st-key-close_job_check_card [data-testid="stCheckbox
 body:has(.close-job-theme) .st-key-close_job_check_card [data-testid="stCheckbox"] label p { font-size:.78rem !important; line-height:1 !important; }
 body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma { table-layout:fixed; font-size:9px; }
 body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma th:nth-child(1),
-body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma td:nth-child(1) { width:8%; }
+body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma td:nth-child(1) { width:7%; }
 body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma th:nth-child(2),
-body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma td:nth-child(2) { width:60%; }
+body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma td:nth-child(2) { width:68%; }
 body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma th:nth-child(3),
-body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma td:nth-child(3) { width:16%; }
+body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma td:nth-child(3) { width:13%; }
 body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma th:nth-child(4),
-body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma td:nth-child(4) { width:9%; }
+body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma td:nth-child(4) { width:6%; }
 body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma th:nth-child(5),
-body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma td:nth-child(5) { width:7%; }
+body:has(.close-job-theme) .st-key-close_job_check_card .close-template.pma td:nth-child(5) { width:6%; }
 @media (max-width:900px) { .close-template-grid { grid-template-columns:minmax(0,1fr); } }
 .tpl-wrap { border:1px solid #D6DFEA; border-radius:14px; box-shadow:0 1px 2px rgba(17,34,64,.06),0 8px 22px rgba(17,34,64,.07); overflow-x:auto; overflow-y:hidden; background:#fff; min-width:0; }
 .close-template { width:100%; height:100%; margin:0; border-collapse:collapse; table-layout:fixed; font-size:15px; color:#112240; background:#fff; user-select:text; cursor:text; }
