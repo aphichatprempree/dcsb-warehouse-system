@@ -2302,6 +2302,21 @@ def _render_close_job(files, report_date):
         "rec_night": _fmt_close_number(pallet_rec_night),
         "total": _fmt_close_number(total_pallet_rec),
     }
+    report_by_name = {row.get("Report"): row for row in rows}
+    schedule = report_by_name.get("RP01 16.10", {})
+    total_receiving = report_by_name.get("RP03", {})
+    receiving_values = {
+        "schedule_po": _fmt_close_number(schedule.get("po", 0)),
+        "schedule_vendor": _fmt_close_number(schedule.get("vendor", 0)),
+        "schedule_item": _fmt_close_number(schedule.get("item", 0)),
+        "schedule_uom": _fmt_close_number(schedule.get("uom", 0)),
+        "schedule_pallet": _fmt_close_number(schedule.get("pallet", 0)),
+        "total_po": _fmt_close_number(total_receiving.get("po", 0)),
+        "total_vendor": _fmt_close_number(total_receiving.get("vendor", 0)),
+        "total_item": _fmt_close_number(total_receiving.get("item", 0)),
+        "total_uom": _fmt_close_number(total_receiving.get("uom", 0)),
+        "total_pallet": _fmt_close_number(total_receiving.get("pallet", 0)),
+    }
     left, right = st.columns([3.3, 1], gap="small")
     with left:
         with st.container(key="close_job_report_card"):
@@ -2349,8 +2364,8 @@ def _render_close_job(files, report_date):
         '<tr><th class="group-head a" colspan="5">SCHEDULE</th><th class="group-head b" colspan="5">TOTAL RECEIVING</th></tr>'
         '<tr><th>Total purchase Orders</th><th>Total Vendors</th><th>Total Item</th><th>Total UOM Rec.</th><th>Total Case Rec.</th>'
         '<th class="sep">Total Orders</th><th>Total Vendors</th><th>Total Item</th><th>Total UOM Rec.</th><th>Total Case Rec.</th></tr>'
-        '<tr><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td>'
-        '<td class="value-cell sep"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td><td class="value-cell"></td></tr>'
+        f'<tr><td class="value-cell">{receiving_values["schedule_po"]}</td><td class="value-cell">{receiving_values["schedule_vendor"]}</td><td class="value-cell">{receiving_values["schedule_item"]}</td><td class="value-cell">{receiving_values["schedule_uom"]}</td><td class="value-cell">{receiving_values["schedule_pallet"]}</td>'
+        f'<td class="value-cell sep">{receiving_values["total_po"]}</td><td class="value-cell">{receiving_values["total_vendor"]}</td><td class="value-cell">{receiving_values["total_item"]}</td><td class="value-cell">{receiving_values["total_uom"]}</td><td class="value-cell">{receiving_values["total_pallet"]}</td></tr>'
         '</table></div></div>'
         '<div class="close-template-grid single"><div class="tpl-wrap"><table class="close-template pma">'
         '<tr><th class="main-head" colspan="6">PMA TYP</th></tr>'
