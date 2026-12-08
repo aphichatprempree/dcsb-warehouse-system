@@ -2171,7 +2171,7 @@ body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] lab
 .close-template-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:stretch; margin-top:5px; }
 .close-template-grid.nested { margin-top:0; }
 .close-template-grid.single { grid-template-columns:minmax(0,1fr); margin-top:0; }
-.bottom-report-grid { display:block; width:100%; margin-top:0; position:relative; z-index:1; }
+.bottom-report-grid { display:block; width:100%; margin-top:-160px; position:relative; z-index:1; }
 .bottom-report-grid .close-template-grid.single { margin-top:0 !important; min-width:0; }
 .bottom-report-grid .close-template { min-width:0 !important; max-width:100%; width:100% !important; table-layout:fixed; font-size:6px; }
 .bottom-report-grid .close-template th, .bottom-report-grid .close-template td { padding:1px 1px; height:15px; line-height:.95; overflow-wrap:anywhere; }
