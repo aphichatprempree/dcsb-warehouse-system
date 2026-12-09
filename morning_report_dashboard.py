@@ -2208,6 +2208,24 @@ CLOSE_CHECKLIST = [
 ]
 
 
+def _checklist_body(date_text):
+    """กล่อง Checklist: ติ๊กแล้วบันทึกอัตโนมัติ และรันใหม่เฉพาะกล่องนี้ (ไม่คำนวณทั้งหน้าใหม่ทุกครั้งที่ติ๊ก)"""
+    for index, label in enumerate(CLOSE_CHECKLIST, 1):
+        st.checkbox(label, key=f"close_check_{index}", on_change=_autosave_current_report)
+    total = len(CLOSE_CHECKLIST)
+    completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, total + 1))
+    st.markdown(
+        f'<div class="close-progress"><div class="close-progress-track"><div class="close-progress-fill" style="width:{completed / total * 100:.0f}%"></div></div>'
+        f'<div class="close-progress-text">ดำเนินการแล้ว {completed}/{total} รายการ</div></div>'
+        f'<div class="close-caption">บันทึกอัตโนมัติสำหรับวันที่ {date_text}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+# st.fragment ต้องใช้ Streamlit 1.37 ขึ้นไป · รุ่นเก่าจะรันทั้งหน้าตามปกติ (ยังใช้งานได้ แต่ช้ากว่า)
+_checklist_ui = st.fragment(_checklist_body) if hasattr(st, "fragment") else _checklist_body
+
+
 def _optional_column(frame, aliases):
     aliases = {_clean_header(alias) for alias in aliases}
     return next((c for c in frame.columns if _clean_header(c) in aliases), None)
@@ -2643,31 +2661,7 @@ def _render_close_job(files, report_date):
     with right:
         with st.container(key="close_job_check_card"):
             st.markdown('<div class="close-job-title">Check list</div><div class="close-job-subtitle">ติดตามความคืบหน้าการปิดงานประจำวัน</div>', unsafe_allow_html=True)
-            # ใช้ form เพื่อไม่ให้ Streamlit rerun และเขียนไฟล์ทุกครั้งที่ติ๊ก checkbox
-            with st.form("close_checklist_form", clear_on_submit=False):
-                for index, label in enumerate(CLOSE_CHECKLIST, 1):
-                    st.checkbox(label, key=f"close_check_{index}")
-                save_checklist = st.form_submit_button("💾 บันทึก Checklist")
-            if save_checklist:
-                checklist_completed = sum(
-                    bool(st.session_state.get(f"close_check_{i}", False))
-                    for i in range(1, len(CLOSE_CHECKLIST) + 1)
-                )
-                if checklist_completed >= 9:
-                    _autosave_current_report()
-                    st.session_state["_checklist_saved_message"] = f"บันทึก Checklist แล้ว {checklist_completed}/{len(CLOSE_CHECKLIST)} รายการ"
-                else:
-                    st.warning(f"กรุณาติ๊ก Checklist อย่างน้อย 9 รายการก่อนบันทึก (ขณะนี้ {checklist_completed}/{len(CLOSE_CHECKLIST)})")
-            if st.session_state.pop("_checklist_saved_message", None):
-                st.success("บันทึก Checklist แล้ว")
-            total = len(CLOSE_CHECKLIST)
-            completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, total + 1))
-            st.markdown(
-                f'<div class="close-progress"><div class="close-progress-track"><div class="close-progress-fill" style="width:{completed / total * 100:.0f}%"></div></div>'
-                f'<div class="close-progress-text">ดำเนินการแล้ว {completed}/{total} รายการ</div></div>'
-                f'<div class="close-caption">บันทึกอัตโนมัติสำหรับวันที่ {report_date.strftime("%d/%m/%Y")}</div>',
-                unsafe_allow_html=True,
-            )
+            _checklist_ui(report_date.strftime("%d/%m/%Y"))
             st.markdown(
                 '<div class="tpl-wrap" style="margin-top:4px"><table class="close-template pma">'
                 '<tr><th class="main-head" colspan="5">Pallets PMA TYP</th></tr>'
