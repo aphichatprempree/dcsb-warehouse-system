@@ -2712,26 +2712,33 @@ if not files_match_date:
         f"ไฟล์ที่ Import ไว้เป็นข้อมูลของวันที่ {_files_date:%d/%m/%Y} · "
         f"วันที่ {page_date:%d/%m/%Y} จึงแสดงเฉพาะข้อมูลที่บันทึกไว้ของวันนี้ (ถ้าไม่มีจะเป็น 0)"
     )
-with st.sidebar.expander("🧹 ล้างข้อมูลวันที่เลือก", expanded=False):
-    st.caption(f"ลบข้อมูลที่บันทึกไว้ของวันที่ {page_date:%d/%m/%Y} เท่านั้น (วันอื่นไม่กระทบ)")
-    _confirm_clear = st.checkbox("ยืนยันการลบ", key=f"confirm_clear_{page_date:%Y%m%d}")
-    if st.button("ลบข้อมูลวันนี้", key=f"clear_day_{page_date:%Y%m%d}", use_container_width=True):
-        if not _confirm_clear:
-            st.warning("กรุณาติ๊ก 'ยืนยันการลบ' ก่อน")
-        else:
-            try:
-                _removed = _delete_report_day(page_date.strftime("%Y-%m-%d"))
-            except OSError as exc:
-                st.error(f"ลบไม่สำเร็จ: {exc}")
-            else:
-                REPORT_STORE = _load_report_store()
-                st.session_state.pop(f"saved_mis_{page_date:%Y-%m-%d}", None)
-                st.session_state["_loaded_history_detail_date"] = None
-                st.rerun()
 st.markdown(
     _hero_html(sheet_selection, page_date.strftime("%d/%m/%Y")),
     unsafe_allow_html=True,
 )
+# ปุ่มล้างข้อมูลวันที่เลือก: ไอคอนเล็กมุมขวา กดแล้วเปิดกล่องยืนยันเล็กๆ (ไม่กินพื้นที่ sidebar)
+_tool_gap, _tool_btn = st.columns([14, 1])
+with _tool_btn:
+    try:
+        _clear_box = st.popover("🧹", help=f"ล้างข้อมูลที่บันทึกไว้ของวันที่ {page_date:%d/%m/%Y}")
+    except (AttributeError, TypeError):
+        _clear_box = st.expander("🧹", expanded=False)
+    with _clear_box:
+        st.caption(f"ลบข้อมูลที่บันทึกไว้ของวันที่ {page_date:%d/%m/%Y} เท่านั้น")
+        _confirm_clear = st.checkbox("ยืนยันการลบ", key=f"confirm_clear_{page_date:%Y%m%d}")
+        if st.button("ลบข้อมูลวันนี้", key=f"clear_day_{page_date:%Y%m%d}", use_container_width=True):
+            if not _confirm_clear:
+                st.warning("ติ๊ก 'ยืนยันการลบ' ก่อน")
+            else:
+                try:
+                    _delete_report_day(page_date.strftime("%Y-%m-%d"))
+                except OSError as exc:
+                    st.error(f"ลบไม่สำเร็จ: {exc}")
+                else:
+                    REPORT_STORE = _load_report_store()
+                    st.session_state.pop(f"saved_mis_{page_date:%Y-%m-%d}", None)
+                    st.session_state["_loaded_history_detail_date"] = None
+                    st.rerun()
 for warning in report_date_warnings:
     st.warning(warning)
 
