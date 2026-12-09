@@ -2510,7 +2510,7 @@ def _render_close_job(files, report_date):
         mis_metrics = {**mis_metrics, **stored_mis}
     elif files.get("close_rp01_new_day") is not None or files.get("close_rp42") is not None:
         try:
-        _save_close_mis(date_key, {**mis_metrics, "_report_date": date_key})
+            _save_close_mis(date_key, {**mis_metrics, "_report_date": date_key})
         except OSError as exc:
             st.warning(f"บันทึกยอด MIS 02.00 AM ไม่สำเร็จ: {exc}")
     # เมื่อไม่มีไฟล์ Import ให้ใช้ค่าที่บันทึกไว้ของวันที่เลือก ไม่รีเซ็ตเป็น 0
