@@ -2547,8 +2547,23 @@ def _render_close_job(files, report_date):
     with right:
         with st.container(key="close_job_check_card"):
             st.markdown('<div class="close-job-title">Check list</div><div class="close-job-subtitle">ติดตามความคืบหน้าการปิดงานประจำวัน</div>', unsafe_allow_html=True)
-            for index, label in enumerate(CLOSE_CHECKLIST, 1):
-                st.checkbox(label, key=f"close_check_{index}", on_change=_autosave_current_report)
+            # ใช้ form เพื่อไม่ให้ Streamlit rerun และเขียนไฟล์ทุกครั้งที่ติ๊ก checkbox
+            with st.form("close_checklist_form", clear_on_submit=False):
+                for index, label in enumerate(CLOSE_CHECKLIST, 1):
+                    st.checkbox(label, key=f"close_check_{index}")
+                save_checklist = st.form_submit_button("💾 บันทึก Checklist")
+            if save_checklist:
+                checklist_completed = sum(
+                    bool(st.session_state.get(f"close_check_{i}", False))
+                    for i in range(1, len(CLOSE_CHECKLIST) + 1)
+                )
+                if checklist_completed >= 9:
+                    _autosave_current_report()
+                    st.session_state["_checklist_saved_message"] = f"บันทึก Checklist แล้ว {checklist_completed}/{len(CLOSE_CHECKLIST)} รายการ"
+                else:
+                    st.warning(f"กรุณาติ๊ก Checklist อย่างน้อย 9 รายการก่อนบันทึก (ขณะนี้ {checklist_completed}/{len(CLOSE_CHECKLIST)})")
+            if st.session_state.pop("_checklist_saved_message", None):
+                st.success("บันทึก Checklist แล้ว")
             total = len(CLOSE_CHECKLIST)
             completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, total + 1))
             st.markdown(
@@ -2750,8 +2765,12 @@ elif sheet_selection == NAV[0]:
     with po_area:
         with st.expander("📋 วาง PO สำหรับคำนวณเลื่อนส่งและ Reject", expanded=False):
             st.caption("ใส่ PO สำหรับเลื่อนส่ง และใส่รหัส Item สำหรับ Reject ระบบจะเทียบกับไฟล์ที่เลือกและจำรายการแยกตามวันที่")
-            source_name = "RP01 22.00"
-            st.info("ระบบจะคำนวณ PO เลื่อนส่งและ Reject ด้วยไฟล์ RP01 22.00 เท่านั้น")
+            source_name = st.selectbox(
+                "เลือก RP01 สำหรับเทียบ PO และ Item",
+                ["RP01 16.10", "RP01 22.00"],
+                key="hist_po_rp01_source",
+                on_change=_autosave_current_report,
+            )
             po_col1, po_col2 = st.columns(2, gap="small")
             with po_col1:
                 st.text_area(
@@ -2770,7 +2789,7 @@ elif sheet_selection == NAV[0]:
                     on_change=_autosave_current_report,
                 )
 
-            rp01_source = uploaded_rp01_2200
+            rp01_source = uploaded_rp01_1610 if source_name == "RP01 16.10" else uploaded_rp01_2200
             delayed_pos = st.session_state.get("hist_delayed_po_input", "")
             reject_items = st.session_state.get("hist_reject_item_input", "")
             lookup_changed = False
