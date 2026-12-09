@@ -2088,6 +2088,13 @@ def _sync_page(page_id, files, date_slot):
         st.session_state["_remembered_h_date"] = chosen_date
         selected_report_date = chosen_date.strftime("%Y-%m-%d")
         record = _get_report_record(selected_report_date, page="history")
+        # วันที่ยังไม่มีข้อมูลต้องเริ่มจากศูนย์ ห้ามใช้ค่าค้างจากวันที่ก่อนหน้า
+        if not record and not new_import:
+            for _field, _default in REPORT_DEFAULTS.items():
+                st.session_state[_field] = _default
+            for _field in CLOSE_CHECKLIST_FIELDS:
+                st.session_state[_field] = False
+            st.session_state.pop(f"saved_mis_{selected_report_date}", None)
         for field, default_value in REPORT_DEFAULTS.items():
             value = record.get(field, default_value) if record else default_value
             if isinstance(value, float) and value.is_integer():
