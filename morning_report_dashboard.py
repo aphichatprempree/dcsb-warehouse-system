@@ -2724,7 +2724,16 @@ with _tool_btn:
     except (AttributeError, TypeError):
         _clear_box = st.expander("🧹", expanded=False)
     with _clear_box:
-        st.caption(f"ลบข้อมูลที่บันทึกไว้ของวันที่ {page_date:%d/%m/%Y} เท่านั้น")
+        if sheet_selection == NAV[2] and st.button("ล้างเฉพาะ Close JOB", key=f"clear_dup_{page_date:%Y%m%d}", use_container_width=True):
+            try:
+                _clear_close_data(page_date.strftime("%Y-%m-%d"))
+            except OSError as exc:
+                st.error(f"ลบไม่สำเร็จ: {exc}")
+            else:
+                REPORT_STORE = _load_report_store()
+                st.session_state.pop(f"saved_mis_{page_date:%Y-%m-%d}", None)
+                st.rerun()
+        st.caption(f"หรือลบข้อมูลทั้งหมดของวันที่ {page_date:%d/%m/%Y}")
         _confirm_clear = st.checkbox("ยืนยันการลบ", key=f"confirm_clear_{page_date:%Y%m%d}")
         if st.button("ลบข้อมูลวันนี้", key=f"clear_day_{page_date:%Y%m%d}", use_container_width=True):
             if not _confirm_clear:
@@ -2746,22 +2755,6 @@ for warning in report_date_warnings:
 # ชีตที่ 1: สถานการณ์การรับ (กะเช้าปัจจุบัน)
 # =========================================================================
 if sheet_selection == NAV[2]:
-    _dup_days = _duplicate_close_dates(page_date.strftime("%Y-%m-%d"))
-    if _dup_days:
-        st.warning(
-            f"ข้อมูล Close JOB ของวันที่ {page_date:%d/%m/%Y} ซ้ำกับวันที่ "
-            + ", ".join(dt_.strftime("%d/%m/%Y") for dt_ in (datetime.strptime(x, "%Y-%m-%d") for x in _dup_days))
-            + " ทุกตัวเลข น่าจะเป็นสำเนาที่ถูกบันทึกผิดวัน"
-        )
-        if st.button(f"🧹 ล้างข้อมูล Close JOB ของวันที่ {page_date:%d/%m/%Y}", key=f"clear_dup_{page_date:%Y%m%d}"):
-            try:
-                _clear_close_data(page_date.strftime("%Y-%m-%d"))
-            except OSError as exc:
-                st.error(f"ลบไม่สำเร็จ: {exc}")
-            else:
-                REPORT_STORE = _load_report_store()
-                st.session_state.pop(f"saved_mis_{page_date:%Y-%m-%d}", None)
-                st.rerun()
     _close_files = _active_uploads if files_match_date else {k: None for k in _active_uploads}
     # RP01 New Day / RP42 ไม่มีวันที่ในตัว: ผูกไฟล์กับวันที่ที่เลือกตอนอัปโหลด เปลี่ยนวันแล้วจะไม่นำไปใช้กับวันอื่น
     _cj_files = close_job_uploads
