@@ -2505,11 +2505,12 @@ def _render_close_job(files, report_date):
     }
     mis_metrics = _mis_0200_metrics(files.get("close_rp01_new_day"), files.get("close_rp42"))
     stored_mis = stored_record.get("close_mis") or {}
-    if files.get("close_rp01_new_day") is None and files.get("close_rp42") is None and stored_mis:
+    if (files.get("close_rp01_new_day") is None and files.get("close_rp42") is None
+            and stored_mis.get("_report_date") == date_key):
         mis_metrics = {**mis_metrics, **stored_mis}
     elif files.get("close_rp01_new_day") is not None or files.get("close_rp42") is not None:
         try:
-            _save_close_mis(date_key, mis_metrics)
+        _save_close_mis(date_key, {**mis_metrics, "_report_date": date_key})
         except OSError as exc:
             st.warning(f"บันทึกยอด MIS 02.00 AM ไม่สำเร็จ: {exc}")
     # เมื่อไม่มีไฟล์ Import ให้ใช้ค่าที่บันทึกไว้ของวันที่เลือก ไม่รีเซ็ตเป็น 0
@@ -2521,13 +2522,14 @@ def _render_close_job(files, report_date):
         st.session_state[f"saved_mis_{date_key}"] = dict(mis_metrics)
     stored_dashboard = stored_record.get("close_dashboard") or {}
     has_close_files = any(files.get(key) is not None for key in ("rp01_1610", "rp01_2200", "close_rp01_new_day", "close_rp42"))
-    if not has_close_files and stored_dashboard:
+    if not has_close_files and stored_dashboard.get("_report_date") == date_key:
         one_page.update(stored_dashboard.get("one_page") or {})
         pma_metrics.update(stored_dashboard.get("pma_metrics") or {})
         pma_rows = stored_dashboard.get("pma_rows") or pma_rows
     elif has_close_files:
         try:
             _save_close_dashboard(date_key, {
+                "_report_date": date_key,
                 "one_page": one_page,
                 "pma_metrics": pma_metrics,
                 "pma_rows": pma_rows,
