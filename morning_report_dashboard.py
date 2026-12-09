@@ -2507,6 +2507,7 @@ def _render_close_job(files, report_date):
     stored_mis = stored_record.get("close_mis") or {}
     if (files.get("close_rp01_new_day") is None and files.get("close_rp42") is None
             and stored_mis.get("_report_date") == date_key):
+            and stored_mis):
         mis_metrics = {**mis_metrics, **stored_mis}
     elif files.get("close_rp01_new_day") is not None or files.get("close_rp42") is not None:
         try:
@@ -2523,6 +2524,7 @@ def _render_close_job(files, report_date):
     stored_dashboard = stored_record.get("close_dashboard") or {}
     has_close_files = any(files.get(key) is not None for key in ("rp01_1610", "rp01_2200", "close_rp01_new_day", "close_rp42"))
     if not has_close_files and stored_dashboard.get("_report_date") == date_key:
+    if not has_close_files and stored_dashboard:
         one_page.update(stored_dashboard.get("one_page") or {})
         pma_metrics.update(stored_dashboard.get("pma_metrics") or {})
         pma_rows = stored_dashboard.get("pma_rows") or pma_rows
