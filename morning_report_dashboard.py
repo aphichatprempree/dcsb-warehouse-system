@@ -2125,7 +2125,8 @@ def _sync_page(page_id, files, date_slot):
             st.sidebar.error(f"บันทึกอัตโนมัติไม่สำเร็จ: {st.session_state['_morning_autosave_error']}")
     else:
         rp01_date = imported.get("report_date")
-        if rp01_date and new_import:
+        # หน้า Close JOB: ห้ามเลื่อนวันที่ตามไฟล์ (RP01 วันใหม่) ให้ยึดวันที่ที่เลือกไว้เท่านั้น
+        if rp01_date and new_import and sheet_selection != NAV[2]:
             st.session_state["h_date_input"] = rp01_date
         elif "h_date_input" not in st.session_state:
             latest = REPORT_STORE.get("latest_date")
@@ -2139,10 +2140,14 @@ def _sync_page(page_id, files, date_slot):
                 "ประจำวันที่ (ย้อนหลัง)", value=st.session_state["h_date_input"], key="h_date_input"
             )
         st.session_state["_remembered_h_date"] = chosen_date
+        # ไฟล์ที่เป็นของวันอื่น (เช่น RP01 วันใหม่) ในหน้า Close JOB จะไม่ถูกนำมาใส่/บันทึกกับวันที่เลือก
+        apply_import = new_import and (
+            sheet_selection != NAV[2] or rp01_date is None or rp01_date == chosen_date
+        )
         selected_report_date = chosen_date.strftime("%Y-%m-%d")
         record = _get_report_record(selected_report_date, page="history")
         # วันที่ยังไม่มีข้อมูลต้องเริ่มจากศูนย์ ห้ามใช้ค่าค้างจากวันที่ก่อนหน้า
-        if not record and not new_import:
+        if not record and not apply_import:
             for _field, _default in REPORT_DEFAULTS.items():
                 st.session_state[_field] = _default
             for _field in CLOSE_CHECKLIST_FIELDS:
@@ -2161,12 +2166,12 @@ def _sync_page(page_id, files, date_slot):
         for field in CLOSE_CHECKLIST_FIELDS:
             st.session_state[field] = bool(record.get(field, False)) if record else False
         st.session_state["_loaded_report_date"] = selected_report_date
-        if new_import:
+        if apply_import:
             for metric, value in imported.items():
                 if metric.startswith("hist_"):
                     st.session_state[metric] = value
             st.session_state[signature_key] = signature
-        if new_import and any(key.startswith("hist_") for key in imported):
+        if apply_import and any(key.startswith("hist_") for key in imported):
             _autosave_current_report()
             REPORT_STORE = _load_report_store()
             st.sidebar.success(f"นำเข้าและจำข้อมูลของวันที่ {selected_report_date} แล้ว")
