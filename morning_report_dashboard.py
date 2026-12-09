@@ -562,6 +562,18 @@ def _save_close_mis(report_date, metrics):
     return True
 
 
+def _delete_report_day(report_date):
+    """ลบบันทึกของวันที่เลือก (ใช้ล้างวันที่เคยถูกบันทึกด้วยข้อมูลวันอื่นผิดพลาด)"""
+    store = _load_report_store_for_save()
+    records = store.setdefault("records", {})
+    removed = [k for k in (f"history:{report_date}", f"morning:{report_date}", report_date) if k in records]
+    for key in removed:
+        records.pop(key)
+    if removed:
+        _write_report_store(store)
+    return len(removed)
+
+
 def _save_close_dashboard(report_date, dashboard):
     store = _load_report_store_for_save()
     records = store.setdefault("records", {})
@@ -2023,6 +2035,10 @@ def _sync_page(page_id, files, date_slot):
     imported, import_error = (_load_morning_metrics if is_morning else _load_imported_metrics)(files)
     warnings = _report_date_warnings(files, imported.get("report_date"))
     uploads = (files["rp01_1610"], files["rp01_2200"], files["rp03"], files["rp42"])
+    # วันที่ของไฟล์ที่ค้างอยู่ใน sidebar (ใช้กันไม่ให้ไฟล์วันเก่าไปแสดง/บันทึกเป็นข้อมูลของวันอื่น)
+    st.session_state["_active_files_date"] = (
+        imported.get("report_date") if any(f is not None for f in uploads) else None
+    )
     signature = hashlib.sha256(
         "|".join(
             f"{f.name}:{hashlib.sha256(f.getvalue()).hexdigest()}" if f is not None else "-"
@@ -2645,6 +2661,31 @@ st.sidebar.markdown(f'<div class="sb-foot">{_chip_row(_active_uploads, _page_id)
 render_user_admin()
 
 page_date = morning_date if sheet_selection == NAV[1] else hist_date
+
+# ไฟล์ที่ Import ไว้เป็นของวันไหน: ถ้าไม่ตรงกับวันที่เลือก จะไม่นำไปคำนวณ/บันทึกกับวันนี้
+_files_date = st.session_state.get("_active_files_date")
+files_match_date = _files_date is None or _files_date == page_date
+if not files_match_date:
+    st.info(
+        f"ไฟล์ที่ Import ไว้เป็นข้อมูลของวันที่ {_files_date:%d/%m/%Y} · "
+        f"วันที่ {page_date:%d/%m/%Y} จึงแสดงเฉพาะข้อมูลที่บันทึกไว้ของวันนี้ (ถ้าไม่มีจะเป็น 0)"
+    )
+with st.sidebar.expander("🧹 ล้างข้อมูลวันที่เลือก", expanded=False):
+    st.caption(f"ลบข้อมูลที่บันทึกไว้ของวันที่ {page_date:%d/%m/%Y} เท่านั้น (วันอื่นไม่กระทบ)")
+    _confirm_clear = st.checkbox("ยืนยันการลบ", key=f"confirm_clear_{page_date:%Y%m%d}")
+    if st.button("ลบข้อมูลวันนี้", key=f"clear_day_{page_date:%Y%m%d}", use_container_width=True):
+        if not _confirm_clear:
+            st.warning("กรุณาติ๊ก 'ยืนยันการลบ' ก่อน")
+        else:
+            try:
+                _removed = _delete_report_day(page_date.strftime("%Y-%m-%d"))
+            except OSError as exc:
+                st.error(f"ลบไม่สำเร็จ: {exc}")
+            else:
+                REPORT_STORE = _load_report_store()
+                st.session_state.pop(f"saved_mis_{page_date:%Y-%m-%d}", None)
+                st.session_state["_loaded_history_detail_date"] = None
+                st.rerun()
 st.markdown(
     _hero_html(sheet_selection, page_date.strftime("%d/%m/%Y")),
     unsafe_allow_html=True,
@@ -2656,7 +2697,25 @@ for warning in report_date_warnings:
 # ชีตที่ 1: สถานการณ์การรับ (กะเช้าปัจจุบัน)
 # =========================================================================
 if sheet_selection == NAV[2]:
-    _render_close_job({**_active_uploads, **close_job_uploads}, page_date)
+    _close_files = _active_uploads if files_match_date else {k: None for k in _active_uploads}
+    # RP01 New Day / RP42 ไม่มีวันที่ในตัว: ผูกไฟล์กับวันที่ที่เลือกตอนอัปโหลด เปลี่ยนวันแล้วจะไม่นำไปใช้กับวันอื่น
+    _cj_files = close_job_uploads
+    if any(f is not None for f in close_job_uploads.values()):
+        _cj_sig = tuple((f.name, f.size) if f is not None else None for f in close_job_uploads.values())
+        if st.session_state.get("_close_files_sig") != _cj_sig:
+            st.session_state["_close_files_sig"] = _cj_sig
+            st.session_state["_close_files_for_date"] = page_date
+        _cj_date = st.session_state.get("_close_files_for_date")
+        if _cj_date != page_date:
+            st.info(
+                f"ไฟล์ RP01 New Day / RP42 ที่ Import ไว้เป็นของวันที่ {_cj_date:%d/%m/%Y} · "
+                f"วันที่ {page_date:%d/%m/%Y} จึงแสดงเฉพาะข้อมูลที่บันทึกไว้"
+            )
+            _cj_files = {k: None for k in close_job_uploads}
+    else:
+        st.session_state.pop("_close_files_sig", None)
+        st.session_state.pop("_close_files_for_date", None)
+    _render_close_job({**_close_files, **_cj_files}, page_date)
 elif sheet_selection == NAV[1]:
     inv_all = st.session_state.get("inv_all", 6058)
     night_received = st.session_state.get("night_received", 4240)
@@ -2828,11 +2887,15 @@ elif sheet_selection == NAV[0]:
                 )
 
             rp01_source = uploaded_rp01_1610 if source_name == "RP01 16.10" else uploaded_rp01_2200
+            if rp01_source is not None and not files_match_date:
+                st.info("ไฟล์ RP01 ที่ Import ไว้เป็นของอีกวัน จึงไม่นำมาเทียบ PO ของวันนี้ · ใช้ยอดที่บันทึกไว้")
+                rp01_source = None
             delayed_pos = st.session_state.get("hist_delayed_po_input", "")
             reject_items = st.session_state.get("hist_reject_item_input", "")
             lookup_changed = False
             if rp01_source is None:
-                st.info(f"กรุณา Import {source_name} ก่อน ระบบจึงจะเทียบ PO ได้")
+                if files_match_date:
+                    st.info(f"กรุณา Import {source_name} ก่อน ระบบจึงจะเทียบ PO ได้")
             else:
                 if _po_values(delayed_pos):
                     try:
