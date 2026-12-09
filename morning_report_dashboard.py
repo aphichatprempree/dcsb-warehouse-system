@@ -574,6 +574,43 @@ def _delete_report_day(report_date):
     return len(removed)
 
 
+CLOSE_DATA_KEYS = ("close_report", "close_dashboard", "close_mis")
+
+
+def _duplicate_close_dates(date_key):
+    """วันอื่นที่มีตาราง Report ของ Close JOB เหมือนวันที่เลือกทุกตัวเลข (= สำเนาที่ถูกบันทึกผิดวัน)"""
+    records = REPORT_STORE.get("records", {})
+    mine = (records.get(f"history:{date_key}") or {}).get("close_report")
+    if not mine or not any(
+        any(row.get(k) for k in ("po", "vendor", "item", "uom", "pallet")) for row in mine if isinstance(row, dict)
+    ):
+        return []
+    found = []
+    for key, rec in records.items():
+        if not key.startswith("history:"):
+            continue
+        other = key.split(":", 1)[1]
+        if other != date_key and isinstance(rec, dict) and rec.get("close_report") == mine:
+            found.append(other)
+    return sorted(found)
+
+
+def _clear_close_data(report_date):
+    """ลบเฉพาะข้อมูล Close JOB ของวันนั้น (Report / One page / PMA / MIS) ส่วน Checklist และยอดอื่นไม่ถูกแตะ"""
+    store = _load_report_store_for_save()
+    rec = store.setdefault("records", {}).get(f"history:{report_date}")
+    if not isinstance(rec, dict):
+        return False
+    changed = False
+    for key in CLOSE_DATA_KEYS:
+        if key in rec:
+            rec.pop(key)
+            changed = True
+    if changed:
+        _write_report_store(store)
+    return changed
+
+
 def _save_close_dashboard(report_date, dashboard):
     store = _load_report_store_for_save()
     records = store.setdefault("records", {})
@@ -2697,6 +2734,22 @@ for warning in report_date_warnings:
 # ชีตที่ 1: สถานการณ์การรับ (กะเช้าปัจจุบัน)
 # =========================================================================
 if sheet_selection == NAV[2]:
+    _dup_days = _duplicate_close_dates(page_date.strftime("%Y-%m-%d"))
+    if _dup_days:
+        st.warning(
+            f"ข้อมูล Close JOB ของวันที่ {page_date:%d/%m/%Y} ซ้ำกับวันที่ "
+            + ", ".join(dt_.strftime("%d/%m/%Y") for dt_ in (datetime.strptime(x, "%Y-%m-%d") for x in _dup_days))
+            + " ทุกตัวเลข น่าจะเป็นสำเนาที่ถูกบันทึกผิดวัน"
+        )
+        if st.button(f"🧹 ล้างข้อมูล Close JOB ของวันที่ {page_date:%d/%m/%Y}", key=f"clear_dup_{page_date:%Y%m%d}"):
+            try:
+                _clear_close_data(page_date.strftime("%Y-%m-%d"))
+            except OSError as exc:
+                st.error(f"ลบไม่สำเร็จ: {exc}")
+            else:
+                REPORT_STORE = _load_report_store()
+                st.session_state.pop(f"saved_mis_{page_date:%Y-%m-%d}", None)
+                st.rerun()
     _close_files = _active_uploads if files_match_date else {k: None for k in _active_uploads}
     # RP01 New Day / RP42 ไม่มีวันที่ในตัว: ผูกไฟล์กับวันที่ที่เลือกตอนอัปโหลด เปลี่ยนวันแล้วจะไม่นำไปใช้กับวันอื่น
     _cj_files = close_job_uploads
