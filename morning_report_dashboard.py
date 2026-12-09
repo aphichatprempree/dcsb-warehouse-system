@@ -2505,6 +2505,13 @@ def _render_close_job(files, report_date):
             _save_close_mis(date_key, mis_metrics)
         except OSError as exc:
             st.warning(f"บันทึกยอด MIS 02.00 AM ไม่สำเร็จ: {exc}")
+    # เมื่อไม่มีไฟล์ Import ให้ใช้ค่าที่บันทึกไว้ของวันที่เลือก ไม่รีเซ็ตเป็น 0
+    if not any(files.get(key) is not None for key in ("close_rp01_new_day", "close_rp42")):
+        cached_mis = st.session_state.get(f"saved_mis_{date_key}")
+        if cached_mis:
+            mis_metrics = {**mis_metrics, **cached_mis}
+    else:
+        st.session_state[f"saved_mis_{date_key}"] = dict(mis_metrics)
     stored_dashboard = stored_record.get("close_dashboard") or {}
     has_close_files = any(files.get(key) is not None for key in ("rp01_1610", "rp01_2200", "close_rp01_new_day", "close_rp42"))
     if not has_close_files and stored_dashboard:
