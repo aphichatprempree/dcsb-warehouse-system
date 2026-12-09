@@ -431,7 +431,18 @@ MORNING_DEFAULTS = {k: 0 for k in (
 
 # ตั้งโฟลเดอร์เก็บข้อมูลถาวรได้ด้วยตัวแปรสภาพแวดล้อม DCSB_DATA_DIR
 # (ถ้าไม่ตั้ง จะเก็บข้างไฟล์โค้ดเหมือนเดิม) · ควรชี้ไปดิสก์ที่ไม่ถูกล้างตอนรีสตาร์ต/deploy
-REPORT_STORE_PATH = Path(os.environ.get("DCSB_DATA_DIR") or Path(__file__).parent) / "daily_reports.json"
+_data_dir = os.environ.get("DCSB_DATA_DIR")
+if _data_dir:
+    REPORT_STORE_PATH = Path(_data_dir) / "daily_reports.json"
+else:
+    _app_dir = Path(__file__).resolve().parent
+    _data_candidates = [
+        _app_dir / "daily_reports.json",
+        _app_dir.parent / "daily_reports.json",
+        _app_dir.parent.parent / "daily_reports.json",
+    ]
+    # ใช้ฐานข้อมูลเดิมที่มีอยู่ก่อน เพื่อไม่ให้ยอดประวัติหายเมื่อย้ายไฟล์แอป
+    REPORT_STORE_PATH = next((p for p in _data_candidates if p.exists()), _data_candidates[0])
 REPORT_BACKUP_PATH = REPORT_STORE_PATH.with_suffix(".json.bak")
 
 
