@@ -2750,12 +2750,8 @@ elif sheet_selection == NAV[0]:
     with po_area:
         with st.expander("📋 วาง PO สำหรับคำนวณเลื่อนส่งและ Reject", expanded=False):
             st.caption("ใส่ PO สำหรับเลื่อนส่ง และใส่รหัส Item สำหรับ Reject ระบบจะเทียบกับไฟล์ที่เลือกและจำรายการแยกตามวันที่")
-            source_name = st.selectbox(
-                "เลือก RP01 สำหรับเทียบ PO และ Item",
-                ["RP01 16.10", "RP01 22.00"],
-                key="hist_po_rp01_source",
-                on_change=_autosave_current_report,
-            )
+            source_name = "RP01 22.00"
+            st.info("ระบบจะคำนวณ PO เลื่อนส่งและ Reject ด้วยไฟล์ RP01 22.00 เท่านั้น")
             po_col1, po_col2 = st.columns(2, gap="small")
             with po_col1:
                 st.text_area(
@@ -2774,7 +2770,7 @@ elif sheet_selection == NAV[0]:
                     on_change=_autosave_current_report,
                 )
 
-            rp01_source = uploaded_rp01_1610 if source_name == "RP01 16.10" else uploaded_rp01_2200
+            rp01_source = uploaded_rp01_2200
             delayed_pos = st.session_state.get("hist_delayed_po_input", "")
             reject_items = st.session_state.get("hist_reject_item_input", "")
             lookup_changed = False
