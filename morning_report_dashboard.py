@@ -2520,6 +2520,18 @@ def _render_close_job(files, report_date):
             })
         except OSError as exc:
             st.warning(f"บันทึกยอด One page/PMA TYP ไม่สำเร็จ: {exc}")
+    # ต้องสร้างค่าที่ใช้แสดงผลใหม่หลังโหลดข้อมูลที่บันทึกไว้
+    pallet_rec_morning = float(one_page.get("16_morning", 0)) - float(one_page.get("22_morning", 0))
+    pallet_rec_night = float(one_page.get("16_night", 0)) - float(one_page.get("22_night", 0))
+    one_page_values = {
+        "22_morning": _fmt_close_number(one_page.get("22_morning", 0)),
+        "22_night": _fmt_close_number(one_page.get("22_night", 0)),
+        "16_morning": _fmt_close_number(one_page.get("16_morning", 0)),
+        "16_night": _fmt_close_number(one_page.get("16_night", 0)),
+        "rec_morning": _fmt_close_number(pallet_rec_morning),
+        "rec_night": _fmt_close_number(pallet_rec_night),
+        "total": _fmt_close_number(pallet_rec_morning + pallet_rec_night),
+    }
     pma_total_pallet = sum(float(row.get("pallet", 0)) for row in pma_rows)
     pma_total_count = sum(int(row.get("pma_count", 0)) for row in pma_rows)
     pma_rows_html = "".join(
