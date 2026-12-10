@@ -2557,6 +2557,10 @@ def _render_close_job(files, report_date):
         "rec_night": _fmt_close_number(pallet_rec_night),
         "total": _fmt_close_number(pallet_rec_morning + pallet_rec_night),
     }
+    # ปรับค่าการ์ดจาก One Page หลังโหลดข้อมูลย้อนหลัง เพื่อไม่ใช้ค่า total_receive เก่าที่คำนวณซ้ำ
+    pma_metrics["total_receive"] = pallet_rec_morning + pallet_rec_night
+    pma_metrics["morning_receive"] = pallet_rec_morning
+    pma_metrics["night_receive"] = pallet_rec_night
     pma_total_pallet = sum(float(row.get("pallet", 0)) for row in pma_rows)
     pma_total_count = sum(int(row.get("pma_count", 0)) for row in pma_rows)
     pma_rows_html = "".join(
