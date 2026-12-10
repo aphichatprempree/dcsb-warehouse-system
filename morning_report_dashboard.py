@@ -2593,36 +2593,32 @@ def _render_close_job(files, report_date):
     with right:
         with st.container(key="close_job_check_card"):
             st.markdown('<div class="close-job-title">Check list</div><div class="close-job-subtitle">ติดตามความคืบหน้าการปิดงานประจำวัน</div>', unsafe_allow_html=True)
-            # ใช้ form เพื่อไม่ให้ Streamlit rerun และเขียนไฟล์ทุกครั้งที่ติ๊ก checkbox
-            with st.form("close_checklist_form", clear_on_submit=False):
-                for index, label in enumerate(CLOSE_CHECKLIST, 1):
-                    st.checkbox(label, key=f"close_check_{index}")
-                save_checklist = st.form_submit_button("💾 บันทึก Checklist")
-            if save_checklist:
-                checklist_completed = sum(
-                    bool(st.session_state.get(f"close_check_{i}", False))
-                    for i in range(1, len(CLOSE_CHECKLIST) + 1)
+            def save_checklist_now():
+                checklist_values = {
+                    field: st.session_state.get(field, REPORT_DEFAULTS[field])
+                    for field in REPORT_DEFAULTS
+                }
+                checklist_values.update({
+                    field: st.session_state.get(field, "")
+                    for field in HISTORY_PO_FIELDS
+                })
+                checklist_values.update({
+                    field: bool(st.session_state.get(field, False))
+                    for field in CLOSE_CHECKLIST_FIELDS
+                })
+                _save_report_record(
+                    report_date.strftime("%Y-%m-%d"),
+                    checklist_values,
+                    page="history",
                 )
-                if checklist_completed >= 9:
-                    checklist_values = {
-                        field: st.session_state.get(field, REPORT_DEFAULTS[field])
-                        for field in REPORT_DEFAULTS
-                    }
-                    checklist_values.update({
-                        field: st.session_state.get(field, "")
-                        for field in HISTORY_PO_FIELDS
-                    })
-                    checklist_values.update({
-                        field: bool(st.session_state.get(field, False))
-                        for field in CLOSE_CHECKLIST_FIELDS
-                    })
-                    _save_report_record(report_date.strftime("%Y-%m-%d"), checklist_values, page="history")
-                    REPORT_STORE = _load_report_store()
-                    st.session_state["_checklist_saved_message"] = f"บันทึก Checklist แล้ว {checklist_completed}/{len(CLOSE_CHECKLIST)} รายการ"
-                else:
-                    st.warning(f"กรุณาติ๊ก Checklist อย่างน้อย 9 รายการก่อนบันทึก (ขณะนี้ {checklist_completed}/{len(CLOSE_CHECKLIST)})")
-            if st.session_state.pop("_checklist_saved_message", None):
-                st.success("บันทึก Checklist แล้ว")
+                st.session_state["_checklist_saved_at"] = pd.Timestamp.now().strftime("%H:%M:%S")
+
+            for index, label in enumerate(CLOSE_CHECKLIST, 1):
+                st.checkbox(
+                    label,
+                    key=f"close_check_{index}",
+                    on_change=save_checklist_now,
+                )
             total = len(CLOSE_CHECKLIST)
             completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, total + 1))
             st.markdown(
