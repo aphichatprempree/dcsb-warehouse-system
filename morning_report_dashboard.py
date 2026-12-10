@@ -614,7 +614,7 @@ st.set_page_config(
 )
 
 # =========================================================================
-# ระบบ Login + จัดการ User / Password (ผู้ใช้เริ่มต้น DCSB / w501)
+# ระบบ Login + จัดการ User / Password
 # ข้อมูลผู้ใช้เก็บในไฟล์ users.json ข้างไฟล์นี้ · ลืมรหัสทุกบัญชี: ลบ users.json แล้วรันใหม่
 # =========================================================================
 import hmac
@@ -622,7 +622,7 @@ import secrets
 import time as _time
 
 USER_STORE_PATH = Path(__file__).with_name("users.json")
-DEFAULT_USERS = {"DCSB": "w501"}
+DEFAULT_USERS = {}
 MIN_PASSWORD_LENGTH = 4
 USERNAME_PATTERN = re.compile(r"^\S{2,32}$")
 _ITERATIONS = 200_000
@@ -658,7 +658,15 @@ def save_users(users):
 
 def load_users():
     if not USER_STORE_PATH.exists():
-        users = {name: _hash_password(pw) for name, pw in DEFAULT_USERS.items()}
+        bootstrap_password = os.environ.get("DCSB_DEFAULT_PASSWORD", "")
+        try:
+            bootstrap_password = bootstrap_password or st.secrets.get("DCSB_DEFAULT_PASSWORD", "")
+        except Exception:
+            pass
+        if not bootstrap_password:
+            st.error("ยังไม่ได้ตั้งค่า DCSB_DEFAULT_PASSWORD ใน Secrets หรือ Environment Variables")
+            st.stop()
+        users = {"DCSB": _hash_password(bootstrap_password)}
         save_users(users)
         return users
     try:
@@ -668,7 +676,7 @@ def load_users():
             return users
     except (OSError, ValueError, TypeError, AttributeError):
         pass
-    # ไฟล์เสีย: ไม่รีเซ็ตเป็นรหัสเริ่มต้นเอง เพื่อไม่ให้ใครเข้าได้ด้วย w501 โดยไม่ตั้งใจ
+    # ไฟล์เสีย: ไม่รีเซ็ตเป็นรหัสเริ่มต้นเองเพื่อป้องกันการสร้างบัญชีโดยไม่ตั้งใจ
     st.error(
         f"ไฟล์ผู้ใช้ {USER_STORE_PATH.name} เสียหาย · "
         "ลบไฟล์นี้แล้วรันใหม่เพื่อกลับไปใช้ผู้ใช้เริ่มต้น"
