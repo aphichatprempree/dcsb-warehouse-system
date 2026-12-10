@@ -2504,7 +2504,9 @@ def _render_close_job(files, report_date):
     )
     delayed_pallet = float(st.session_state.get("hist_delayed", 0) or 0)
     pma_metrics = {
-        "total_receive": one_page["16_morning"] + one_page["16_night"] + one_page["22_morning"] + one_page["22_night"],
+        # พาเลทรวมรับจริง = ส่วนต่าง RP01 16.00 กับ RP01 22.00
+        # ไม่ใช่การบวกยอดประมาณการทั้งสองชุดซ้ำกัน
+        "total_receive": pallet_rec_morning + pallet_rec_night,
         "morning_receive": pallet_rec_morning,
         "night_receive": pallet_rec_night,
         "finish_time": "22:00:00",
