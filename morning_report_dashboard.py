@@ -2604,7 +2604,20 @@ def _render_close_job(files, report_date):
                     for i in range(1, len(CLOSE_CHECKLIST) + 1)
                 )
                 if checklist_completed >= 9:
-                    _autosave_current_report()
+                    checklist_values = {
+                        field: st.session_state.get(field, REPORT_DEFAULTS[field])
+                        for field in REPORT_DEFAULTS
+                    }
+                    checklist_values.update({
+                        field: st.session_state.get(field, "")
+                        for field in HISTORY_PO_FIELDS
+                    })
+                    checklist_values.update({
+                        field: bool(st.session_state.get(field, False))
+                        for field in CLOSE_CHECKLIST_FIELDS
+                    })
+                    _save_report_record(report_date.strftime("%Y-%m-%d"), checklist_values, page="history")
+                    REPORT_STORE = _load_report_store()
                     st.session_state["_checklist_saved_message"] = f"บันทึก Checklist แล้ว {checklist_completed}/{len(CLOSE_CHECKLIST)} รายการ"
                 else:
                     st.warning(f"กรุณาติ๊ก Checklist อย่างน้อย 9 รายการก่อนบันทึก (ขณะนี้ {checklist_completed}/{len(CLOSE_CHECKLIST)})")
