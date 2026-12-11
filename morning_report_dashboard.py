@@ -190,7 +190,7 @@ def _load_morning_metrics(files):
         if files["rp03"] is not None:
             rp03 = _read_report(files["rp03"], ["Total Case Qty (iLPNs)", "Schedule Date"])
             schedule = pd.to_datetime(rp03[_column(rp03, "Schedule Date")], dayfirst=True, errors="coerce").dt.date
-            today = pd.Timestamp.now(tz="Asia/Bangkok").date()
+            today = result.get("report_date") or pd.Timestamp.now(tz="Asia/Bangkok").date()
             result["extra_work"] = _sum_numeric(
                 rp03, "Total Case Qty (iLPNs)", schedule.notna() & schedule.ne(today)
             )
@@ -210,10 +210,10 @@ def _report_date_from_frame(frame):
         col = _column(frame, "Delivery Date")
     except ValueError:
         return None
-    dates = pd.to_datetime(frame[col], dayfirst=True, errors="coerce").dropna()
+    dates = frame[col].map(_date_value).dropna()
     if dates.empty:
         return None
-    return dates.dt.date.value_counts().index[0]
+    return dates.value_counts().index[0]
 
 
 def _date_value(value):
@@ -233,7 +233,9 @@ def _date_value(value):
     for pattern in patterns:
         match = re.search(pattern, text)
         if match:
-            parsed = pd.to_datetime(match.group(0), dayfirst=True, errors="coerce")
+            found = match.group(0)
+            # รูปแบบ ปี-เดือน-วัน ห้ามอ่านแบบเอาวันขึ้นก่อน
+            parsed = pd.to_datetime(found, dayfirst=not re.match(r"\d{4}-", found), errors="coerce")
             if not pd.isna(parsed):
                 return parsed.date()
     return None
@@ -527,7 +529,6 @@ def _save_report_record(report_date, values, page="history"):
         **existing,
         **{field: values.get(field, fields[field]) for field in fields},
         **({field: values.get(field, "") for field in HISTORY_PO_FIELDS} if page == "history" else {}),
-        **({field: bool(values.get(field, False)) for field in CLOSE_CHECKLIST_FIELDS} if page == "history" else {}),
         "updated_at": pd.Timestamp.now().isoformat(timespec="seconds"),
     }
     pointer = "morning_latest_date" if page == "morning" else "latest_date"
@@ -584,10 +585,10 @@ def _autosave_current_report():
         for field in REPORT_DEFAULTS
     }
     values.update({field: st.session_state.get(field, "") for field in HISTORY_PO_FIELDS})
-    values.update({field: st.session_state.get(field, False) for field in CLOSE_CHECKLIST_FIELDS})
     try:
         _save_report_record(report_date.strftime("%Y-%m-%d"), values)
         st.session_state["_autosaved_at"] = pd.Timestamp.now().strftime("%H:%M:%S")
+        st.session_state.pop("_autosave_error", None)
     except OSError as exc:
         st.session_state["_autosave_error"] = str(exc)
 
@@ -601,8 +602,87 @@ def _autosave_morning_report():
     try:
         _save_report_record(report_date.strftime("%Y-%m-%d"), values, page="morning")
         st.session_state["_morning_autosaved_at"] = pd.Timestamp.now().strftime("%H:%M:%S")
+        st.session_state.pop("_morning_autosave_error", None)
     except OSError as exc:
         st.session_state["_morning_autosave_error"] = str(exc)
+
+
+def _save_checklist(date_key):
+    """บันทึกเฉพาะเครื่องหมายถูกของวันนั้น ไม่แตะตัวเลขอื่น"""
+    store = _load_report_store_for_save()
+    records = store.setdefault("records", {})
+    key = f"history:{date_key}"
+    existing = records.get(key) or records.get(date_key) or {}
+    records[key] = {
+        **existing,
+        **{field: bool(st.session_state.get(field, False)) for field in CLOSE_CHECKLIST_FIELDS},
+        "updated_at": pd.Timestamp.now().isoformat(timespec="seconds"),
+    }
+    store["latest_date"] = max(str(store.get("latest_date") or ""), date_key)
+    _write_report_store(store)
+
+
+def _delete_history_day(date_key):
+    """ลบข้อมูลย้อนหลังของวันเดียว (สำรองไฟล์เดิมไว้ก่อนทุกครั้ง)"""
+    if not st.session_state.get(f"confirm_delete_{date_key}"):
+        return
+    try:
+        store = _load_report_store_for_save()
+        if REPORT_STORE_PATH.exists():
+            stamp = pd.Timestamp.now().strftime("%Y%m%d-%H%M%S")
+            shutil.copy2(REPORT_STORE_PATH, REPORT_STORE_PATH.with_name(f"daily_reports.before-delete-{stamp}.json"))
+        records = store.setdefault("records", {})
+        records.pop(f"history:{date_key}", None)
+        records.pop(date_key, None)
+        remaining = [k.split(":", 1)[-1] for k in records if not k.startswith("morning:")]
+        store["latest_date"] = max(remaining, default="")
+        _write_report_store(store)
+    except OSError as exc:
+        st.session_state["_autosave_error"] = str(exc)
+        return
+    st.session_state.pop("_loaded_history_detail_date", None)
+    reset_key = f"_upload_reset_{date_key}"
+    st.session_state[reset_key] = st.session_state.get(reset_key, 0) + 1
+    st.session_state[f"confirm_delete_{date_key}"] = False
+
+
+def _bangkok_today():
+    return pd.Timestamp.now(tz="Asia/Bangkok").date()
+
+
+def _page_date(page_id):
+    """วันที่ที่เลือกของหน้านั้น (ต้องรู้ก่อนสร้างช่อง Import)"""
+    prefix = "m" if page_id == "morning" else "h"
+    chosen = st.session_state.get(f"{prefix}_date_input") or st.session_state.get(f"_remembered_{prefix}_date")
+    if chosen:
+        return chosen
+    latest = REPORT_STORE.get("morning_latest_date" if page_id == "morning" else "latest_date")
+    today = _bangkok_today()
+    return min(date.fromisoformat(latest), today) if latest else today
+
+
+def _upload_slot(day):
+    """ชื่อชุดช่องอัปโหลดของวันนั้น (เปลี่ยนเลขหลังลบข้อมูล เพื่อล้างไฟล์ที่ค้างอยู่)"""
+    return f"{day:%Y%m%d}_{st.session_state.get(f'_upload_reset_{day:%Y-%m-%d}', 0)}"
+
+
+def _wrong_date_files(files):
+    """ไฟล์ RP01 ที่ Delivery Date ไม่ตรงกับวันที่ที่เลือก"""
+    found = []
+    for key, label in (("rp01_1610", "RP01 ประมาณการรับ"), ("rp01_2200", "RP01 หลัง 22.00")):
+        upload = files.get(key)
+        if upload is None:
+            continue
+        try:
+            file_date = _report_date_from_frame(_read_report(upload, ["Pallets Qty"]))
+        except Exception:
+            file_date = None
+        found.append((label, upload.name, file_date))
+    return found
+
+
+def _step(key):
+    return 1.0 if isinstance(st.session_state.get(key), float) else 1
 
 
 # ตั้งค่าหน้าเว็บแดชบอร์ดหลัก
@@ -1966,25 +2046,26 @@ _page_id = "morning" if sheet_selection == NAV[1] else "history"
 
 
 def _render_upload_section(page_id, visible):
+    day = _upload_slot(_page_date(page_id))
     with st.sidebar.container(key=f"imp_{'show' if visible else 'hide'}_{page_id}"):
         uploads = {
             "rp01_1610": st.file_uploader(
-                "RP01 ประมาณการรับ", type=["xlsx", "xls"], key=f"{page_id}_rp01_1610"
+                "RP01 ประมาณการรับ", type=["xlsx", "xls"], key=f"{page_id}_rp01_1610_{day}"
             ),
         }
         if page_id == "history":
             uploads["rp01_2200"] = st.file_uploader(
-                "RP01 หลัง 22.00", type=["xlsx", "xls"], key=f"{page_id}_rp01_2200"
+                "RP01 หลัง 22.00", type=["xlsx", "xls"], key=f"{page_id}_rp01_2200_{day}"
             )
         else:
             uploads["rp01_2200"] = None
         uploads["rp03"] = st.file_uploader(
-            "RP03 GRN", type=["xlsx", "xls"], key=f"{page_id}_rp03"
+            "RP03 GRN", type=["xlsx", "xls"], key=f"{page_id}_rp03_{day}"
         )
         # RP42 ใช้คำนวณเฉพาะหน้ากะเช้า หน้าย้อนหลังจึงไม่มีช่อง import
         if page_id == "morning":
             uploads["rp42"] = st.file_uploader(
-                "RP42 ASN Status", type=["xlsx", "xls"], key=f"{page_id}_rp42"
+                "RP42 ASN Status", type=["xlsx", "xls"], key=f"{page_id}_rp42_{day}"
             )
         else:
             uploads["rp42"] = None
@@ -1995,6 +2076,7 @@ def _render_upload_section(page_id, visible):
 # populated after reading the uploads, but remains visually above the importers.
 report_date_slot = st.sidebar.empty()
 st.sidebar.markdown('<div class="sb-label">Import ไฟล์</div>', unsafe_allow_html=True)
+st.sidebar.caption("① เลือกวันที่รายงานให้ถูกก่อน ② แล้วจึง Import")
 IMPORT_NAMES = {"history": "🕘  \nNight", "morning": "🌅  \nMorning"}
 # key แยกตามหน้า: เปลี่ยนหน้ารายงานแล้วปุ่ม Import จะเลือกหน้านั้นให้
 import_pick = st.sidebar.radio(
@@ -2009,16 +2091,50 @@ close_job_uploads = {"close_rp01_new_day": None, "close_rp42": None}
 if sheet_selection == NAV[2]:
     st.sidebar.markdown('<div class="sb-label">Import เฉพาะ Close JOB</div>', unsafe_allow_html=True)
     close_job_uploads["close_rp01_new_day"] = st.sidebar.file_uploader(
-        "RP01 New Day", type=["xlsx", "xls"], key="close_job_rp01_new_day"
+        "RP01 New Day", type=["xlsx", "xls"], key=f"close_job_rp01_new_day_{_upload_slot(_page_date('history'))}"
     )
     close_job_uploads["close_rp42"] = st.sidebar.file_uploader(
-        "RP42", type=["xlsx", "xls"], key="close_job_rp42"
+        "RP42", type=["xlsx", "xls"], key=f"close_job_rp42_{_upload_slot(_page_date('history'))}"
     )
 _active_uploads = _page_uploads[_page_id]
 uploaded_rp01_1610 = _active_uploads["rp01_1610"]
 uploaded_rp01_2200 = _active_uploads["rp01_2200"]
 uploaded_rp03 = _active_uploads["rp03"]
 uploaded_rp42 = _active_uploads["rp42"]
+
+
+def _import_for_date(page_id, files, chosen_date):
+    """อ่านไฟล์เข้าวันที่ที่เลือกเท่านั้น ถ้า RP01 เป็นวันอื่นจะไม่รับไฟล์ทั้งชุด"""
+    checked = _wrong_date_files(files)
+    wrong = [item for item in checked if item[2] and item[2] != chosen_date]
+    if wrong:
+        for label, name, file_date in wrong:
+            st.sidebar.error(
+                f"⛔ {label} ({name}) เป็นข้อมูลวันที่ {file_date:%d/%m/%Y} "
+                f"แต่เลือกวันที่ {chosen_date:%d/%m/%Y} · ยังไม่ได้บันทึก กรุณาเลือกวันที่ให้ตรงแล้ว Import ใหม่"
+            )
+        for key in files:
+            files[key] = None
+        if page_id == "history":
+            for key in close_job_uploads:
+                close_job_uploads[key] = None
+    for label, name, file_date in checked:
+        if file_date is None:
+            st.sidebar.warning(
+                f"อ่าน Delivery Date ใน {label} ({name}) ไม่ได้ · ระบบบันทึกเข้าวันที่ {chosen_date:%d/%m/%Y} ที่เลือกไว้"
+            )
+    loader = _load_morning_metrics if page_id == "morning" else _load_imported_metrics
+    imported, import_error = loader(files)
+    uploads = (files["rp01_1610"], files["rp01_2200"], files["rp03"], files["rp42"])
+    signature = hashlib.sha256(
+        "|".join(
+            f"{f.name}:{hashlib.sha256(f.getvalue()).hexdigest()}" if f is not None else "-"
+            for f in uploads
+        ).encode("utf-8")
+    ).hexdigest()
+    signature_key = f"_last_import_signature_{page_id}_{chosen_date}"
+    new_import = signature != st.session_state.get(signature_key)
+    return imported, import_error, uploads, new_import, signature_key, signature
 
 
 def _sync_page(page_id, files, date_slot):
@@ -2028,34 +2144,16 @@ def _sync_page(page_id, files, date_slot):
     """
     global REPORT_STORE
     is_morning = page_id == "morning"
-    imported, import_error = (_load_morning_metrics if is_morning else _load_imported_metrics)(files)
-    warnings = _report_date_warnings(files, imported.get("report_date"))
-    uploads = (files["rp01_1610"], files["rp01_2200"], files["rp03"], files["rp42"])
-    signature = hashlib.sha256(
-        "|".join(
-            f"{f.name}:{hashlib.sha256(f.getvalue()).hexdigest()}" if f is not None else "-"
-            for f in uploads
-        ).encode("utf-8")
-    ).hexdigest()
-    signature_key = f"_last_import_signature_{page_id}"
-    new_import = signature != st.session_state.get(signature_key)
     if is_morning:
-        rp01_date = imported.get("report_date")
-        if rp01_date and new_import:
-            # ใช้วันที่ในไฟล์เฉพาะตอนนำเข้าไฟล์ใหม่ เพื่อให้ผู้ใช้เลือกดูวันที่ย้อนหลังต่อได้
-            st.session_state["m_date_input"] = rp01_date
-        elif "m_date_input" not in st.session_state:
-            latest = REPORT_STORE.get("morning_latest_date")
-            st.session_state["m_date_input"] = (
-                st.session_state.get("_remembered_m_date")
-                or (date.fromisoformat(latest) if latest else date.today())
-            )
+        if "m_date_input" not in st.session_state:
+            st.session_state["m_date_input"] = _page_date(page_id)
         with date_slot.container():
             st.markdown('<div class="sb-label">วันที่รายงาน</div>', unsafe_allow_html=True)
             chosen_date = st.date_input(
-                "ประจำวันที่ (กะเช้าปัจจุบัน)", value=st.session_state["m_date_input"], key="m_date_input"
+                "ประจำวันที่ (กะเช้าปัจจุบัน)", key="m_date_input"
             )
         st.session_state["_remembered_m_date"] = chosen_date  # widget ถูกล้างเมื่อสลับหน้า จึงจำวันที่ไว้อีกชุด
+        imported, import_error, uploads, new_import, signature_key, signature = _import_for_date(page_id, files, chosen_date)
         selected_morning_date = chosen_date.strftime("%Y-%m-%d")
         record = _get_report_record(selected_morning_date, page="morning")
         for field, default_value in MORNING_DEFAULTS.items():
@@ -2079,21 +2177,15 @@ def _sync_page(page_id, files, date_slot):
         if st.session_state.get("_morning_autosave_error"):
             st.sidebar.error(f"บันทึกอัตโนมัติไม่สำเร็จ: {st.session_state['_morning_autosave_error']}")
     else:
-        rp01_date = imported.get("report_date")
-        if rp01_date and new_import:
-            st.session_state["h_date_input"] = rp01_date
-        elif "h_date_input" not in st.session_state:
-            latest = REPORT_STORE.get("latest_date")
-            st.session_state["h_date_input"] = (
-                st.session_state.get("_remembered_h_date")
-                or (date.fromisoformat(latest) if latest else date.today())
-            )
+        if "h_date_input" not in st.session_state:
+            st.session_state["h_date_input"] = _page_date(page_id)
         with date_slot.container():
             st.markdown('<div class="sb-label">วันที่รายงาน</div>', unsafe_allow_html=True)
             chosen_date = st.date_input(
-                "ประจำวันที่ (ย้อนหลัง)", value=st.session_state["h_date_input"], key="h_date_input"
+                "ประจำวันที่ (ย้อนหลัง)", key="h_date_input"
             )
         st.session_state["_remembered_h_date"] = chosen_date
+        imported, import_error, uploads, new_import, signature_key, signature = _import_for_date(page_id, files, chosen_date)
         selected_report_date = chosen_date.strftime("%Y-%m-%d")
         record = _get_report_record(selected_report_date, page="history")
         # วันที่ยังไม่มีข้อมูลต้องเริ่มจากศูนย์ ห้ามใช้ค่าค้างจากวันที่ก่อนหน้า
@@ -2102,7 +2194,6 @@ def _sync_page(page_id, files, date_slot):
                 st.session_state[_field] = _default
             for _field in CLOSE_CHECKLIST_FIELDS:
                 st.session_state[_field] = False
-            st.session_state.pop(f"saved_mis_{selected_report_date}", None)
         for field, default_value in REPORT_DEFAULTS.items():
             value = record.get(field, default_value) if record else default_value
             if isinstance(value, float) and value.is_integer():
@@ -2135,6 +2226,7 @@ def _sync_page(page_id, files, date_slot):
         st.sidebar.error(f"อ่านไฟล์ไม่สำเร็จ: {import_error}")
     if imported.get("extra_join") and sheet_selection != NAV[2]:
         st.sidebar.info(imported["extra_join"])
+    warnings = _report_date_warnings(files, imported.get("report_date") or chosen_date)
     return chosen_date, warnings
 
 
@@ -2398,6 +2490,40 @@ def _mis_0200_metrics(rp01_upload, rp42_upload):
     return result
 
 
+def _checklist_changed(date_key):
+    idle_expired()  # การติ๊กนับเป็นการใช้งาน
+    try:
+        _save_checklist(date_key)
+        st.session_state.pop("_checklist_error", None)
+    except OSError as exc:
+        st.session_state["_checklist_error"] = str(exc)
+
+
+def _checklist_panel(date_key, date_text):
+    st.markdown('<div class="close-job-title">Check list</div><div class="close-job-subtitle">ติดตามความคืบหน้าการปิดงานประจำวัน</div>', unsafe_allow_html=True)
+    for index, label in enumerate(CLOSE_CHECKLIST, 1):
+        st.checkbox(label, key=f"close_check_{index}", on_change=_checklist_changed, args=(date_key,))
+    total = len(CLOSE_CHECKLIST)
+    completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, total + 1))
+    if st.button("💾 บันทึก Checklist", key="save_checklist"):
+        _checklist_changed(date_key)
+        if not st.session_state.get("_checklist_error"):
+            st.success(f"บันทึก Checklist แล้ว {completed}/{total} รายการ")
+    if st.session_state.get("_checklist_error"):
+        st.error(f"บันทึก Checklist ไม่สำเร็จ: {st.session_state['_checklist_error']}")
+    st.markdown(
+        f'<div class="close-progress"><div class="close-progress-track"><div class="close-progress-fill" style="width:{completed / total * 100:.0f}%"></div></div>'
+        f'<div class="close-progress-text">ดำเนินการแล้ว {completed}/{total} รายการ</div></div>'
+        f'<div class="close-caption">บันทึกอัตโนมัติสำหรับวันที่ {date_text}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+# ติ๊กแล้วรันใหม่เฉพาะกล่องเช็คลิสต์ ไม่ต้องอ่านไฟล์ Excel ซ้ำ
+if hasattr(st, "fragment"):
+    _checklist_panel = st.fragment(_checklist_panel)
+
+
 def _render_close_job(files, report_date):
     st.markdown('<div class="close-job-theme" aria-hidden="true"></div>', unsafe_allow_html=True)
     st.markdown(CLOSE_JOB_CSS, unsafe_allow_html=True)
@@ -2494,48 +2620,50 @@ def _render_close_job(files, report_date):
         "total_uom": _fmt_close_number(total_receiving.get("uom", 0)),
         "total_pallet": _fmt_close_number(total_receiving.get("pallet", 0)),
     }
-    pma_rows = _pma_typ_summary(files.get("rp01_2200"))
-    pma_total_pallet = sum(float(row["pallet"]) for row in pma_rows)
-    pma_total_count = sum(int(row.get("pma_count", 0)) for row in pma_rows)
-    pma_rows_html = "".join(
-        f'<tr><td>{row.get("pma_count", 0):,}</td><td>{html.escape(row["type"])}</td><td>{html.escape(str(row["pma"]))}</td><td>{_fmt_close_number(row["pallet"])}</td>'
-        f'<td>{(float(row["pallet"]) / pma_total_pallet * 100 if pma_total_pallet else 0):.1f}%</td></tr>'
-        for row in pma_rows
-    )
+    stored_dashboard = stored_record.get("close_dashboard") or {}
+    stored_one_page = stored_dashboard.get("one_page") or {}
+    # ส่วนไหนไม่มีไฟล์ในรอบนี้ ใช้ค่าที่บันทึกไว้ (ไม่เขียนทับด้วย 0)
+    for prefix, key in (("22_", "rp01_2200"), ("16_", "rp01_1610")):
+        if files.get(key) is None:
+            one_page.update({k: v for k, v in stored_one_page.items() if k.startswith(prefix)})
+    pma_rows = stored_dashboard.get("pma_rows") or []
+    if files.get("rp01_2200") is not None:
+        try:
+            pma_rows = _pma_typ_summary(files.get("rp01_2200"))
+        except Exception as exc:
+            st.warning(f"อ่านข้อมูล PMA TYP ไม่สำเร็จ: {exc}")
+    for row in pma_rows:
+        row["pallet"] = float(row.get("pallet", 0))
+    pallet_rec_morning = one_page["16_morning"] - one_page["22_morning"]
+    pallet_rec_night = one_page["16_night"] - one_page["22_night"]
     delayed_pallet = float(st.session_state.get("hist_delayed", 0) or 0)
     pma_metrics = {
-        # พาเลทรวมรับจริง = ส่วนต่าง RP01 16.00 กับ RP01 22.00
-        # ไม่ใช่การบวกยอดประมาณการทั้งสองชุดซ้ำกัน
-        "total_receive": pallet_rec_morning + pallet_rec_night,
+        "total_receive": one_page["16_morning"] + one_page["16_night"] + one_page["22_morning"] + one_page["22_night"],
         "morning_receive": pallet_rec_morning,
         "night_receive": pallet_rec_night,
         "finish_time": "22:00:00",
         "remaining": one_page["22_morning"] + one_page["22_night"] - delayed_pallet,
         "delayed": delayed_pallet,
     }
-    mis_metrics = _mis_0200_metrics(files.get("close_rp01_new_day"), files.get("close_rp42"))
-    stored_mis = stored_record.get("close_mis") or {}
-    if files.get("close_rp01_new_day") is None and files.get("close_rp42") is None and stored_mis:
-        mis_metrics = {**mis_metrics, **stored_mis}
-    elif files.get("close_rp01_new_day") is not None or files.get("close_rp42") is not None:
+    mis_metrics = {**_mis_0200_metrics(None, None), **(stored_record.get("close_mis") or {})}
+    mis_imported = False
+    for upload_key, prefix in (("close_rp01_new_day", "rp01_"), ("close_rp42", "rp42_")):
+        upload = files.get(upload_key)
+        if upload is None:
+            continue
+        try:
+            computed = _mis_0200_metrics(upload, None) if prefix == "rp01_" else _mis_0200_metrics(None, upload)
+        except Exception as exc:
+            st.warning(f"อ่านข้อมูล MIS 02.00 AM ไม่สำเร็จ: {exc}")
+            continue
+        mis_metrics.update({k: v for k, v in computed.items() if k.startswith(prefix)})
+        mis_imported = True
+    if mis_imported:
         try:
             _save_close_mis(date_key, {**mis_metrics, "_report_date": date_key})
         except OSError as exc:
             st.warning(f"บันทึกยอด MIS 02.00 AM ไม่สำเร็จ: {exc}")
-    # เมื่อไม่มีไฟล์ Import ให้ใช้ค่าที่บันทึกไว้ของวันที่เลือก ไม่รีเซ็ตเป็น 0
-    if not any(files.get(key) is not None for key in ("close_rp01_new_day", "close_rp42")):
-        cached_mis = st.session_state.get(f"saved_mis_{date_key}")
-        if cached_mis:
-            mis_metrics = {**mis_metrics, **cached_mis}
-    else:
-        st.session_state[f"saved_mis_{date_key}"] = dict(mis_metrics)
-    stored_dashboard = stored_record.get("close_dashboard") or {}
-    has_close_files = any(files.get(key) is not None for key in ("rp01_1610", "rp01_2200", "close_rp01_new_day", "close_rp42"))
-    if not has_close_files and stored_dashboard:
-        one_page.update(stored_dashboard.get("one_page") or {})
-        pma_metrics.update(stored_dashboard.get("pma_metrics") or {})
-        pma_rows = stored_dashboard.get("pma_rows") or pma_rows
-    elif has_close_files:
+    if files.get("rp01_1610") is not None or files.get("rp01_2200") is not None:
         try:
             _save_close_dashboard(date_key, {
                 "_report_date": date_key,
@@ -2557,10 +2685,6 @@ def _render_close_job(files, report_date):
         "rec_night": _fmt_close_number(pallet_rec_night),
         "total": _fmt_close_number(pallet_rec_morning + pallet_rec_night),
     }
-    # ปรับค่าการ์ดจาก One Page หลังโหลดข้อมูลย้อนหลัง เพื่อไม่ใช้ค่า total_receive เก่าที่คำนวณซ้ำ
-    pma_metrics["total_receive"] = pallet_rec_morning + pallet_rec_night
-    pma_metrics["morning_receive"] = pallet_rec_morning
-    pma_metrics["night_receive"] = pallet_rec_night
     pma_total_pallet = sum(float(row.get("pallet", 0)) for row in pma_rows)
     pma_total_count = sum(int(row.get("pma_count", 0)) for row in pma_rows)
     pma_rows_html = "".join(
@@ -2598,41 +2722,7 @@ def _render_close_job(files, report_date):
         )
     with right:
         with st.container(key="close_job_check_card"):
-            st.markdown('<div class="close-job-title">Check list</div><div class="close-job-subtitle">ติดตามความคืบหน้าการปิดงานประจำวัน</div>', unsafe_allow_html=True)
-            def save_checklist_now():
-                checklist_values = {
-                    field: st.session_state.get(field, REPORT_DEFAULTS[field])
-                    for field in REPORT_DEFAULTS
-                }
-                checklist_values.update({
-                    field: st.session_state.get(field, "")
-                    for field in HISTORY_PO_FIELDS
-                })
-                checklist_values.update({
-                    field: bool(st.session_state.get(field, False))
-                    for field in CLOSE_CHECKLIST_FIELDS
-                })
-                _save_report_record(
-                    report_date.strftime("%Y-%m-%d"),
-                    checklist_values,
-                    page="history",
-                )
-                st.session_state["_checklist_saved_at"] = pd.Timestamp.now().strftime("%H:%M:%S")
-
-            for index, label in enumerate(CLOSE_CHECKLIST, 1):
-                st.checkbox(
-                    label,
-                    key=f"close_check_{index}",
-                    on_change=save_checklist_now,
-                )
-            total = len(CLOSE_CHECKLIST)
-            completed = sum(bool(st.session_state.get(f"close_check_{i}", False)) for i in range(1, total + 1))
-            st.markdown(
-                f'<div class="close-progress"><div class="close-progress-track"><div class="close-progress-fill" style="width:{completed / total * 100:.0f}%"></div></div>'
-                f'<div class="close-progress-text">ดำเนินการแล้ว {completed}/{total} รายการ</div></div>'
-                f'<div class="close-caption">บันทึกอัตโนมัติสำหรับวันที่ {report_date.strftime("%d/%m/%Y")}</div>',
-                unsafe_allow_html=True,
-            )
+            _checklist_panel(date_key, report_date.strftime("%d/%m/%Y"))
             st.markdown(
                 '<div class="tpl-wrap" style="margin-top:4px"><table class="close-template pma">'
                 '<tr><th class="main-head" colspan="5">Pallets PMA TYP</th></tr>'
@@ -2668,6 +2758,19 @@ st.sidebar.markdown(f'<div class="sb-foot">{_chip_row(_active_uploads, _page_id)
 render_user_admin()
 
 page_date = morning_date if sheet_selection == NAV[1] else hist_date
+
+# ใช้เฉพาะไฟล์ที่ผ่านการตรวจวันที่แล้ว
+uploaded_rp01_1610 = _active_uploads["rp01_1610"]
+uploaded_rp01_2200 = _active_uploads["rp01_2200"]
+uploaded_rp03 = _active_uploads["rp03"]
+uploaded_rp42 = _active_uploads["rp42"]
+if sheet_selection != NAV[1]:
+    with st.sidebar.expander("🗑️ ลบข้อมูลของวันที่เลือก"):
+        st.checkbox(f"ยืนยันลบข้อมูลวันที่ {page_date:%d/%m/%Y}", key=f"confirm_delete_{page_date}")
+        st.button(
+            "ลบข้อมูลวันนี้", on_click=_delete_history_day, args=(page_date.strftime("%Y-%m-%d"),),
+            disabled=not st.session_state.get(f"confirm_delete_{page_date}"),
+        )
 st.markdown(
     _hero_html(sheet_selection, page_date.strftime("%d/%m/%Y")),
     unsafe_allow_html=True,
@@ -2779,36 +2882,36 @@ elif sheet_selection == NAV[1]:
         col_a, col_b, col_c = st.columns(3, gap="small")
         with col_a:
             inv_all = st.number_input(
-                "ยอดงานประมาณการรับทั้งหมด", value=inv_all, step=1, key="inv_all", on_change=_autosave_morning_report
+                "ยอดงานประมาณการรับทั้งหมด", step=_step("inv_all"), key="inv_all", on_change=_autosave_morning_report
             )
             night_received = st.number_input(
-                "ยอดงานรับกะดึก (ทั้งหมด)", value=night_received, step=1, key="night_received", on_change=_autosave_morning_report
+                "ยอดงานรับกะดึก (ทั้งหมด)", step=_step("night_received"), key="night_received", on_change=_autosave_morning_report
             )
             morning_received = st.number_input(
-                "ยอดงานรับกะเช้า (ทั้งหมด)", value=morning_received, step=1, key="morning_received", on_change=_autosave_morning_report
+                "ยอดงานรับกะเช้า (ทั้งหมด)", step=_step("morning_received"), key="morning_received", on_change=_autosave_morning_report
             )
         with col_b:
             complete_night = st.number_input(
-                "ยอดงาน Complete รับกะดึก", value=complete_night, step=1, key="complete_night", on_change=_autosave_morning_report
+                "ยอดงาน Complete รับกะดึก", step=_step("complete_night"), key="complete_night", on_change=_autosave_morning_report
             )
             complete_morning = st.number_input(
-                "ยอดงาน Complete รับกะเช้า", value=complete_morning, step=1, key="complete_morning", on_change=_autosave_morning_report
+                "ยอดงาน Complete รับกะเช้า", step=_step("complete_morning"), key="complete_morning", on_change=_autosave_morning_report
             )
             extra_work = st.number_input(
-                "งาน Complete - นอกรอบ", value=extra_work, step=1, key="extra_work", on_change=_autosave_morning_report
+                "งาน Complete - นอกรอบ", step=_step("extra_work"), key="extra_work", on_change=_autosave_morning_report
             )
         with col_c:
             recv_start = st.number_input(
-                "กำลังลงสินค้า (Receiving Start)", value=recv_start, step=1, key="recv_start", on_change=_autosave_morning_report
+                "กำลังลงสินค้า (Receiving Start)", step=_step("recv_start"), key="recv_start", on_change=_autosave_morning_report
             )
             in_transit = st.number_input(
-                "InTransit ที่ Check-in แล้ว", value=in_transit, step=1, key="in_transit", on_change=_autosave_morning_report
+                "InTransit ที่ Check-in แล้ว", step=_step("in_transit"), key="in_transit", on_change=_autosave_morning_report
             )
             sup_night_missing = st.number_input(
-                "Supplier ยังไม่มาส่งกะดึก", value=sup_night_missing, step=1, key="sup_night_missing", on_change=_autosave_morning_report
+                "Supplier ยังไม่มาส่งกะดึก", step=_step("sup_night_missing"), key="sup_night_missing", on_change=_autosave_morning_report
             )
             sup_morning_missing = st.number_input(
-                "Supplier ยังไม่มาส่งกะเช้า", value=sup_morning_missing, step=1, key="sup_morning_missing", on_change=_autosave_morning_report
+                "Supplier ยังไม่มาส่งกะเช้า", step=_step("sup_morning_missing"), key="sup_morning_missing", on_change=_autosave_morning_report
             )
         if st.session_state.get("_morning_autosaved_at"):
             st.caption(f"จำข้อมูลล่าสุดอัตโนมัติ · {st.session_state['_morning_autosaved_at']}")
@@ -3008,33 +3111,35 @@ elif sheet_selection == NAV[0]:
 
         with st.expander("✏️ ปรับปรุงข้อมูลสรุปงานรับและงานค้างส่ง(ย้อนหลัง)", expanded=False):
             hc1, hc2, hc3, hc4 = st.columns(4, gap="small")
+            st.session_state["hist_delayed"] = float(hist_delayed)
+            st.session_state["hist_not_po"] = math.ceil(float(hist_not_po))
             with hc1:
                 hist_inv = st.number_input(
-                    "ประมาณการรับ (Inventory)", value=hist_inv, step=1, key="hist_inv", on_change=_autosave_current_report
+                    "ประมาณการรับ (Inventory)", step=_step("hist_inv"), key="hist_inv", on_change=_autosave_current_report
                 )
                 hist_total_recv = st.number_input(
-                    "งานรับทั้งหมด (ประมาณการรับ)", value=hist_total_recv, step=1, key="hist_total_recv", on_change=_autosave_current_report
+                    "งานรับทั้งหมด (ประมาณการรับ)", step=_step("hist_total_recv"), key="hist_total_recv", on_change=_autosave_current_report
                 )
             with hc2:
                 hist_complete = st.number_input(
-                    "งาน Complete ทั้งหมด(Total Case Qty)", value=hist_complete, step=1, key="hist_complete", on_change=_autosave_current_report
+                    "งาน Complete ทั้งหมด(Total Case Qty)", step=_step("hist_complete"), key="hist_complete", on_change=_autosave_current_report
                 )
                 if hist_extra is not None:
                     hist_extra = st.number_input(
-                        "งานนอกรอบ Complete", value=hist_extra, step=1, key="hist_extra", on_change=_autosave_current_report
+                        "งานนอกรอบ Complete", step=_step("hist_extra"), key="hist_extra", on_change=_autosave_current_report
                     )
                 else:
                     st.caption("งานนอกรอบยังไม่แสดงยอดจนกว่าจะจับคู่คีย์ RP01/RP03 ได้")
             with hc3:
                 hist_delayed = st.number_input(
-                    "เลื่อนส่ง (Pallets)", value=float(hist_delayed), step=1.0, key="hist_delayed", on_change=_autosave_current_report
+                    "เลื่อนส่ง (Pallets)", step=1.0, key="hist_delayed", on_change=_autosave_current_report
                 )
                 hist_not_po = st.number_input(
-                    "Reject / ส่งไม่ครบตาม PO (Pallets)", value=math.ceil(float(hist_not_po)), step=1, key="hist_not_po", on_change=_autosave_current_report
+                    "Reject / ส่งไม่ครบตาม PO (Pallets)", step=1, key="hist_not_po", on_change=_autosave_current_report
                 )
             with hc4:
                 hist_not_billed = st.number_input(
-                    "ยังไม่ยื่นบิล", value=hist_not_billed, step=1, key="hist_not_billed", on_change=_autosave_current_report
+                    "ยังไม่ยื่นบิล", step=_step("hist_not_billed"), key="hist_not_billed", on_change=_autosave_current_report
                 )
             if st.session_state.get("_autosaved_at"):
                 st.caption(f"จำข้อมูลล่าสุดอัตโนมัติ · {st.session_state['_autosaved_at']}")
