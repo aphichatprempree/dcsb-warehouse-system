@@ -646,6 +646,76 @@ def _delete_history_day(date_key):
     st.session_state[f"confirm_delete_{date_key}"] = False
 
 
+# ---------- ล้างยอดผิดวันจากบั๊กเดิม (ทำครั้งเดียว) ----------
+BUG_RESET_FROM = "2026-12-12"
+BUG_RESET_FLAG = "bug_reset_20261212_done"
+
+
+def _record_date(key):
+    return key.split(":", 1)[-1]
+
+
+def _bug_reset_keys(store):
+    """รายการที่มียอดของวันที่ตั้งแต่ BUG_RESET_FROM เป็นต้นไป"""
+    ignored = set(CLOSE_CHECKLIST_FIELDS) | {"updated_at"}
+    return sorted(
+        (k for k, v in store.get("records", {}).items()
+         if _record_date(k) >= BUG_RESET_FROM and set(v) - ignored),
+        key=_record_date,
+    )
+
+
+def _reset_bug_totals():
+    if not st.session_state.get("confirm_bug_reset"):
+        return
+    try:
+        store = _load_report_store_for_save()
+        stamp = pd.Timestamp.now().strftime("%Y%m%d-%H%M%S")
+        shutil.copy2(REPORT_STORE_PATH, REPORT_STORE_PATH.with_name(f"daily_reports.before-reset-{stamp}.json"))
+        records = store.get("records", {})
+        keys = _bug_reset_keys(store)
+        for key in keys:
+            # เก็บเฉพาะเครื่องหมายเช็คลิสต์ ยอดทั้งหมดของวันนั้นกลับเป็น 0
+            ticks = {f: True for f in CLOSE_CHECKLIST_FIELDS if records[key].get(f)}
+            if ticks:
+                records[key] = ticks
+            else:
+                del records[key]
+        for pointer, is_morning in (("latest_date", False), ("morning_latest_date", True)):
+            store[pointer] = max(
+                (_record_date(k) for k in records if k.startswith("morning:") == is_morning), default=""
+            )
+        store[BUG_RESET_FLAG] = True
+        _write_report_store(store)
+    except OSError as exc:
+        st.session_state["_autosave_error"] = str(exc)
+        return
+    for day in {_record_date(k) for k in keys}:
+        reset_key = f"_upload_reset_{day}"
+        st.session_state[reset_key] = st.session_state.get(reset_key, 0) + 1
+    for key in ("_loaded_history_detail_date", "h_date_input", "m_date_input",
+                "_remembered_h_date", "_remembered_m_date"):
+        st.session_state.pop(key, None)
+    st.session_state["_bug_reset_message"] = f"ล้างยอดแล้ว {len(keys)} รายการ · สำรองข้อมูลเดิมไว้แล้ว"
+
+
+def _render_bug_reset():
+    message = st.session_state.pop("_bug_reset_message", None)
+    if message:
+        st.sidebar.success(message)
+    if REPORT_STORE.get(BUG_RESET_FLAG):
+        return
+    keys = _bug_reset_keys(REPORT_STORE)
+    if not keys:
+        return
+    with st.sidebar.expander("🧹 ล้างยอดผิดวัน (12/12/2026 เป็นต้นไป)", expanded=True):
+        for key in keys:
+            page = "Morning" if key.startswith("morning:") else "Night / Close JOB"
+            st.caption(f"{date.fromisoformat(_record_date(key)):%d/%m/%Y} · {page}")
+        st.checkbox("ยืนยันให้ยอดของรายการข้างบนเป็น 0", key="confirm_bug_reset")
+        st.button("ล้างยอด", on_click=_reset_bug_totals, disabled=not st.session_state.get("confirm_bug_reset"))
+
+
 def _bangkok_today():
     return pd.Timestamp.now(tz="Asia/Bangkok").date()
 
@@ -2755,6 +2825,7 @@ if sheet_selection == NAV[1]:
 else:
     hist_date, report_date_warnings = _sync_page("history", _active_uploads, report_date_slot)
 st.sidebar.markdown(f'<div class="sb-foot">{_chip_row(_active_uploads, _page_id)}</div>', unsafe_allow_html=True)
+_render_bug_reset()
 render_user_admin()
 
 page_date = morning_date if sheet_selection == NAV[1] else hist_date
