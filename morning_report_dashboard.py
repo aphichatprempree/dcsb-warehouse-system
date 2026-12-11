@@ -2815,15 +2815,6 @@ def _render_close_job(files, report_date):
     with right:
         with st.container(key="close_job_check_card"):
             _checklist_panel(date_key, report_date.strftime("%d/%m/%Y"))
-            st.markdown(
-                '<div class="tpl-wrap" style="margin-top:4px"><table class="close-template pma">'
-                '<tr><th class="main-head" colspan="5">Pallets PMA TYP</th></tr>'
-                '<tr><th>PMA</th><th>PMA TYP</th><th>PMA Number</th><th>Pallets</th><th>%</th></tr>'
-                + pma_rows_html +
-                f'<tr><td><b>รวม</b></td><td></td><td></td><td><b>{_fmt_close_number(pma_total_pallet)}</b></td><td><b>100%</b></td></tr>'
-                '</table></div>',
-                unsafe_allow_html=True,
-            )
     st.markdown(
         '<div class="bottom-report-grid"><div class="close-template-grid single"><div class="tpl-wrap"><table class="close-template receiving">'
         '<tr><th class="main-head" colspan="10">Receiving report</th></tr>'
@@ -2834,7 +2825,12 @@ def _render_close_job(files, report_date):
         f'<td class="value-cell sep">{receiving_values["total_po"]}</td><td class="value-cell">{receiving_values["total_vendor"]}</td><td class="value-cell">{receiving_values["total_item"]}</td><td class="value-cell">{receiving_values["total_uom"]}</td><td class="value-cell">{receiving_values["total_pallet"]}</td></tr>'
         '</table></div></div>'
         '<div class="close-template-grid single"><div class="tpl-wrap"><table class="close-template pma">'
-        '<tr><th class="main-head" colspan="6">PMA TYP</th></tr>'
+        '<tr><th class="main-head" colspan="5">PALLETS PMA TYP</th></tr>'
+        '<tr><th>PMA</th><th>PMA TYP</th><th>PMA Number</th><th>Pallets</th><th>%</th></tr>'
+        + pma_rows_html +
+        '</table></div></div>'
+        '<div class="close-template-grid single"><div class="tpl-wrap"><table class="close-template pma">'
+        '<tr><th class="main-head" colspan="6">PMA TYP SUMMARY</th></tr>'
         '<tr><th>พาเลทรวมรับรวม</th><th>พาเลทรับกะเช้า</th><th>พาเลทรับกะดึก</th><th>เวลารับจบงาน</th><th>งานค้าง (พาเลท)</th><th>เลื่อนส่ง</th></tr>'
         f'<tr><td class="total-value">{_fmt_close_number(pma_metrics["total_receive"])}</td><td class="total-value">{_fmt_close_number(pma_metrics["morning_receive"])}</td><td class="total-value">{_fmt_close_number(pma_metrics["night_receive"])}</td><td class="total-value">{pma_metrics["finish_time"]}</td><td class="total-value">{_fmt_close_number(pma_metrics["remaining"])}</td><td class="total-value">{_fmt_close_number(pma_metrics["delayed"])}</td></tr>'
         '</table></div></div></div>',
