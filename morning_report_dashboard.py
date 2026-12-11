@@ -622,98 +622,114 @@ def _save_checklist(date_key):
     _write_report_store(store)
 
 
-def _delete_history_day(date_key):
-    """ลบข้อมูลย้อนหลังของวันเดียว (สำรองไฟล์เดิมไว้ก่อนทุกครั้ง)"""
-    if not st.session_state.get(f"confirm_delete_{date_key}"):
-        return
-    try:
-        store = _load_report_store_for_save()
-        if REPORT_STORE_PATH.exists():
-            stamp = pd.Timestamp.now().strftime("%Y%m%d-%H%M%S")
-            shutil.copy2(REPORT_STORE_PATH, REPORT_STORE_PATH.with_name(f"daily_reports.before-delete-{stamp}.json"))
-        records = store.setdefault("records", {})
-        records.pop(f"history:{date_key}", None)
-        records.pop(date_key, None)
-        remaining = [k.split(":", 1)[-1] for k in records if not k.startswith("morning:")]
-        store["latest_date"] = max(remaining, default="")
-        _write_report_store(store)
-    except OSError as exc:
-        st.session_state["_autosave_error"] = str(exc)
-        return
-    st.session_state.pop("_loaded_history_detail_date", None)
-    reset_key = f"_upload_reset_{date_key}"
-    st.session_state[reset_key] = st.session_state.get(reset_key, 0) + 1
-    st.session_state[f"confirm_delete_{date_key}"] = False
-
-
-# ---------- ล้างยอดผิดวันจากบั๊กเดิม (ทำครั้งเดียว) ----------
+# ---------- ลบ/ล้างข้อมูล: ทำเฉพาะหน้าที่เลือกอยู่ ----------
 BUG_RESET_FROM = "2026-12-12"
 BUG_RESET_FLAG = "bug_reset_20261212_done"
+PAGE_NAMES = {"night": "Night", "morning": "Morning", "close": "Close JOB"}
+CLOSE_DATA_FIELDS = ("close_report", "close_mis", "close_dashboard")
 
 
 def _record_date(key):
     return key.split(":", 1)[-1]
 
 
-def _bug_reset_keys(store):
-    """รายการที่มียอดของวันที่ตั้งแต่ BUG_RESET_FROM เป็นต้นไป"""
-    ignored = set(CLOSE_CHECKLIST_FIELDS) | {"updated_at"}
+def _page_fields(page, with_ticks=False):
+    """ฟิลด์ที่เป็นของแต่ละหน้า (Night กับ Close JOB เก็บรวมในรายการเดียว จึงต้องแยกตรงนี้)"""
+    if page == "morning":
+        return set(MORNING_DEFAULTS)
+    if page == "night":
+        return set(REPORT_DEFAULTS) | set(HISTORY_PO_FIELDS)
+    return set(CLOSE_DATA_FIELDS) | (set(CLOSE_CHECKLIST_FIELDS) if with_ticks else set())
+
+
+def _page_keys(store, page, wanted, with_ticks=False):
+    """รายการของหน้านั้นที่มีข้อมูลจริง และวันที่ตรงเงื่อนไข"""
+    fields = _page_fields(page, with_ticks) - {"hist_po_rp01_source"}
     return sorted(
         (k for k, v in store.get("records", {}).items()
-         if _record_date(k) >= BUG_RESET_FROM and set(v) - ignored),
+         if k.startswith("morning:") == (page == "morning")
+         and wanted(_record_date(k))
+         and any(v.get(f) for f in fields)),
         key=_record_date,
     )
 
 
-def _reset_bug_totals():
-    if not st.session_state.get("confirm_bug_reset"):
-        return
-    try:
-        store = _load_report_store_for_save()
-        stamp = pd.Timestamp.now().strftime("%Y%m%d-%H%M%S")
-        shutil.copy2(REPORT_STORE_PATH, REPORT_STORE_PATH.with_name(f"daily_reports.before-reset-{stamp}.json"))
-        records = store.get("records", {})
-        keys = _bug_reset_keys(store)
-        for key in keys:
-            # เก็บเฉพาะเครื่องหมายเช็คลิสต์ ยอดทั้งหมดของวันนั้นกลับเป็น 0
-            ticks = {f: True for f in CLOSE_CHECKLIST_FIELDS if records[key].get(f)}
-            if ticks:
-                records[key] = ticks
-            else:
-                del records[key]
-        for pointer, is_morning in (("latest_date", False), ("morning_latest_date", True)):
-            store[pointer] = max(
-                (_record_date(k) for k in records if k.startswith("morning:") == is_morning), default=""
-            )
-        store[BUG_RESET_FLAG] = True
-        _write_report_store(store)
-    except OSError as exc:
-        st.session_state["_autosave_error"] = str(exc)
-        return
+def _clear_page_data(page, keys, with_ticks=False, flag=None):
+    """ลบเฉพาะฟิลด์ของหน้าที่เลือก โดยสำรองไฟล์เดิมไว้ก่อน"""
+    store = _load_report_store_for_save()
+    if REPORT_STORE_PATH.exists():
+        stamp = pd.Timestamp.now().strftime("%Y%m%d-%H%M%S-%f")
+        shutil.copy2(REPORT_STORE_PATH, REPORT_STORE_PATH.with_name(f"daily_reports.before-clear-{stamp}.json"))
+    records = store.setdefault("records", {})
+    fields = _page_fields(page, with_ticks)
+    for key in keys:
+        remaining = {f: v for f, v in records.get(key, {}).items() if f not in fields}
+        if set(remaining) - {"updated_at"}:
+            records[key] = remaining
+        else:
+            records.pop(key, None)
+    for pointer, is_morning in (("latest_date", False), ("morning_latest_date", True)):
+        store[pointer] = max(
+            (_record_date(k) for k in records if k.startswith("morning:") == is_morning), default=""
+        )
+    if flag:
+        store[flag] = True
+    _write_report_store(store)
+    # ล้างไฟล์ที่ค้างในช่อง Import ของวันนั้น ไม่ให้ถูกบันทึกกลับเข้ามา
     for day in {_record_date(k) for k in keys}:
         reset_key = f"_upload_reset_{day}"
         st.session_state[reset_key] = st.session_state.get(reset_key, 0) + 1
-    for key in ("_loaded_history_detail_date", "h_date_input", "m_date_input",
-                "_remembered_h_date", "_remembered_m_date"):
-        st.session_state.pop(key, None)
-    st.session_state["_bug_reset_message"] = f"ล้างยอดแล้ว {len(keys)} รายการ · สำรองข้อมูลเดิมไว้แล้ว"
+    st.session_state.pop("_loaded_history_detail_date", None)
 
 
-def _render_bug_reset():
+def _delete_page_day(page, date_key):
+    if not st.session_state.get(f"confirm_delete_{page}_{date_key}"):
+        return
+    keys = [f"morning:{date_key}"] if page == "morning" else [f"history:{date_key}", date_key]
+    try:
+        _clear_page_data(page, keys, with_ticks=True)
+    except OSError as exc:
+        st.session_state["_autosave_error"] = str(exc)
+        return
+    st.session_state[f"confirm_delete_{page}_{date_key}"] = False
+
+
+def _reset_bug_totals(page):
+    if not st.session_state.get(f"confirm_bug_reset_{page}"):
+        return
+    try:
+        keys = _page_keys(_load_report_store_for_save(), page, lambda d: d >= BUG_RESET_FROM)
+        _clear_page_data(page, keys, flag=f"{BUG_RESET_FLAG}_{page}")
+    except OSError as exc:
+        st.session_state["_autosave_error"] = str(exc)
+        return
+    st.session_state["_bug_reset_message"] = (
+        f"ล้างยอดหน้า {PAGE_NAMES[page]} แล้ว {len(keys)} วัน · สำรองข้อมูลเดิมไว้แล้ว"
+    )
+
+
+def _render_page_tools(page, page_date):
+    name = PAGE_NAMES[page]
+    date_key = page_date.strftime("%Y-%m-%d")
     message = st.session_state.pop("_bug_reset_message", None)
     if message:
         st.sidebar.success(message)
-    if REPORT_STORE.get(BUG_RESET_FLAG):
-        return
-    keys = _bug_reset_keys(REPORT_STORE)
-    if not keys:
-        return
-    with st.sidebar.expander("🧹 ล้างยอดผิดวัน (12/12/2026 เป็นต้นไป)", expanded=True):
-        for key in keys:
-            page = "Morning" if key.startswith("morning:") else "Night / Close JOB"
-            st.caption(f"{date.fromisoformat(_record_date(key)):%d/%m/%Y} · {page}")
-        st.checkbox("ยืนยันให้ยอดของรายการข้างบนเป็น 0", key="confirm_bug_reset")
-        st.button("ล้างยอด", on_click=_reset_bug_totals, disabled=not st.session_state.get("confirm_bug_reset"))
+    keys = _page_keys(REPORT_STORE, page, lambda d: d >= BUG_RESET_FROM)
+    if keys and not REPORT_STORE.get(f"{BUG_RESET_FLAG}_{page}"):
+        with st.sidebar.expander(f"🧹 ล้างยอดผิดวัน · เฉพาะหน้า {name}", expanded=True):
+            st.caption(", ".join(f"{date.fromisoformat(_record_date(k)):%d/%m/%Y}" for k in keys))
+            st.checkbox(f"ยืนยันล้างยอดหน้า {name} ของวันข้างบน", key=f"confirm_bug_reset_{page}")
+            st.button(
+                f"ล้างยอดหน้า {name}", key=f"bug_reset_{page}", on_click=_reset_bug_totals, args=(page,),
+                disabled=not st.session_state.get(f"confirm_bug_reset_{page}"),
+            )
+    with st.sidebar.expander(f"🗑️ ลบข้อมูลหน้า {name} ของวันที่เลือก"):
+        confirm_key = f"confirm_delete_{page}_{date_key}"
+        st.checkbox(f"ยืนยันลบ {name} วันที่ {page_date:%d/%m/%Y}", key=confirm_key)
+        st.button(
+            f"ลบข้อมูลหน้า {name}", key=f"delete_day_{page}", on_click=_delete_page_day, args=(page, date_key),
+            disabled=not st.session_state.get(confirm_key),
+        )
 
 
 def _bangkok_today():
@@ -2715,6 +2731,8 @@ def _render_close_job(files, report_date):
         "remaining": one_page["22_morning"] + one_page["22_night"] - delayed_pallet,
         "delayed": delayed_pallet,
     }
+    if files.get("rp01_1610") is None and files.get("rp01_2200") is None:
+        pma_metrics.update(stored_dashboard.get("pma_metrics") or {})
     mis_metrics = {**_mis_0200_metrics(None, None), **(stored_record.get("close_mis") or {})}
     mis_imported = False
     for upload_key, prefix in (("close_rp01_new_day", "rp01_"), ("close_rp42", "rp42_")):
@@ -2825,7 +2843,6 @@ if sheet_selection == NAV[1]:
 else:
     hist_date, report_date_warnings = _sync_page("history", _active_uploads, report_date_slot)
 st.sidebar.markdown(f'<div class="sb-foot">{_chip_row(_active_uploads, _page_id)}</div>', unsafe_allow_html=True)
-_render_bug_reset()
 render_user_admin()
 
 page_date = morning_date if sheet_selection == NAV[1] else hist_date
@@ -2835,13 +2852,7 @@ uploaded_rp01_1610 = _active_uploads["rp01_1610"]
 uploaded_rp01_2200 = _active_uploads["rp01_2200"]
 uploaded_rp03 = _active_uploads["rp03"]
 uploaded_rp42 = _active_uploads["rp42"]
-if sheet_selection != NAV[1]:
-    with st.sidebar.expander("🗑️ ลบข้อมูลของวันที่เลือก"):
-        st.checkbox(f"ยืนยันลบข้อมูลวันที่ {page_date:%d/%m/%Y}", key=f"confirm_delete_{page_date}")
-        st.button(
-            "ลบข้อมูลวันนี้", on_click=_delete_history_day, args=(page_date.strftime("%Y-%m-%d"),),
-            disabled=not st.session_state.get(f"confirm_delete_{page_date}"),
-        )
+_render_page_tools({NAV[0]: "night", NAV[1]: "morning", NAV[2]: "close"}[sheet_selection], page_date)
 st.markdown(
     _hero_html(sheet_selection, page_date.strftime("%d/%m/%Y")),
     unsafe_allow_html=True,
