@@ -2724,7 +2724,7 @@ def _render_close_job(files, report_date):
     pallet_rec_night = one_page["16_night"] - one_page["22_night"]
     delayed_pallet = float(st.session_state.get("hist_delayed", 0) or 0)
     pma_metrics = {
-        "total_receive": one_page["16_morning"] + one_page["16_night"] + one_page["22_morning"] + one_page["22_night"],
+        "total_receive": pallet_rec_morning + pallet_rec_night,
         "morning_receive": pallet_rec_morning,
         "night_receive": pallet_rec_night,
         "finish_time": "22:00:00",
@@ -2773,6 +2773,10 @@ def _render_close_job(files, report_date):
         "rec_night": _fmt_close_number(pallet_rec_night),
         "total": _fmt_close_number(pallet_rec_morning + pallet_rec_night),
     }
+    # ให้พาเลทรวมรับรวมเท่ากับ Total Pallet rec. one page เสมอ
+    pma_metrics["total_receive"] = pallet_rec_morning + pallet_rec_night
+    pma_metrics["morning_receive"] = pallet_rec_morning
+    pma_metrics["night_receive"] = pallet_rec_night
     pma_total_pallet = sum(float(row.get("pallet", 0)) for row in pma_rows)
     pma_total_count = sum(int(row.get("pma_count", 0)) for row in pma_rows)
     pma_rows_html = "".join(
