@@ -10,7 +10,7 @@ from datetime import date, datetime, time
 from time import sleep as _sleep
 
 import pandas as pd
-import plotly.graph_objects as go
+import plotly.graph_objects as goใช่
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -2525,6 +2525,22 @@ def _pma_typ_summary(upload):
         80: "Fresh RTE Food", 82: "Fresh RTE Food", 83: "Fresh RTE Food", 85: "Fresh RTE Food",
         86: "Non Food", 87: "Counter Drink", 95: "Counter Drink",
     }
+/* Close JOB: เปลี่ยนเฉพาะปุ่ม/ไอคอน Close JOB */
+body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input[value="Close JOB"]) {
+  background:linear-gradient(145deg,#202020 0%,#050505 100%) !important;
+  border:2px solid #ff8a3d !important;
+  border-radius:16px !important;
+  box-shadow:0 3px 0 #3b1010,0 0 8px rgba(255,59,48,.9),0 0 15px rgba(255,180,40,.48),inset 0 1px 0 rgba(255,255,255,.18) !important;
+}
+body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input[value="Close JOB"]) p {
+  color:#fff !important;
+  text-shadow:0 0 5px #ff3b30,0 0 8px #ffb52e !important;
+}
+body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input[value="Close JOB"]) [data-baseweb="radio"] > div:first-child {
+  background:#090909 !important;
+  border-color:#ffd43b !important;
+  box-shadow:0 0 6px #ff3b30,0 0 10px #ff9f1a !important;
+}
     if type_col is None and pma_col is None:
         return []
     def _mapped_type(value):
