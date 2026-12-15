@@ -10,7 +10,7 @@ from datetime import date, datetime, time
 from time import sleep as _sleep
 
 import pandas as pd
-import plotly.graph_objects as goใช่
+import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -2390,15 +2390,6 @@ body:has(.close-job-theme) .hero-date-value { color:#fff; font-size:1.45rem; tex
 body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
     background:linear-gradient(135deg,#112240 0%,#1D3A63 55%,#0E7C86 100%) !important; border-color:#0E7C86 !important;
     box-shadow:0 5px 0 #0A1A33,0 8px 16px rgba(17,34,64,.3),inset 0 2px 0 rgba(255,255,255,.25),inset 0 -4px 8px rgba(0,0,0,.25) !important; }
-/* Close JOB: เปลี่ยนเฉพาะปุ่ม/ไอคอน Close JOB */
-body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input[value="Close JOB"]) {
-    background:linear-gradient(145deg,#202020 0%,#050505 100%) !important;
-    border:2px solid #ff8a3d !important; border-radius:16px !important;
-    box-shadow:0 3px 0 #3b1010,0 0 8px rgba(255,59,48,.9),0 0 15px rgba(255,180,40,.48),inset 0 1px 0 rgba(255,255,255,.18) !important; }
-body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input[value="Close JOB"]) p {
-    color:#fff !important; text-shadow:0 0 5px #ff3b30,0 0 8px #ffb52e !important; }
-body:has(.close-job-theme) [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input[value="Close JOB"]) [data-baseweb="radio"] > div:first-child {
-    background:#090909 !important; border-color:#ffd43b !important; box-shadow:0 0 6px #ff3b30,0 0 10px #ff9f1a !important; }
 /* ---------- cards ---------- */
 .st-key-close_job_report_card, .st-key-close_job_check_card { background:#fff; border:1px solid #D6DFEA; border-radius:14px; box-shadow:0 1px 2px rgba(17,34,64,.06),0 8px 22px rgba(17,34,64,.07); padding:12px 14px 10px !important; }
 .close-job-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
