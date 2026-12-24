@@ -1,16 +1,22 @@
+import io
 import json
 import os
 import shutil
+import tempfile
 import hashlib
 import html
 import math
 import re
 from pathlib import Path
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from time import sleep as _sleep
 
 import pandas as pd
 import plotly.graph_objects as go
+from openpyxl import Workbook, load_workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -501,6 +507,13 @@ def _json_default(value):
 
 
 def _write_report_store(store):
+    # รหัสประจำไฟล์ข้อมูล: เปลี่ยนเมื่อไฟล์ถูกล้าง (แอปรีสตาร์ต) ใช้ตัดสินว่าต้องเติมข้อมูลจากเบราว์เซอร์ไหม
+    if not store.get("store_id"):
+        try:
+            old_id = _read_report_store_file(REPORT_STORE_PATH).get("store_id")
+        except (OSError, ValueError, TypeError):
+            old_id = None
+        store["store_id"] = old_id or os.urandom(8).hex()
     temp_path = REPORT_STORE_PATH.with_suffix(".json.tmp")
     REPORT_STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
     with temp_path.open("w", encoding="utf-8") as stream:
@@ -623,8 +636,6 @@ def _save_checklist(date_key):
 
 
 # ---------- ลบ/ล้างข้อมูล: ทำเฉพาะหน้าที่เลือกอยู่ ----------
-BUG_RESET_FROM = "2026-12-12"
-BUG_RESET_FLAG = "bug_reset_20261212_done"
 PAGE_NAMES = {"night": "Night", "morning": "Morning", "close": "Close JOB"}
 CLOSE_DATA_FIELDS = ("close_report", "close_mis", "close_dashboard")
 
@@ -642,19 +653,7 @@ def _page_fields(page, with_ticks=False):
     return set(CLOSE_DATA_FIELDS) | (set(CLOSE_CHECKLIST_FIELDS) if with_ticks else set())
 
 
-def _page_keys(store, page, wanted, with_ticks=False):
-    """รายการของหน้านั้นที่มีข้อมูลจริง และวันที่ตรงเงื่อนไข"""
-    fields = _page_fields(page, with_ticks) - {"hist_po_rp01_source"}
-    return sorted(
-        (k for k, v in store.get("records", {}).items()
-         if k.startswith("morning:") == (page == "morning")
-         and wanted(_record_date(k))
-         and any(v.get(f) for f in fields)),
-        key=_record_date,
-    )
-
-
-def _clear_page_data(page, keys, with_ticks=False, flag=None):
+def _clear_page_data(page, keys, with_ticks=False):
     """ลบเฉพาะฟิลด์ของหน้าที่เลือก โดยสำรองไฟล์เดิมไว้ก่อน"""
     store = _load_report_store_for_save()
     if REPORT_STORE_PATH.exists():
@@ -672,8 +671,6 @@ def _clear_page_data(page, keys, with_ticks=False, flag=None):
         store[pointer] = max(
             (_record_date(k) for k in records if k.startswith("morning:") == is_morning), default=""
         )
-    if flag:
-        store[flag] = True
     _write_report_store(store)
     # ล้างไฟล์ที่ค้างในช่อง Import ของวันนั้น ไม่ให้ถูกบันทึกกลับเข้ามา
     for day in {_record_date(k) for k in keys}:
@@ -694,35 +691,9 @@ def _delete_page_day(page, date_key):
     st.session_state[f"confirm_delete_{page}_{date_key}"] = False
 
 
-def _reset_bug_totals(page):
-    if not st.session_state.get(f"confirm_bug_reset_{page}"):
-        return
-    try:
-        keys = _page_keys(_load_report_store_for_save(), page, lambda d: d >= BUG_RESET_FROM)
-        _clear_page_data(page, keys, flag=f"{BUG_RESET_FLAG}_{page}")
-    except OSError as exc:
-        st.session_state["_autosave_error"] = str(exc)
-        return
-    st.session_state["_bug_reset_message"] = (
-        f"ล้างยอดหน้า {PAGE_NAMES[page]} แล้ว {len(keys)} วัน · สำรองข้อมูลเดิมไว้แล้ว"
-    )
-
-
 def _render_page_tools(page, page_date):
     name = PAGE_NAMES[page]
     date_key = page_date.strftime("%Y-%m-%d")
-    message = st.session_state.pop("_bug_reset_message", None)
-    if message:
-        st.sidebar.success(message)
-    keys = _page_keys(REPORT_STORE, page, lambda d: d >= BUG_RESET_FROM)
-    if keys and not REPORT_STORE.get(f"{BUG_RESET_FLAG}_{page}"):
-        with st.sidebar.expander(f"🧹 ล้างยอดผิดวัน · เฉพาะหน้า {name}", expanded=True):
-            st.caption(", ".join(f"{date.fromisoformat(_record_date(k)):%d/%m/%Y}" for k in keys))
-            st.checkbox(f"ยืนยันล้างยอดหน้า {name} ของวันข้างบน", key=f"confirm_bug_reset_{page}")
-            st.button(
-                f"ล้างยอดหน้า {name}", key=f"bug_reset_{page}", on_click=_reset_bug_totals, args=(page,),
-                disabled=not st.session_state.get(f"confirm_bug_reset_{page}"),
-            )
     with st.sidebar.expander(f"🗑️ ลบข้อมูลหน้า {name} ของวันที่เลือก"):
         confirm_key = f"confirm_delete_{page}_{date_key}"
         st.checkbox(f"ยืนยันลบ {name} วันที่ {page_date:%d/%m/%Y}", key=confirm_key)
@@ -730,6 +701,459 @@ def _render_page_tools(page, page_date):
             f"ลบข้อมูลหน้า {name}", key=f"delete_day_{page}", on_click=_delete_page_day, args=(page, date_key),
             disabled=not st.session_state.get(confirm_key),
         )
+
+
+# =========================================================================
+# รอบเก็บข้อมูล 10 ชุดงาน: ครบแล้วดาวน์โหลดทั้ง 3 หน้า จึงเริ่มรอบใหม่
+# =========================================================================
+CYCLE_DAYS = 10
+
+
+def _cycle_records(store):
+    """{(หน้า, วันที่): ข้อมูล} รองรับ key แบบเก่าที่มีแต่วันที่"""
+    found = {}
+    for key, record in sorted(store.get("records", {}).items(), key=lambda kv: ":" in kv[0]):
+        page = "morning" if key.startswith("morning:") else "history"
+        found[(page, _record_date(key))] = record
+    return found
+
+
+def _job_date(page, day):
+    """ชุดงานนับตามวันของ Night: Morning วันที่ 25 เป็นของชุดงานวันที่ 24"""
+    if page != "morning":
+        return day
+    return (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+
+
+def _cycle_dates(store):
+    return sorted({_job_date(page, day) for page, day in _cycle_records(store)})
+
+
+def _raw_folder(page, day):
+    return REPORT_STORE_PATH.parent / "raw_uploads" / page / day
+
+
+def _keep_raw_files(page, day, files):
+    """เก็บไฟล์ Excel ดิบที่ Import ไว้ เพื่อรวมในไฟล์ชุดงาน"""
+    for slot, upload in files.items():
+        if upload is None:
+            continue
+        folder = _raw_folder(page, day) / slot
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            for old in folder.iterdir():
+                if old.name != Path(upload.name).name:
+                    old.unlink()
+            (folder / Path(upload.name).name).write_bytes(upload.getvalue())
+        except OSError as exc:
+            st.sidebar.warning(f"เก็บไฟล์ดิบ {upload.name} ไม่สำเร็จ: {exc}")
+
+
+def _job_excel(store, night_day, morning_day):
+    """Excel ของชุดงาน: ชีตสรุป + ชีตข้อมูลดิบจากไฟล์ที่ Import"""
+    keys = (f"history:{night_day}", night_day, f"morning:{morning_day}")
+    part = {
+        "store_id": store.get("store_id"),
+        "records": {k: v for k, v in store.get("records", {}).items() if k in keys},
+    }
+    book = load_workbook(io.BytesIO(_cycle_excel(part)))
+    short = {
+        "rp01_1610": "RP01-16", "rp01_2200": "RP01-22", "rp03": "RP03", "rp42": "RP42",
+        "close_rp01_new_day": "RP01-NewDay", "close_rp42": "RP42-Close",
+    }
+    raw_count, failed = 0, []
+    for page, day, prefix in (("history", night_day, "Night"), ("morning", morning_day, "Morning")):
+        for path in sorted(_raw_folder(page, day).glob("*/*")):
+            try:
+                frames = pd.read_excel(path, sheet_name=None, header=None, dtype=object)
+            except Exception:
+                failed.append(path.name)
+                continue
+            for frame in frames.values():
+                sheet = book.create_sheet(f"ดิบ {prefix} {short.get(path.parent.name, path.parent.name)}"[:31])
+                for row in frame.itertuples(index=False):
+                    sheet.append([
+                        None if pd.isna(v) else ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v
+                        for v in row
+                    ])
+                    for cell in sheet[sheet.max_row]:
+                        if isinstance(cell.value, str):
+                            cell.data_type = "s"  # ห้ามตีความข้อความในไฟล์ดิบเป็นสูตร
+                for index in range(1, sheet.max_column + 1):
+                    sheet.column_dimensions[get_column_letter(index)].width = 18
+            raw_count += 1
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return buffer.getvalue(), raw_count, failed
+
+
+def _render_job_package(page, page_date):
+    night = page_date - timedelta(days=1) if page == "morning" else page_date
+    morning = night + timedelta(days=1)
+    night_day, morning_day = night.isoformat(), morning.isoformat()
+    store = _load_report_store()
+    records = _cycle_records(store)
+    history = records.get(("history", night_day), {})
+    status = {
+        f"Night {night:%d/%m}": any(history.get(f) for f in REPORT_DEFAULTS),
+        f"Close JOB {night:%d/%m}": any(history.get(f) for f in CLOSE_DATA_FIELDS),
+        f"Morning {morning:%d/%m}": bool(records.get(("morning", morning_day), {}).get("inv_all")),
+    }
+    ready = all(status.values())
+    with st.sidebar.expander(f"🗂️ ชุดงานวันที่ {night:%d/%m/%Y}", expanded=ready):
+        for label, done in status.items():
+            st.caption(f"{'✅' if done else '⬜'} {label}")
+        if not ready:
+            st.caption("กรอกครบ 3 หน้าแล้ว ปุ่มบันทึกจะขึ้นที่นี่")
+            return
+        if not st.checkbox("Morning กรอกครบแล้ว", key=f"job_done_{night_day}"):
+            return
+        data, raw_count, failed = _job_excel(store, night_day, morning_day)
+        st.success("ชุดงานครบแล้ว กรุณาบันทึกไฟล์")
+        st.download_button(
+            "💾 บันทึกชุดงาน (Excel)", data, f"DCSB_job_{night_day}.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="job_xlsx",
+        )
+        if failed:
+            st.warning("ใส่ไฟล์ดิบไม่สำเร็จ: " + ", ".join(failed))
+        st.caption(f"มีไฟล์ดิบ {raw_count} ไฟล์")
+        if not raw_count:
+            st.warning("ไม่พบไฟล์ดิบในแอป · ถ้าต้องการ ให้ Import ไฟล์ของชุดงานนี้อีกครั้ง")
+
+
+def _cycle_excel(store):
+    """ไฟล์ Excel จัดหน้าแบบเดียวกับโปรแกรม: หัวข้ออยู่ซ้าย วันที่เรียงไปทางขวา"""
+    records = _cycle_records(store)
+    theme = {"Night": "1F3A63", "Morning": "A91E24", "Close JOB": "0E7C86", "PMA TYP": "9D2F67"}
+    edge = Side(style="thin", color="C9D3E0")
+    border = Border(left=edge, right=edge, top=edge, bottom=edge)
+    book = Workbook()
+    book.remove(book.active)
+
+    def paint(cell, fill=None, bold=False, color="1F2527", align="center", size=11):
+        cell.font = Font(name="Tahoma", bold=bold, color=color, size=size)
+        cell.alignment = Alignment(horizontal=align, vertical="center", wrap_text=True)
+        cell.border = border
+        if fill:
+            cell.fill = PatternFill("solid", fgColor=fill)
+
+    def new_sheet(name, title, headers, widths):
+        sheet = book.create_sheet(name)
+        sheet.append([title])
+        sheet["A1"].font = Font(name="Tahoma", bold=True, size=15, color=theme[name])
+        sheet.row_dimensions[1].height = 28
+        sheet.append(headers)
+        for cell in sheet[2]:
+            paint(cell, theme[name], True, "FFFFFF")
+        sheet.row_dimensions[2].height = 24
+        for index, width in enumerate(widths, 1):
+            sheet.column_dimensions[get_column_letter(index)].width = width
+        sheet.freeze_panes = "B3"
+        sheet.print_title_rows = "2:2"
+        sheet.print_title_cols = "A:A"
+        sheet.page_setup.orientation = "landscape"
+        sheet.page_setup.paperSize = sheet.PAPERSIZE_A4
+        sheet.sheet_properties.pageSetUpPr.fitToPage = True
+        sheet.page_setup.fitToHeight = 0
+        return sheet
+
+    def matrix(name, title, days, sections):
+        """sections = [(หัวข้อกลุ่ม, [(ชื่อรายการ, ชนิด, ฟังก์ชันอ่านค่าจากวันที่)])]"""
+        labels = [date.fromisoformat(d).strftime("%d/%m/%Y") for d in days]
+        sheet = new_sheet(name, title, ["รายการ", *labels], [50] + [14] * len(days))
+        if not days:
+            sheet.append(["ไม่มีข้อมูลในรอบนี้"])
+            return
+        for group, rows in sections:
+            sheet.append([group])
+            for column in range(1, len(days) + 2):
+                paint(sheet.cell(sheet.max_row, column), "DCE5F0", True, align="left")
+            for number, (label, kind, value_of) in enumerate(rows):
+                sheet.append([label, *[value_of(day) for day in days]])
+                stripe = "F5F8FB" if number % 2 else None
+                for cell in sheet[sheet.max_row]:
+                    paint(cell, stripe, align="left" if cell.column == 1 else "center")
+                    if cell.column == 1:
+                        continue
+                    if isinstance(cell.value, str):
+                        cell.data_type = "s"  # ข้อความที่พิมพ์เอง ห้ามตีความเป็นสูตร
+                    elif kind == "pct":
+                        cell.number_format = "0.00%"
+                    elif cell.value is not None:
+                        cell.number_format = "#,##0" if float(cell.value).is_integer() else "#,##0.00"
+
+    def num(record, key):
+        return float(record.get(key) or 0)
+
+    # ---------- Night ----------
+    night = {}
+    for (page, day), record in records.items():
+        if page == "history" and any(f in record for f in REPORT_DEFAULTS):
+            v = {key: num(record, key) for key in REPORT_DEFAULTS}
+            v["base"] = max(0, v["hist_complete"] - v["hist_extra"])
+            v["all"] = v["base"] + v["hist_extra"]
+            v["not_recv"] = v["hist_not_po"] + v["hist_not_billed"]
+            v["pct"] = v["not_recv"] / v["hist_total_recv"] if v["hist_total_recv"] > 0 else 0
+            v["po"] = str(record.get("hist_delayed_po_input") or "")
+            v["item"] = str(record.get("hist_reject_item_input") or "")
+            night[day] = v
+
+    def n(label, key, kind="num"):
+        return (label, kind, lambda day: night[day][key])
+
+    matrix("Night", "สรุปงานรับและงานค้างส่ง (Night) · หน่วย Pallets", sorted(night), [
+        ("ยอดหลัก", [n("งาน Complete รวมทั้งหมด", "all"), n("งานไม่ได้รับทั้งหมด", "not_recv")]),
+        ("ภาพรวมยอดประมาณการและงานรับ", [
+            n("ประมาณการรับ (Inventory)", "hist_inv"), n("งานรับทั้งหมด (ประมาณการรับ)", "hist_total_recv")]),
+        ("งาน Complete", [
+            n("งาน Complete ทั้งหมด (Total Case Qty)", "all"),
+            n("งาน Complete จาก RP03 (หักงานนอกรอบแล้ว)", "base"),
+            n("งานนอกรอบ Complete (ส่วนย่อย RP03)", "hist_extra")]),
+        ("งานค้างส่ง", [
+            n("งานไม่ได้รับ (%)", "pct", "pct"), n("เลื่อนส่ง", "hist_delayed"),
+            n("Reject / ส่งไม่ครบตาม PO", "hist_not_po"), n("ยังไม่ยื่นบิล", "hist_not_billed"),
+            n("งานไม่ได้รับทั้งหมด", "not_recv")]),
+        ("รายการที่วางไว้", [n("PO เลื่อนส่ง", "po"), n("Item Reject", "item")]),
+    ])
+
+    # ---------- Morning ----------
+    morning = {}
+    for (page, day), record in records.items():
+        if page == "morning":
+            v = {key: num(record, key) for key in MORNING_DEFAULTS}
+            v["all"] = v["complete_night"] + v["complete_morning"] + v["extra_work"]
+            v["left"] = sum(v[k] for k in ("recv_start", "in_transit", "sup_night_missing", "sup_morning_missing"))
+            inv = v["inv_all"]
+            v["pct_night"] = v["complete_night"] / inv if inv > 0 else 0
+            v["pct_left"] = (v["sup_night_missing"] + v["sup_morning_missing"]) / inv if inv > 0 else 0
+            morning[day] = v
+
+    def m(label, key, kind="num"):
+        return (label, kind, lambda day: morning[day][key])
+
+    matrix("Morning", "สถานการณ์การรับ (Morning) · หน่วย Pallets", sorted(morning), [
+        ("ยอดหลัก", [m("ยอดงาน Complete รวมทั้งหมด", "all"), m("Supplier ที่ยังไม่ Check-in", "left")]),
+        ("ภาพรวมยอดประมาณการและงานรับ", [
+            m("ยอดงานประมาณการรับทั้งหมด", "inv_all"), m("ยอดงานรับกะดึก (18.00-06.00)", "night_received"),
+            m("ยอดงานรับกะเช้า (07.00-18.00)", "morning_received")]),
+        ("งาน Complete", [
+            m("ยอดงาน Complete รับกะดึก (18.00-06.00)", "complete_night"),
+            m("ยอดงาน Complete รับกะเช้า (07.00-18.00)", "complete_morning"),
+            m("งาน Complete นอกรอบ (RP03)", "extra_work"), m("(%) สรุปยอดงานรับกะดึก", "pct_night", "pct")]),
+        ("งานรับคงเหลือ", [
+            m("สรุปงานรับคงเหลือทั้งหมด", "left"), m("กำลังลงสินค้า (Receiving Start)", "recv_start"),
+            m("InTransit ที่ Check-in แล้ว", "in_transit"),
+            m("Supplier ที่ยังไม่มาส่งกะดึก (18.00-06.00)", "sup_night_missing"),
+            m("Supplier ที่ยังไม่มาส่งกะเช้า (07.00-18.00)", "sup_morning_missing"),
+            m("(%) Supplier ค้างรับรวม", "pct_left", "pct")]),
+    ])
+
+    # ---------- Close JOB (ไม่มีข้อมูล = เว้นว่าง) ----------
+    close = {
+        day: record for (page, day), record in records.items()
+        if page == "history" and any(f in record for f in (*CLOSE_DATA_FIELDS, *CLOSE_CHECKLIST_FIELDS))
+    }
+
+    def report_value(name, key):
+        def read(day):
+            for row in close[day].get("close_report") or []:
+                if row.get("Report") == name:
+                    return float(row.get(key) or 0)
+        return read
+
+    def dash(day, part):
+        return (close[day].get("close_dashboard") or {}).get(part) or {}
+
+    def one_page(*keys, minus=()):
+        def read(day):
+            values = dash(day, "one_page")
+            if values:
+                return sum(num(values, k) for k in keys) - sum(num(values, k) for k in minus)
+        return read
+
+    def stored(getter, key):
+        def read(day):
+            values = getter(day)
+            if key in values:
+                return values[key] if key == "finish_time" else float(values[key] or 0)
+        return read
+
+    def pma(label, key):
+        return (label, "num", stored(lambda day: dash(day, "pma_metrics"), key))
+
+    def mis(label, key):
+        return (label, "num", stored(lambda day: close[day].get("close_mis") or {}, key))
+
+    def tick(index):
+        return lambda day: "✓" if close[day].get(f"close_check_{index}") else "-"
+
+    sections = [
+        (f"รายงาน {name}", [
+            (label, "num", report_value(name, key))
+            for label, key in (("PO", "po"), ("Vendor", "vendor"), ("Item", "item"), ("UOM", "uom"), ("Pallet", "pallet"))
+        ])
+        for name in ("RP03", "RP01 16.00", "RP01 22.00")
+    ]
+    sections += [
+        ("One page report", [
+            ("RP01 22.00 (เช้า)", "num", one_page("22_morning")),
+            ("RP01 22.00 (ดึก)", "num", one_page("22_night")),
+            ("RP01 16.00 (เช้า)", "num", one_page("16_morning")),
+            ("RP01 16.00 (ดึก)", "num", one_page("16_night")),
+            ("Pallet rec (เช้า)", "num", one_page("16_morning", minus=("22_morning",))),
+            ("Pallet rec (ดึก)", "num", one_page("16_night", minus=("22_night",))),
+            ("Total Pallet rec. one page", "num", one_page("16_morning", "16_night", minus=("22_morning", "22_night")))]),
+        ("MIS 02.00 AM", [
+            mis("Pallets RP01 16.00 (ดึก)", "rp01_night_pallet"), mis("Pallet 02.00-05.00 am.", "rp01_0205_pallet"),
+            mis("Pallet 02.00-05.00 (RP42)", "rp42_pallet"), mis("PO RP01 16.00 (ดึก)", "rp01_night_po"),
+            mis("PO 02.00-05.00 am.", "rp01_0205_po"), mis("PO 02.00-05.00 (RP42)", "rp42_po")]),
+        ("PMA TYP SUMMARY", [
+            ("พาเลทรวมรับรวม", "num", one_page("16_morning", "16_night", minus=("22_morning", "22_night"))),
+            ("พาเลทรับกะเช้า", "num", one_page("16_morning", minus=("22_morning",))),
+            ("พาเลทรับกะดึก", "num", one_page("16_night", minus=("22_night",))),
+            pma("เวลารับจบงาน", "finish_time"), pma("งานค้าง (พาเลท)", "remaining"), pma("เลื่อนส่ง", "delayed")]),
+        ("Check list", [(label, "text", tick(i)) for i, label in enumerate(CLOSE_CHECKLIST, 1)]),
+    ]
+    matrix("Close JOB", "Close JOB", sorted(close), sections)
+
+    # ---------- PMA TYP ----------
+    sheet = new_sheet("PMA TYP", "PALLETS PMA TYP", ["วันที่", "PMA", "PMA TYP", "PMA Number", "Pallets", "%"],
+                      [14, 8, 45, 55, 12, 10])
+    for day in sorted(close):
+        rows = (close[day].get("close_dashboard") or {}).get("pma_rows") or []
+        total = sum(num(row, "pallet") for row in rows)
+        for row in rows:
+            sheet.append([
+                date.fromisoformat(day).strftime("%d/%m/%Y"), row.get("pma_count", 0), str(row.get("type", "")),
+                str(row.get("pma", "")), num(row, "pallet"), num(row, "pallet") / total if total else 0,
+            ])
+            for cell in sheet[sheet.max_row]:
+                paint(cell, align="left" if cell.column in (3, 4) else "center")
+            sheet.cell(sheet.max_row, 5).number_format = "#,##0"
+            sheet.cell(sheet.max_row, 6).number_format = "0.0%"
+
+    # ชีตซ่อนสำหรับกู้คืนข้อมูลกลับเข้าโปรแกรมจากไฟล์ Excel นี้
+    hidden = book.create_sheet("_backup")
+    hidden.sheet_state = "hidden"
+    text = json.dumps(store, ensure_ascii=False, default=_json_default)
+    for start in range(0, len(text), 30000):
+        hidden.cell(start // 30000 + 1, 1, text[start:start + 30000]).data_type = "s"
+
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return buffer.getvalue()
+
+
+def _mark_downloaded(kind, fingerprint):
+    st.session_state[f"_cycle_downloaded_{kind}"] = fingerprint
+
+
+def _start_new_cycle(fingerprint):
+    """ย้ายข้อมูลรอบนี้ไปไฟล์ archive แล้วเริ่มจำรอบใหม่"""
+    try:
+        store = _load_report_store_for_save()
+        if _fingerprint(store) != fingerprint:
+            st.session_state["_cycle_message"] = ("warning", "ข้อมูลเพิ่งเปลี่ยน กรุณาดาวน์โหลดใหม่อีกครั้ง")
+            return
+        days = _cycle_dates(store)
+        record_days = {day for _, day in _cycle_records(store)}
+        stamp = pd.Timestamp.now().strftime("%Y%m%d-%H%M%S")
+        archive = REPORT_STORE_PATH.with_name(f"daily_reports.archive-{days[0]}_{days[-1]}-{stamp}.json")
+        with archive.open("w", encoding="utf-8") as stream:
+            json.dump(store, stream, ensure_ascii=False, indent=2, default=_json_default)
+        _write_report_store({"records": {}})
+    except OSError as exc:
+        st.session_state["_cycle_message"] = ("error", f"เริ่มรอบใหม่ไม่สำเร็จ: {exc}")
+        return
+    for day in record_days:
+        reset_key = f"_upload_reset_{day}"
+        st.session_state[reset_key] = st.session_state.get(reset_key, 0) + 1
+    st.session_state.pop("_loaded_history_detail_date", None)
+    st.session_state["_cycle_message"] = ("success", "เก็บข้อมูลรอบเดิมแล้ว · เริ่มจำรอบใหม่")
+
+
+def _fingerprint(store):
+    text = json.dumps(store.get("records", {}), sort_keys=True, default=_json_default)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _restore_backup(upload):
+    """เติมข้อมูลจากไฟล์สำรอง โดยไม่เขียนทับค่าที่มีอยู่แล้ว"""
+    try:
+        if upload.name.lower().endswith(".xlsx"):
+            sheet = load_workbook(io.BytesIO(upload.getvalue()), read_only=True)["_backup"]
+            data = json.loads("".join(row[0] for row in sheet.iter_rows(values_only=True)))
+        else:
+            data = json.loads(upload.getvalue().decode("utf-8"))
+        incoming = data["records"]
+        if not all(isinstance(v, dict) for v in incoming.values()):
+            raise ValueError
+        for key in incoming:
+            date.fromisoformat(_record_date(key))
+        store = _load_report_store_for_save()
+        records = store.setdefault("records", {})
+        for key, record in incoming.items():
+            records[key] = {**record, **records.get(key, {})}
+        for pointer, is_morning in (("latest_date", False), ("morning_latest_date", True)):
+            store[pointer] = max(
+                (_record_date(k) for k in records if k.startswith("morning:") == is_morning), default=""
+            )
+        _write_report_store(store)
+        st.session_state.pop("_loaded_history_detail_date", None)
+        st.session_state["_cycle_message"] = ("success", f"กู้คืนแล้ว {len(incoming)} รายการ")
+    except Exception as exc:
+        st.session_state["_cycle_message"] = ("error", f"กู้คืนไม่สำเร็จ ตรวจว่าเป็นไฟล์ที่ดาวน์โหลดจากโปรแกรมนี้ · {exc}")
+
+
+def _render_cycle_tools():
+    store = _load_report_store()
+    days = _cycle_dates(store)
+    count = len(days)
+    full = count >= CYCLE_DAYS
+    message = st.session_state.pop("_cycle_message", None)
+    if message:
+        getattr(st.sidebar, message[0])(message[1])
+    if full:
+        st.sidebar.warning(f"ครบ {CYCLE_DAYS} ชุดงานแล้ว · ดาวน์โหลดข้อมูลแล้วเริ่มรอบใหม่")
+    with st.sidebar.expander(f"📦 ข้อมูลรอบนี้ {count}/{CYCLE_DAYS} ชุดงาน", expanded=full):
+        st.progress(min(count / CYCLE_DAYS, 1.0))
+        if days:
+            first, last = (date.fromisoformat(d).strftime("%d/%m/%Y") for d in (days[0], days[-1]))
+            st.caption(f"{first} ถึง {last}")
+            fingerprint = _fingerprint(store)
+            name = f"DCSB_{days[0]}_{days[-1]}"
+            st.download_button(
+                "⬇️ Excel ทั้ง 3 หน้า (ใช้กู้คืนได้)", _cycle_excel(store), f"{name}.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                key="cycle_xlsx", on_click=_mark_downloaded, args=("xlsx", fingerprint),
+            )
+            if full:
+                ready = st.session_state.get("_cycle_downloaded_xlsx") == fingerprint
+                if not ready:
+                    st.caption("กดดาวน์โหลด Excel ก่อน จึงจะเริ่มรอบใหม่ได้")
+                sure = st.checkbox("ตรวจแล้วว่าไฟล์เปิดได้", key="cycle_confirm", disabled=not ready)
+                st.button(
+                    "🔄 เริ่มรอบใหม่", key="cycle_start", disabled=not (ready and sure),
+                    on_click=_start_new_cycle, args=(fingerprint,),
+                )
+        backup = st.file_uploader("กู้คืนจากไฟล์ Excel ที่บันทึกไว้", type=["xlsx", "json"], key="cycle_restore")
+        if backup is not None:
+            st.button("กู้คืนข้อมูล", key="cycle_restore_go", on_click=_restore_backup, args=(backup,))
+
+
+def _require_download_before_new_day(chosen_date, page="history"):
+    """ครบ 10 ชุดงานแล้ว ห้ามทำวันใหม่จนกว่าจะดาวน์โหลดและเริ่มรอบใหม่"""
+    days = _cycle_dates(_load_report_store())
+    if len(days) < CYCLE_DAYS or _job_date(page, chosen_date.strftime("%Y-%m-%d")) in days:
+        return
+    render_user_admin()
+    st.error(
+        f"🔒 ครบ {CYCLE_DAYS} ชุดงานแล้ว ยังทำวันที่ {chosen_date:%d/%m/%Y} ไม่ได้\n\n"
+        "ในแถบข้าง ให้ดาวน์โหลด Excel ติ๊กยืนยัน แล้วกด “เริ่มรอบใหม่” "
+        "(ถ้าจะดูข้อมูลเดิม ให้เลือกวันที่ในรอบนี้)"
+    )
+    _render_cycle_tools()
+    st.stop()
 
 
 def _bangkok_today():
@@ -1243,7 +1667,94 @@ def render_user_admin():
                                 st.session_state.pop(_SESSION_KEY, None)
                             _flash("success", f"ลบผู้ใช้ {target} เรียบร้อย")
 
+# =========================================================================
+# จำตัวเลขไว้ในเบราว์เซอร์ด้วย: แอปรีสตาร์ตแล้วเติมกลับให้อัตโนมัติ
+# =========================================================================
+BROWSER_MEMORY_HTML = """<!DOCTYPE html><html><body><script>
+const KEY = "dcsb_report_store";
+const send = (type, extra) => window.parent.postMessage({isStreamlitMessage: true, type, ...extra}, "*");
+window.addEventListener("message", (event) => {
+  if (event.data.type !== "streamlit:render") return;
+  const args = event.data.args;
+  if (args.mode === "read") {
+    let text = "";
+    try { text = window.localStorage.getItem(KEY) || ""; } catch (e) {}
+    send("streamlit:setComponentValue", {value: {text}, dataType: "json"});
+  } else {
+    try { window.localStorage.setItem(KEY, args.text); } catch (e) {}
+  }
+});
+send("streamlit:componentReady", {apiVersion: 1});
+send("streamlit:setFrameHeight", {height: 0});
+</script></body></html>"""
+
+
+def _browser_memory(**kwargs):
+    folder = Path(tempfile.gettempdir()) / "dcsb_browser_memory"
+    folder.mkdir(exist_ok=True)
+    page = folder / "index.html"
+    if not page.exists() or page.read_text(encoding="utf-8") != BROWSER_MEMORY_HTML:
+        page.write_text(BROWSER_MEMORY_HTML, encoding="utf-8")
+    return components.declare_component("dcsb_browser_memory", path=str(folder))(**kwargs)
+
+
+def _merge_browser_copy(text):
+    """เติมวันที่ที่หายไปจากสำเนาในเบราว์เซอร์ เมื่อไฟล์ข้อมูลของแอปถูกสร้างใหม่"""
+    try:
+        copy = json.loads(text)
+        incoming = {
+            k: v for k, v in copy["records"].items()
+            if isinstance(v, dict) and date.fromisoformat(_record_date(k))
+        }
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return 0
+    store = _load_report_store_for_save()
+    # รหัสตรงกัน = แอปยังไม่ถูกล้าง ข้อมูลของแอปถูกต้องที่สุด (รวมถึงรายการที่ตั้งใจลบ)
+    if not incoming or (store.get("store_id") and store.get("store_id") == copy.get("store_id")):
+        return 0
+    records = store.setdefault("records", {})
+    added = 0
+    for key, record in incoming.items():
+        added += key not in records
+        records[key] = {**record, **records.get(key, {})}
+    for pointer, is_morning in (("latest_date", False), ("morning_latest_date", True)):
+        store[pointer] = max(
+            (_record_date(k) for k in records if k.startswith("morning:") == is_morning), default=""
+        )
+    _write_report_store(store)
+    return added
+
+
+def _load_browser_memory():
+    """ต้องทำก่อนอ่านหรือบันทึกข้อมูลใด ๆ ของรอบการเปิดหน้า"""
+    if st.session_state.get("_browser_checked"):
+        return
+    reply = _browser_memory(mode="read", key="browser_memory_read", default=None)
+    if reply is None:
+        st.info("กำลังโหลดตัวเลขที่จำไว้…")
+        if not st.button("ข้าม (ไม่โหลดจากเบราว์เซอร์)"):
+            st.stop()
+    else:
+        try:
+            added = _merge_browser_copy(reply.get("text") or "")
+        except OSError as exc:
+            st.error(f"โหลดตัวเลขที่จำไว้ไม่สำเร็จ: {exc}")
+            st.stop()
+        if added:
+            st.toast(f"เติมข้อมูลที่จำไว้กลับมา {added} รายการ")
+    st.session_state["_browser_checked"] = True
+
+
+def _save_browser_memory():
+    store = _load_report_store()
+    if store.get("records") or store.get("store_id"):
+        text = json.dumps(store, ensure_ascii=False, default=_json_default)
+        with st.sidebar:
+            _browser_memory(mode="write", text=text, key="browser_memory_write")
+
+
 require_login()
+_load_browser_memory()
 
 REPORT_STORE = _load_report_store()
 
@@ -2209,6 +2720,10 @@ def _import_for_date(page_id, files, chosen_date):
             st.sidebar.warning(
                 f"อ่าน Delivery Date ใน {label} ({name}) ไม่ได้ · ระบบบันทึกเข้าวันที่ {chosen_date:%d/%m/%Y} ที่เลือกไว้"
             )
+    _keep_raw_files(
+        page_id, chosen_date.strftime("%Y-%m-%d"),
+        {**files, **(close_job_uploads if page_id == "history" else {})},
+    )
     loader = _load_morning_metrics if page_id == "morning" else _load_imported_metrics
     imported, import_error = loader(files)
     uploads = (files["rp01_1610"], files["rp01_2200"], files["rp03"], files["rp42"])
@@ -2239,6 +2754,7 @@ def _sync_page(page_id, files, date_slot):
                 "ประจำวันที่ (กะเช้าปัจจุบัน)", key="m_date_input"
             )
         st.session_state["_remembered_m_date"] = chosen_date  # widget ถูกล้างเมื่อสลับหน้า จึงจำวันที่ไว้อีกชุด
+        _require_download_before_new_day(chosen_date, "morning")
         imported, import_error, uploads, new_import, signature_key, signature = _import_for_date(page_id, files, chosen_date)
         selected_morning_date = chosen_date.strftime("%Y-%m-%d")
         record = _get_report_record(selected_morning_date, page="morning")
@@ -2271,6 +2787,7 @@ def _sync_page(page_id, files, date_slot):
                 "ประจำวันที่ (ย้อนหลัง)", key="h_date_input"
             )
         st.session_state["_remembered_h_date"] = chosen_date
+        _require_download_before_new_day(chosen_date)
         imported, import_error, uploads, new_import, signature_key, signature = _import_for_date(page_id, files, chosen_date)
         selected_report_date = chosen_date.strftime("%Y-%m-%d")
         record = _get_report_record(selected_report_date, page="history")
@@ -2608,6 +3125,11 @@ def _checklist_panel(date_key, date_text):
         f'<div class="close-progress-text">ดำเนินการแล้ว {completed}/{total} รายการ</div></div>'
         f'<div class="close-caption">บันทึกอัตโนมัติสำหรับวันที่ {date_text}</div>',
         unsafe_allow_html=True,
+    )
+    # กล่องนี้รันแยก (fragment) จึงต้องส่งสำเนาไปเบราว์เซอร์เอง
+    _browser_memory(
+        mode="write", text=json.dumps(_load_report_store(), ensure_ascii=False, default=_json_default),
+        key="browser_memory_write_check",
     )
 
 
@@ -3231,3 +3753,9 @@ elif sheet_selection == NAV[0]:
                 )
             if st.session_state.get("_autosaved_at"):
                 st.caption(f"จำข้อมูลล่าสุดอัตโนมัติ · {st.session_state['_autosaved_at']}")
+
+_render_job_package("morning" if sheet_selection == NAV[1] else "history", page_date)
+
+# ต้องอยู่ท้ายสุด เพื่อให้ไฟล์ดาวน์โหลดมีข้อมูลที่เพิ่งบันทึกในรอบนี้ด้วย
+_render_cycle_tools()
+_save_browser_memory()
