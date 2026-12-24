@@ -1,3 +1,4 @@
+import calendar
 import io
 import json
 import os
@@ -647,7 +648,7 @@ def _record_date(key):
 def _page_fields(page, with_ticks=False):
     """ฟิลด์ที่เป็นของแต่ละหน้า (Night กับ Close JOB เก็บรวมในรายการเดียว จึงต้องแยกตรงนี้)"""
     if page == "morning":
-        return set(MORNING_DEFAULTS)
+        return set(MORNING_DEFAULTS) | {"job_done"}
     if page == "night":
         return set(REPORT_DEFAULTS) | set(HISTORY_PO_FIELDS)
     return set(CLOSE_DATA_FIELDS) | (set(CLOSE_CHECKLIST_FIELDS) if with_ticks else set())
@@ -706,7 +707,39 @@ def _render_page_tools(page, page_date):
 # =========================================================================
 # รอบเก็บข้อมูล 10 ชุดงาน: ครบแล้วดาวน์โหลดทั้ง 3 หน้า จึงเริ่มรอบใหม่
 # =========================================================================
-CYCLE_DAYS = 10
+# ตัดรอบตามปฏิทินของวันที่ Night: 1–10, 11–20, 21–สิ้นเดือน
+
+
+def _period(job_day):
+    """(วันแรก, วันสุดท้าย) ของรอบที่ชุดงานนั้นอยู่"""
+    day = date.fromisoformat(job_day)
+    if day.day <= 10:
+        first, last = 1, 10
+    elif day.day <= 20:
+        first, last = 11, 20
+    else:
+        first, last = 21, calendar.monthrange(day.year, day.month)[1]
+    return day.replace(day=first).isoformat(), day.replace(day=last).isoformat()
+
+
+def _period_text(period):
+    first, last = (date.fromisoformat(d) for d in period)
+    return f"{first.day}–{last:%d/%m/%Y}"
+
+
+def _oldest_period(store):
+    days = _cycle_dates(store)
+    return _period(days[0]) if days else None
+
+
+def _period_part(store, period):
+    return {
+        "store_id": store.get("store_id"),
+        "records": {
+            k: v for k, v in store.get("records", {}).items()
+            if _period(_job_date("morning" if k.startswith("morning:") else "history", _record_date(k))) == period
+        },
+    }
 
 
 def _cycle_records(store):
@@ -787,6 +820,75 @@ def _job_excel(store, night_day, morning_day):
     return buffer.getvalue(), raw_count, failed
 
 
+def _set_job_done(morning_day, key):
+    """จำการยืนยัน "Morning กรอกครบแล้ว" ไว้ในข้อมูล ไม่หายเมื่อเปลี่ยนหน้า"""
+    try:
+        store = _load_report_store_for_save()
+        record = store.get("records", {}).get(f"morning:{morning_day}")
+        if record is None:
+            return
+        record["job_done"] = bool(st.session_state.get(key))
+        _write_report_store(store)
+    except OSError as exc:
+        st.session_state["_cycle_message"] = ("error", f"บันทึกการยืนยันไม่สำเร็จ: {exc}")
+
+
+def _reopen_period(period):
+    """กลับไปแก้ไขรอบเดิมก่อนบันทึก"""
+    try:
+        store = _load_report_store_for_save()
+        part = _period_part(store, period)
+        for key, record in part["records"].items():
+            if key.startswith("morning:"):
+                record.pop("job_done", None)
+                st.session_state.pop(f"job_done_{_job_date('morning', _record_date(key))}", None)
+        _write_report_store(store)
+    except OSError as exc:
+        st.session_state["_cycle_message"] = ("error", f"เปิดรอบเดิมไม่สำเร็จ: {exc}")
+        return
+    last_night = date.fromisoformat(_cycle_dates(part)[-1])
+    for prefix, day in (("h", last_night), ("m", last_night + timedelta(days=1))):
+        st.session_state[f"{prefix}_date_input"] = day
+        st.session_state[f"_remembered_{prefix}_date"] = day
+
+
+def _show_forced_save(period):
+    """ปิดการใช้งานจนกว่าจะบันทึกไฟล์ของรอบนั้นและเริ่มรอบใหม่"""
+    store = _load_report_store()
+    fingerprint = _fingerprint(store)
+    part = _period_part(store, period)
+    render_user_admin()
+    st.error(f"🔒 ครบรอบ {_period_text(period)} ต้องบันทึกไฟล์ก่อนจึงจะใช้งานต่อได้")
+    message = st.session_state.pop("_cycle_message", None)
+    if message:
+        getattr(st, message[0])(message[1])
+    st.download_button(
+        "💾 ① บันทึกไฟล์ Excel", _cycle_excel(part), f"DCSB_{period[0]}_{period[1]}.xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        key="force_xlsx", on_click=_mark_downloaded, args=("xlsx", fingerprint),
+    )
+    ready = st.session_state.get("_cycle_downloaded_xlsx") == fingerprint
+    sure = st.checkbox("② เปิดไฟล์ตรวจแล้วว่าใช้ได้", key="force_confirm", disabled=not ready)
+    st.button(
+        "🔄 ③ เริ่มรอบใหม่", key="force_start", disabled=not (ready and sure),
+        on_click=_start_new_cycle, args=(fingerprint, period),
+    )
+    st.button("✏️ ยังกรอกไม่ครบ กลับไปแก้", key="force_back", on_click=_reopen_period, args=(period,))
+    _save_browser_memory()
+    st.stop()
+
+
+def _force_cycle_save():
+    """ยืนยัน Morning ของวันสุดท้ายในรอบแล้ว (เช่น Night 10) = ครบรอบ"""
+    store = _load_report_store()
+    period = _oldest_period(store)
+    if not period:
+        return
+    last_morning = (date.fromisoformat(period[1]) + timedelta(days=1)).isoformat()
+    if store.get("records", {}).get(f"morning:{last_morning}", {}).get("job_done"):
+        _show_forced_save(period)
+
+
 def _render_job_package(page, page_date):
     night = page_date - timedelta(days=1) if page == "morning" else page_date
     morning = night + timedelta(days=1)
@@ -806,7 +908,9 @@ def _render_job_package(page, page_date):
         if not ready:
             st.caption("กรอกครบ 3 หน้าแล้ว ปุ่มบันทึกจะขึ้นที่นี่")
             return
-        if not st.checkbox("Morning กรอกครบแล้ว", key=f"job_done_{night_day}"):
+        done_key = f"job_done_{night_day}"
+        st.session_state[done_key] = bool(records[("morning", morning_day)].get("job_done"))
+        if not st.checkbox("Morning กรอกครบแล้ว", key=done_key, on_change=_set_job_done, args=(morning_day, done_key)):
             return
         data, raw_count, failed = _job_excel(store, night_day, morning_day)
         st.success("ชุดงานครบแล้ว กรุณาบันทึกไฟล์")
@@ -1048,28 +1152,33 @@ def _mark_downloaded(kind, fingerprint):
     st.session_state[f"_cycle_downloaded_{kind}"] = fingerprint
 
 
-def _start_new_cycle(fingerprint):
-    """ย้ายข้อมูลรอบนี้ไปไฟล์ archive แล้วเริ่มจำรอบใหม่"""
+def _start_new_cycle(fingerprint, period):
+    """ย้ายข้อมูลของรอบที่บันทึกแล้วไปไฟล์ archive · ข้อมูลรอบอื่นยังอยู่"""
     try:
         store = _load_report_store_for_save()
         if _fingerprint(store) != fingerprint:
-            st.session_state["_cycle_message"] = ("warning", "ข้อมูลเพิ่งเปลี่ยน กรุณาดาวน์โหลดใหม่อีกครั้ง")
+            st.session_state["_cycle_message"] = ("warning", "ข้อมูลเพิ่งเปลี่ยน กรุณาบันทึกไฟล์ใหม่อีกครั้ง")
             return
-        days = _cycle_dates(store)
-        record_days = {day for _, day in _cycle_records(store)}
+        part = _period_part(store, period)
         stamp = pd.Timestamp.now().strftime("%Y%m%d-%H%M%S")
-        archive = REPORT_STORE_PATH.with_name(f"daily_reports.archive-{days[0]}_{days[-1]}-{stamp}.json")
+        archive = REPORT_STORE_PATH.with_name(f"daily_reports.archive-{period[0]}_{period[1]}-{stamp}.json")
         with archive.open("w", encoding="utf-8") as stream:
-            json.dump(store, stream, ensure_ascii=False, indent=2, default=_json_default)
-        _write_report_store({"records": {}})
+            json.dump(part, stream, ensure_ascii=False, indent=2, default=_json_default)
+        records = {k: v for k, v in store.get("records", {}).items() if k not in part["records"]}
+        remaining = {"records": records, "store_id": store.get("store_id")}
+        for pointer, is_morning in (("latest_date", False), ("morning_latest_date", True)):
+            remaining[pointer] = max(
+                (_record_date(k) for k in records if k.startswith("morning:") == is_morning), default=""
+            )
+        _write_report_store(remaining)
     except OSError as exc:
         st.session_state["_cycle_message"] = ("error", f"เริ่มรอบใหม่ไม่สำเร็จ: {exc}")
         return
-    for day in record_days:
-        reset_key = f"_upload_reset_{day}"
+    for key in part["records"]:
+        reset_key = f"_upload_reset_{_record_date(key)}"
         st.session_state[reset_key] = st.session_state.get(reset_key, 0) + 1
     st.session_state.pop("_loaded_history_detail_date", None)
-    st.session_state["_cycle_message"] = ("success", "เก็บข้อมูลรอบเดิมแล้ว · เริ่มจำรอบใหม่")
+    st.session_state["_cycle_message"] = ("success", f"บันทึกรอบ {_period_text(period)} แล้ว · เริ่มรอบใหม่ได้")
 
 
 def _fingerprint(store):
@@ -1108,52 +1217,31 @@ def _restore_backup(upload):
 def _render_cycle_tools():
     store = _load_report_store()
     days = _cycle_dates(store)
-    count = len(days)
-    full = count >= CYCLE_DAYS
     message = st.session_state.pop("_cycle_message", None)
     if message:
         getattr(st.sidebar, message[0])(message[1])
-    if full:
-        st.sidebar.warning(f"ครบ {CYCLE_DAYS} ชุดงานแล้ว · ดาวน์โหลดข้อมูลแล้วเริ่มรอบใหม่")
-    with st.sidebar.expander(f"📦 ข้อมูลรอบนี้ {count}/{CYCLE_DAYS} ชุดงาน", expanded=full):
-        st.progress(min(count / CYCLE_DAYS, 1.0))
-        if days:
-            first, last = (date.fromisoformat(d).strftime("%d/%m/%Y") for d in (days[0], days[-1]))
-            st.caption(f"{first} ถึง {last}")
-            fingerprint = _fingerprint(store)
-            name = f"DCSB_{days[0]}_{days[-1]}"
+    period = _oldest_period(store)
+    title = f"📦 รอบ {_period_text(period)}" if period else "📦 ข้อมูลรอบนี้"
+    with st.sidebar.expander(title):
+        if period:
+            part = _period_part(store, period)
+            st.caption(f"มีข้อมูล {len(_cycle_dates(part))} ชุดงาน · ครบรอบแล้วระบบจะบังคับให้บันทึกไฟล์")
             st.download_button(
-                "⬇️ Excel ทั้ง 3 หน้า (ใช้กู้คืนได้)", _cycle_excel(store), f"{name}.xlsx",
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                key="cycle_xlsx", on_click=_mark_downloaded, args=("xlsx", fingerprint),
+                "⬇️ Excel ของรอบนี้ (ใช้กู้คืนได้)", _cycle_excel(part), f"DCSB_{period[0]}_{period[1]}.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="cycle_xlsx",
             )
-            if full:
-                ready = st.session_state.get("_cycle_downloaded_xlsx") == fingerprint
-                if not ready:
-                    st.caption("กดดาวน์โหลด Excel ก่อน จึงจะเริ่มรอบใหม่ได้")
-                sure = st.checkbox("ตรวจแล้วว่าไฟล์เปิดได้", key="cycle_confirm", disabled=not ready)
-                st.button(
-                    "🔄 เริ่มรอบใหม่", key="cycle_start", disabled=not (ready and sure),
-                    on_click=_start_new_cycle, args=(fingerprint,),
-                )
         backup = st.file_uploader("กู้คืนจากไฟล์ Excel ที่บันทึกไว้", type=["xlsx", "json"], key="cycle_restore")
         if backup is not None:
             st.button("กู้คืนข้อมูล", key="cycle_restore_go", on_click=_restore_backup, args=(backup,))
 
 
 def _require_download_before_new_day(chosen_date, page="history"):
-    """ครบ 10 ชุดงานแล้ว ห้ามทำวันใหม่จนกว่าจะดาวน์โหลดและเริ่มรอบใหม่"""
-    days = _cycle_dates(_load_report_store())
-    if len(days) < CYCLE_DAYS or _job_date(page, chosen_date.strftime("%Y-%m-%d")) in days:
+    """เลือกวันของรอบใหม่ ต้องบันทึกไฟล์รอบเก่าก่อน"""
+    period = _oldest_period(_load_report_store())
+    if not period:
         return
-    render_user_admin()
-    st.error(
-        f"🔒 ครบ {CYCLE_DAYS} ชุดงานแล้ว ยังทำวันที่ {chosen_date:%d/%m/%Y} ไม่ได้\n\n"
-        "ในแถบข้าง ให้ดาวน์โหลด Excel ติ๊กยืนยัน แล้วกด “เริ่มรอบใหม่” "
-        "(ถ้าจะดูข้อมูลเดิม ให้เลือกวันที่ในรอบนี้)"
-    )
-    _render_cycle_tools()
-    st.stop()
+    if _period(_job_date(page, chosen_date.strftime("%Y-%m-%d"))) > period:
+        _show_forced_save(period)
 
 
 def _bangkok_today():
@@ -3365,6 +3453,8 @@ def _render_close_job(files, report_date):
         unsafe_allow_html=True,
     )
 
+
+_force_cycle_save()
 
 if sheet_selection == NAV[1]:
     morning_date, report_date_warnings = _sync_page("morning", _active_uploads, report_date_slot)
