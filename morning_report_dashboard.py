@@ -1264,19 +1264,58 @@ def _upload_slot(day):
     return f"{day:%Y%m%d}_{st.session_state.get(f'_upload_reset_{day:%Y-%m-%d}', 0)}"
 
 
-def _wrong_date_files(files):
-    """ไฟล์ RP01 ที่ Delivery Date ไม่ตรงกับวันที่ที่เลือก"""
-    found = []
-    for key, label in (("rp01_1610", "RP01 ประมาณการรับ"), ("rp01_2200", "RP01 หลัง 22.00")):
+def _report_dates_from_upload(upload, required_headers, date_column):
+    """อ่านวันที่ทั้งหมดจากคอลัมน์วันที่ของรายงาน ไม่ใช้ Report Date บนหัวกระดาษ"""
+    if upload is None:
+        return []
+    frame = _read_report(upload, required_headers)
+    column = _column(frame, date_column)
+    dates = frame[column].map(_date_value)
+    return sorted(set(value for value in dates if value is not None))
+
+
+def _validate_night_report_dates(files, chosen_date):
+    """Night ต้องใช้วันที่เดียวกันทั้ง RP01 16.00, RP01 22.00 และ RP03"""
+    specs = (
+        ("rp01_1610", "RP01 16.00", ("Pallets Qty", "P/O", "Delivery Date"), "Delivery Date"),
+        ("rp01_2200", "RP01 22.00", ("Pallets Qty", "P/O", "Delivery Date"), "Delivery Date"),
+        ("rp03", "RP03", ("Total Case Qty (iLPNs)", "Verified Date"), "Verified Date"),
+    )
+    errors = []
+    actual_dates = {}
+    for key, label, required, date_column in specs:
         upload = files.get(key)
         if upload is None:
             continue
         try:
-            file_date = _report_date_from_frame(_read_report(upload, ["Pallets Qty"]))
-        except Exception:
-            file_date = None
-        found.append((label, upload.name, file_date))
-    return found
+            dates = _report_dates_from_upload(upload, required, date_column)
+        except Exception as exc:
+            errors.append(f"{label} ({upload.name}): อ่านคอลัมน์ {date_column} ไม่ได้ ({exc})")
+            continue
+        if not dates:
+            errors.append(f"{label} ({upload.name}): ไม่พบวันที่ในคอลัมน์ {date_column}")
+            continue
+        actual_dates[label] = dates
+        if len(dates) > 1:
+            date_text = ", ".join(d.strftime("%d/%m/%Y") for d in dates)
+            errors.append(f"{label} มีข้อมูลหลายวันในไฟล์เดียว: {date_text}")
+        if any(d != chosen_date for d in dates):
+            date_text = ", ".join(d.strftime("%d/%m/%Y") for d in dates)
+            errors.append(
+                f"{label} เป็นวันที่ {date_text} แต่เลือกวันที่ {chosen_date:%d/%m/%Y}"
+            )
+
+    # ตรวจซ้ำระหว่างรายงานที่อัปโหลด แม้ผู้ใช้เลือกวันตรงกับไฟล์บางชุดก็ตาม
+    if len(actual_dates) > 1:
+        first_label, first_dates = next(iter(actual_dates.items()))
+        first_set = set(first_dates)
+        for label, dates in list(actual_dates.items())[1:]:
+            if set(dates) != first_set:
+                errors.append(
+                    f"วันที่ {first_label} ({', '.join(d.strftime('%d/%m/%Y') for d in first_dates)}) "
+                    f"ไม่ตรงกับ {label} ({', '.join(d.strftime('%d/%m/%Y') for d in dates)})"
+                )
+    return errors
 
 
 def _step(key):
@@ -2789,25 +2828,19 @@ uploaded_rp42 = _active_uploads["rp42"]
 
 
 def _import_for_date(page_id, files, chosen_date):
-    """อ่านไฟล์เข้าวันที่ที่เลือกเท่านั้น ถ้า RP01 เป็นวันอื่นจะไม่รับไฟล์ทั้งชุด"""
-    checked = _wrong_date_files(files)
-    wrong = [item for item in checked if item[2] and item[2] != chosen_date]
-    if wrong:
-        for label, name, file_date in wrong:
+    """ตรวจวันที่ของรายงานก่อนอ่านยอดหรือบันทึกไฟล์ดิบ ป้องกันข้อมูลข้ามวัน"""
+    if page_id == "history":
+        date_errors = _validate_night_report_dates(files, chosen_date)
+        if date_errors:
             st.sidebar.error(
-                f"⛔ {label} ({name}) เป็นข้อมูลวันที่ {file_date:%d/%m/%Y} "
-                f"แต่เลือกวันที่ {chosen_date:%d/%m/%Y} · ยังไม่ได้บันทึก กรุณาเลือกวันที่ให้ตรงแล้ว Import ใหม่"
+                "⛔ ยกเลิกการ Import ชุดนี้: วันที่รายงานไม่ตรงกันหรือไม่ตรงกับวันที่เลือก "
+                "ระบบจะไม่อ่านยอดและไม่บันทึกไฟล์ดิบ"
             )
-        for key in files:
-            files[key] = None
-        if page_id == "history":
-            for key in close_job_uploads:
-                close_job_uploads[key] = None
-    for label, name, file_date in checked:
-        if file_date is None:
-            st.sidebar.warning(
-                f"อ่าน Delivery Date ใน {label} ({name}) ไม่ได้ · ระบบบันทึกเข้าวันที่ {chosen_date:%d/%m/%Y} ที่เลือกไว้"
-            )
+            for message in date_errors:
+                st.sidebar.warning(message)
+            empty_uploads = (None, None, None, None)
+            signature_key = f"_last_import_signature_{page_id}_{chosen_date}"
+            return {}, None, empty_uploads, False, signature_key, ""
     _keep_raw_files(
         page_id, chosen_date.strftime("%Y-%m-%d"),
         {**files, **(close_job_uploads if page_id == "history" else {})},
