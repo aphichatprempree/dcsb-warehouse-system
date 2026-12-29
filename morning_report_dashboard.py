@@ -3374,7 +3374,11 @@ def _render_service_level():
         json.dumps(signature_payload, ensure_ascii=False, default=str).encode("utf-8")
     ).hexdigest()
 
-    if st.button("จับคู่และเตรียม 2 คอลัมน์สำหรับคัดลอก", type="primary", key="service_level_run_lookup"):
+    if st.button(
+        "Run · จับคู่และสร้าง Excel สำหรับวางในไฟล์หลัก",
+        type="primary",
+        key="service_level_run_lookup",
+    ):
         try:
             results, stats = _service_level_build_results(
                 main_frame,
@@ -3408,7 +3412,7 @@ def _render_service_level():
 
     if st.session_state.get("service_level_output_signature") == config_signature:
         stats = st.session_state["service_level_output_stats"]
-        st.success("เตรียมผลลัพธ์แล้ว · มีเฉพาะคอลัมน์สาเหตุหลักและสาเหตุย่อย")
+        st.success("VLookup เสร็จแล้ว · สร้าง Excel สำหรับนำไปวางในไฟล์หลักได้")
         stat_cols = st.columns(4)
         stat_cols[0].metric("Reject", f"{stats['reject']:,}")
         stat_cols[1].metric("RP42", f"{stats['rp42']:,}")
@@ -3429,12 +3433,15 @@ def _render_service_level():
             hide_index=True,
             use_container_width=True,
         )
-        st.caption("คัดลอกเฉพาะ 2 คอลัมน์ด้านล่าง แล้ววางใน Excel ให้ตรงแถว · ไม่มีหัวตารางในข้อมูลที่คัดลอก")
+        st.caption(
+            "ผลลัพธ์เรียงตามแถวที่วางมา · Excel มีเฉพาะสาเหตุหลักและสาเหตุย่อย · "
+            "คัดลอกด้านล่างไปวางตรงคอลัมน์ P/Q ได้โดยไม่มีหัวตาราง"
+        )
         st.code(st.session_state["service_level_output_tsv"], language="text")
         st.download_button(
-            "ดาวน์โหลด Excel เฉพาะ 2 คอลัมน์เหตุผล",
+            "ดาวน์โหลด Excel สำหรับวางในไฟล์หลัก · 2 คอลัมน์",
             data=st.session_state["service_level_output_bytes"],
-            file_name="Service_Level_Reason_Output.xlsx",
+            file_name="Service_Level_For_Main.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             key="service_level_download_reasons",
         )
