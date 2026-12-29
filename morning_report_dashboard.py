@@ -3026,7 +3026,7 @@ def _sl_clear_upload():
 
 def _sl_render_download(main_text, reject_text, rp42_file, crossdock_wins):
     if not main_text.strip() or not reject_text.strip() or not rp42_file:
-        st.info("ใส่ข้อมูลข้อ 1–3 ให้ครบก่อน")
+        st.info("วางข้อมูลข้อ 1–2 และ Import RP42 จากแถบด้านซ้ายก่อน")
         return
     try:
         main_frame = _sl_read_main(main_text)
@@ -4002,7 +4002,6 @@ SERVICE_LEVEL_CSS = """<style>
   border:1.5px solid #19b9a0; color:#14927f; }
 [data-testid="stMain"] .sl-pill.fill { color:#fff; border-color:transparent; background:linear-gradient(90deg,#17a99a,#25d0a4); }
 [data-testid="stMain"] [class*="st-key-sl_card"] { padding:1.15rem 1.3rem 1.3rem !important; position:relative; }
-[data-testid="stMain"] .st-key-sl_card_rp42, [data-testid="stMain"] .st-key-sl_card_run { min-height:265px; }
 [data-testid="stMain"] .sl-step { display:flex; align-items:center; gap:.8rem; padding-bottom:.7rem; margin-bottom:.9rem;
   border-bottom:4px solid transparent; border-image:linear-gradient(90deg,var(--c1),var(--c2)) 1; }
 [data-testid="stMain"] .sl-num { flex:0 0 40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center;
@@ -4011,16 +4010,12 @@ SERVICE_LEVEL_CSS = """<style>
 [data-testid="stMain"] .sl-hint { font-size:.8rem; color:#8a93a8; }
 [data-testid="stMain"] .sl-s1 { --c1:#149c9a; --c2:#27d3a2; }
 [data-testid="stMain"] .sl-s2 { --c1:#4b4fa8; --c2:#b257d8; }
-[data-testid="stMain"] .sl-s3 { --c1:#4b4fa8; --c2:#19b9a0; }
-[data-testid="stMain"] .sl-s4 { --c1:#ef3f4f; --c2:#ff8a5c; }
+[data-testid="stMain"] .sl-s3 { --c1:#ef3f4f; --c2:#ff8a5c; }
 [data-testid="stMain"] [class*="st-key-sl_card"] [data-baseweb="textarea"] { border:1px solid #e3e7ef !important;
   border-radius:8px !important; background:#f5f7fb !important; }
 [data-testid="stMain"] [class*="st-key-sl_card"] [data-baseweb="textarea"]:focus-within { border-color:#19b9a0 !important; }
 [data-testid="stMain"] [class*="st-key-sl_card"] textarea { background:transparent !important; color:#2c3654 !important;
   font-family:ui-monospace,Consolas,monospace; font-size:.85rem; }
-[data-testid="stMain"] .sl-file { padding:.7rem 1.1rem; border-radius:999px; font-weight:700; margin-bottom:.9rem; overflow-wrap:anywhere; }
-[data-testid="stMain"] .sl-file.ok { color:#0f7d6c; background:#e3f8f3; }
-[data-testid="stMain"] .sl-file.wait { color:#c62f3f; background:#fdeaec; }
 [data-testid="stMain"] .st-key-service_level_download_reasons button { width:100%; min-height:56px; border:none !important;
   border-radius:999px !important; background:linear-gradient(90deg,#4b4fa8,#19b9a0) !important;
   box-shadow:0 8px 18px rgba(31,95,130,.3) !important; }
@@ -4053,7 +4048,6 @@ SERVICE_LEVEL_CSS = """<style>
   box-shadow:inset 0 6px 12px rgba(35,48,80,.2), inset 0 1px 3px rgba(35,48,80,.2), 0 2px 0 #fff; }
 [data-testid="stMain"] [class*="st-key-sl_card"] [data-baseweb="textarea"]:focus-within {
   box-shadow:inset 0 6px 12px rgba(35,48,80,.18), 0 0 0 3px rgba(25,185,160,.3), 0 0 18px rgba(25,185,160,.35); }
-[data-testid="stMain"] .sl-file { box-shadow:inset 0 2px 0 rgba(255,255,255,.8), 0 4px 0 rgba(80,90,130,.2), 0 10px 16px rgba(20,30,60,.18); }
 [data-testid="stMain"] .st-key-service_level_download_reasons { padding-bottom:8px; }
 [data-testid="stMain"] .st-key-service_level_download_reasons button {
   box-shadow:inset 0 2px 0 rgba(255,255,255,.4), inset 0 -4px 8px rgba(0,0,0,.2), 0 7px 0 #2f3a72,
@@ -4065,7 +4059,6 @@ SERVICE_LEVEL_CSS = """<style>
 [data-testid="stMain"] { background:linear-gradient(135deg,#0d1b38 0%,#10344f 52%,#0d5c63 100%) !important; }
 [data-testid="stMain"] .st-key-sl_card_main { --edge:#0d7f7a; }
 [data-testid="stMain"] .st-key-sl_card_reject { --edge:#5b21b6; }
-[data-testid="stMain"] .st-key-sl_card_rp42 { --edge:#0e6f86; }
 [data-testid="stMain"] .st-key-sl_card_run { --edge:#c2413b; }
 [data-testid="stMain"] .sl-hero, [data-testid="stMain"] [class*="st-key-sl_card"] {
   background:linear-gradient(180deg,#eaf4f8 0,#f3f9fb 58px,#ffffff 59px,#ffffff 78%,#eef2f8 100%); }
@@ -4121,23 +4114,10 @@ def _render_service_level():
             label_visibility="collapsed",
         )
 
-    bottom_left, bottom_right = st.columns(2, gap="medium")
-    with bottom_left, st.container(border=True, key="sl_card_rp42"):
-        _sl_step(3, "ไฟล์ RP42 - ASN Status", "Import จากแถบด้านซ้าย")
-        if rp42_file:
-            st.markdown(f'<div class="sl-file ok">✅ {html.escape(rp42_file["name"])}</div>', unsafe_allow_html=True)
-        else:
-            st.markdown('<div class="sl-file wait">⏳ ยังไม่ได้เลือกไฟล์ RP42</div>', unsafe_allow_html=True)
-        both_rule = st.selectbox(
-            "ถ้าเป็น Cross dock และ RP42 มีเวลา (ไม่มี Reject)",
-            ["ใช้เวลา RP42 · Supplier - มายื่นบิลแล้ว", "ใช้ Cross dock · คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)"],
-            key="service_level_crossdock_rp42_priority",
-        )
-    crossdock_wins = both_rule.startswith("ใช้ Cross dock")
-
-    with bottom_right, st.container(border=True, key="sl_card_run"):
-        _sl_step(4, "ดาวน์โหลดผลลัพธ์", "ปุ่มจะแสดงเมื่อข้อมูลครบ")
-        _sl_render_download(main_text, reject_text, rp42_file, crossdock_wins)
+    with st.container(border=True, key="sl_card_run"):
+        _sl_step(3, "ดาวน์โหลดผลลัพธ์", "Import RP42 จากแถบด้านซ้าย · ปุ่มจะแสดงเมื่อข้อมูลครบ")
+        # Cross dock ที่มีเวลาใน RP42 (ไม่มี Reject) ใช้ "Supplier - มายื่นบิลแล้ว"
+        _sl_render_download(main_text, reject_text, rp42_file, crossdock_wins=False)
 
 
 # --- Sidebar เมนูเลือกชีตรายงาน ---
