@@ -2730,7 +2730,6 @@ body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys
 
 # --- Service Level: พื้นที่ตั้งต้นสำหรับเตรียมข้อมูล Excel ---
 SERVICE_LEVEL_FILES = [
-    ("main", "ไฟล์หลักสำหรับนำข้อมูลไปวาง"),
     ("master_reject", "Master Reject"),
     ("rp42", "RP42"),
 ]
@@ -3030,6 +3029,18 @@ def _service_level_read_frame(file_record, sheet_name, header_row):
     return frame
 
 
+def _service_level_read_pasted_table(text, has_header):
+    header = 0 if has_header else None
+    frame = pd.read_csv(
+        io.StringIO(text), sep="\t", header=header, dtype=object, keep_default_na=False
+    )
+    if not has_header:
+        frame.columns = [f"คอลัมน์ {index + 1}" for index in range(len(frame.columns))]
+    else:
+        frame.columns = [str(column).strip() for column in frame.columns]
+    return frame
+
+
 def _service_level_column_default(columns, aliases):
     normalized = {column: _clean_header(column) for column in columns}
     for alias in aliases:
@@ -3175,34 +3186,22 @@ def _service_level_build_results(
     return pd.DataFrame(output_rows), stats
 
 
-def _service_level_write_back(file_record, sheet_name, header_row, results):
-    if Path(file_record["name"]).suffix.casefold() != ".xlsx":
-        raise ValueError("ไฟล์หลักสำหรับเขียนผลต้องเป็น .xlsx")
-    workbook = load_workbook(io.BytesIO(file_record["data"]))
-    sheet = workbook[sheet_name]
-    wanted_headers = ("สาเหตุหลัก", "สาเหตุย่อย")
-    column_by_header = {}
-    for column_index in range(1, sheet.max_column + 1):
-        value = sheet.cell(row=header_row, column=column_index).value
-        if value is not None:
-            column_by_header.setdefault(_clean_header(value), column_index)
-    target_columns = []
-    for header in wanted_headers:
-        normalized = _clean_header(header)
-        column_index = column_by_header.get(normalized)
-        if column_index is None:
-            column_index = sheet.max_column + 1
-            cell = sheet.cell(row=header_row, column=column_index, value=header)
-            cell.font = Font(bold=True, color="FFFFFF")
-            cell.fill = PatternFill("solid", fgColor="174E68")
-            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-            sheet.column_dimensions[get_column_letter(column_index)].width = 42
-        target_columns.append(column_index)
-
-    for offset, row in enumerate(results.itertuples(index=False, name=None), start=1):
-        excel_row = header_row + offset
-        sheet.cell(row=excel_row, column=target_columns[0], value=row[0] or None)
-        sheet.cell(row=excel_row, column=target_columns[1], value=row[1] or None)
+def _service_level_output_workbook(results):
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "สาเหตุสำหรับวาง"
+    sheet.append(["สาเหตุหลัก", "สาเหตุย่อย"])
+    for cell in sheet[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="174E68")
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    for row in results[["สาเหตุหลัก", "สาเหตุย่อย"]].itertuples(index=False, name=None):
+        sheet.append(["" if pd.isna(value) else str(value) for value in row])
+    sheet.freeze_panes = "A2"
+    sheet.auto_filter.ref = sheet.dimensions
+    sheet.column_dimensions["A"].width = 48
+    sheet.column_dimensions["B"].width = 64
+    sheet.row_dimensions[1].height = 32
     output = io.BytesIO()
     workbook.save(output)
     return output.getvalue()
@@ -3213,16 +3212,35 @@ def _render_service_level():
         """
         <div style="padding:1.1rem 1.35rem;border-radius:18px;background:linear-gradient(120deg,#174e68,#287f88);color:white;margin-bottom:1rem">
           <div style="font-size:1.65rem;font-weight:800">Service Level</div>
-          <div style="opacity:.9">เตรียมไฟล์อ้างอิงและตารางสาเหตุสำหรับนำไปใช้กับไฟล์หลัก</div>
+          <div style="opacity:.9">วางข้อมูลจากไฟล์หลัก แล้วคัดลอกสองช่องสาเหตุกลับไปวางใน Excel</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
     st.info(
-        "หน้านี้แยกจาก Night / Morning / Close JOB · อัปโหลดเฉพาะไฟล์หลัก, Master Reject และ RP42 "
-        "ส่วน Sup. cross dock และ Master สาเหตุหลักฝังเป็นตารางอ้างอิงในโปรแกรมแล้ว"
+        "คัดลอกช่วงข้อมูล Item และรหัส Vendor จากไฟล์หลักมาวางด้านล่าง · "
+        "อัปโหลดเฉพาะ Master Reject และ RP42 · ตาราง Sup. cross dock และ Master สาเหตุหลักซ่อนอยู่และใช้จับคู่อัตโนมัติ"
     )
 
+    pasted_text = st.text_area(
+        "วางข้อมูลที่คัดลอกจาก Excel (รวมคอลัมน์ Item และรหัส Vendor)",
+        key="service_level_pasted_main_data",
+        height=150,
+        placeholder="Item\tVendor\n10001234\t91\n10005678\t132",
+    )
+    has_header = st.checkbox(
+        "แถวแรกที่วางมาเป็นหัวคอลัมน์", value=True, key="service_level_pasted_has_header"
+    )
+    if not pasted_text.strip():
+        st.caption("คัดลอกคอลัมน์ Item และรหัส Vendor จากไฟล์หลัก แล้ววางในช่องนี้")
+        return
+    try:
+        main_frame = _service_level_read_pasted_table(pasted_text, has_header)
+    except Exception as exc:
+        st.error(f"อ่านข้อมูลที่วางไม่สำเร็จ: {exc}")
+        return
+
+    st.markdown("### ไฟล์อ้างอิงที่ใช้จับคู่")
     columns = st.columns(2, gap="medium")
     uploaded_records = {}
     for index, (file_id, label) in enumerate(SERVICE_LEVEL_FILES):
@@ -3231,9 +3249,9 @@ def _render_service_level():
             widget_key = f"service_level_uploader_{file_id}"
             uploaded = st.file_uploader(
                 label,
-                type=["xlsx"] if file_id == "main" else ["xlsx", "xls", "csv"],
+                type=["xlsx", "xls", "csv"],
                 key=widget_key,
-                help="ไฟล์จะถูกเก็บไว้ในหน้านี้ระหว่างใช้งาน Service Level",
+                help="ไฟล์อ้างอิงจะใช้จับคู่ภายในโปรแกรม ไม่ถูกรวมลงในผลลัพธ์",
             )
             if uploaded is not None:
                 st.session_state[storage_key] = {"name": uploaded.name, "data": uploaded.getvalue()}
@@ -3249,69 +3267,24 @@ def _render_service_level():
             with st.expander(f"ดูตัวอย่าง · {label}", expanded=False):
                 _service_level_preview(saved, label)
 
-    present = sum(record is not None for record in uploaded_records.values())
-    st.caption(f"เลือกไฟล์แล้ว {present}/{len(SERVICE_LEVEL_FILES)} รายการ")
-
-    cross_dock, master_reason = _service_level_reference_frames()
-    st.markdown("### ตารางอ้างอิงในโปรแกรม")
-    cross_dock_tab, master_reason_tab = st.tabs(["Sup. cross dock", "Master สาเหตุหลัก"])
-    with cross_dock_tab:
-        st.caption(
-            f"รหัสลูกค้าและชื่อลูกค้า · {len(cross_dock):,} รายการ · คงรายการซ้ำตามข้อมูลที่ให้มา"
-        )
-        duplicate_ids = cross_dock.loc[
-            cross_dock["รหัสลูกค้า"].duplicated(keep=False), "รหัสลูกค้า"
-        ].drop_duplicates().tolist()
-        if duplicate_ids:
-            st.warning("รหัสลูกค้าซ้ำในรายการ: " + ", ".join(duplicate_ids))
-        search = st.text_input(
-            "ค้นหารหัสหรือชื่อลูกค้า", key="service_level_cross_dock_search"
-        ).strip()
-        visible_cross_dock = cross_dock
-        if search:
-            match = cross_dock.astype(str).apply(
-                lambda column: column.str.contains(search, case=False, regex=False)
-            ).any(axis=1)
-            visible_cross_dock = cross_dock.loc[match]
-        st.dataframe(visible_cross_dock, hide_index=True, use_container_width=True, height=360)
-    with master_reason_tab:
-        st.caption(f"สาเหตุหลักและสาเหตุย่อย · {len(master_reason):,} หมวด")
-        st.dataframe(master_reason, hide_index=True, use_container_width=True, height=420)
-
-    st.markdown("### เติมสาเหตุลงในไฟล์หลัก")
-    st.caption(
-        "ลำดับกฎ: Reject ที่พบใน Master Reject มาก่อนเสมอ · จากนั้นใช้เวลา RP42 หรือ Cross dock · "
-        "ถ้าไม่พบทั้งสามแหล่ง ใช้ Supplier - ไม่มายื่นบิล ไม่มาส่งสินค้า"
-    )
-    main_file = uploaded_records.get("main")
     reject_file = uploaded_records.get("master_reject")
     rp42_file = uploaded_records.get("rp42")
-    if not main_file or not reject_file or not rp42_file:
-        st.info("อัปโหลดไฟล์หลัก, Master Reject และ RP42 ก่อน แล้วจึงตั้งค่าคอลัมน์เพื่อจับคู่")
-        return
-    if Path(main_file["name"]).suffix.casefold() != ".xlsx":
-        st.error("ไฟล์หลักสำหรับเติมผลกลับต้องเป็น .xlsx")
+    if not reject_file or not rp42_file:
+        st.info("วางข้อมูลหลักและอัปโหลด Master Reject กับ RP42 ก่อนเริ่มจับคู่")
         return
 
     try:
-        main_sheets = _service_level_sheet_names(main_file)
         reject_sheets = _service_level_sheet_names(reject_file)
         rp42_sheets = _service_level_sheet_names(rp42_file)
-        if not main_sheets or not reject_sheets or not rp42_sheets:
+        if not reject_sheets or not rp42_sheets:
             raise ValueError("ไม่พบชีตข้อมูลในไฟล์ที่เลือก")
     except Exception as exc:
         st.error(f"อ่านรายชื่อชีตไม่สำเร็จ: {exc}")
         return
 
     st.markdown("#### เลือกชีตและแถวหัวคอลัมน์")
-    sheet_cols = st.columns(3, gap="small")
+    sheet_cols = st.columns(2, gap="small")
     with sheet_cols[0]:
-        main_sheet = st.selectbox("ชีตไฟล์หลัก", main_sheets, key="service_level_main_sheet")
-        main_header_row = st.number_input(
-            "แถวหัวคอลัมน์ · ไฟล์หลัก", min_value=1, max_value=50, value=1, step=1,
-            key="service_level_main_header_row",
-        )
-    with sheet_cols[1]:
         reject_sheet = st.selectbox(
             "ชีต Master Reject", reject_sheets, key="service_level_reject_sheet"
         )
@@ -3319,7 +3292,7 @@ def _render_service_level():
             "แถวหัวคอลัมน์ · Master Reject", min_value=1, max_value=50, value=1, step=1,
             key="service_level_reject_header_row",
         )
-    with sheet_cols[2]:
+    with sheet_cols[1]:
         rp42_sheet = st.selectbox("ชีต RP42", rp42_sheets, key="service_level_rp42_sheet")
         rp42_header_row = st.number_input(
             "แถวหัวคอลัมน์ · RP42", min_value=1, max_value=50, value=1, step=1,
@@ -3327,22 +3300,21 @@ def _render_service_level():
         )
 
     try:
-        main_frame = _service_level_read_frame(main_file, main_sheet, int(main_header_row))
         reject_frame = _service_level_read_frame(reject_file, reject_sheet, int(reject_header_row))
         rp42_frame = _service_level_read_frame(rp42_file, rp42_sheet, int(rp42_header_row))
     except Exception as exc:
         st.error(f"อ่านตารางที่เลือกไม่สำเร็จ: {exc}")
         return
 
-    st.markdown("#### เลือกคอลัมน์ที่จะใช้ค้นหา")
+    st.markdown("#### เลือกคอลัมน์ที่จะใช้จับคู่")
     column_cols = st.columns(3, gap="small")
     with column_cols[0]:
         main_item_column = _service_level_select_column(
-            main_frame, "Item ในไฟล์หลัก", "service_level_main_item_column",
+            main_frame, "Item ที่วางมา", "service_level_main_item_column",
             ("Item", "Item Code", "Item Number"),
         )
         main_vendor_column = _service_level_select_column(
-            main_frame, "รหัส Vendor ในไฟล์หลัก", "service_level_main_vendor_column",
+            main_frame, "รหัส Vendor ที่วางมา", "service_level_main_vendor_column",
             ("Vendor Code", "Vendor", "Vendor ID", "Supplier Code"),
         )
     with column_cols[1]:
@@ -3383,24 +3355,26 @@ def _render_service_level():
         rp42_item_column, check_in_column, verified_column,
     )
     if any(column is None for column in selected_columns):
-        st.warning("ไฟล์ที่เลือกไม่มีหัวคอลัมน์ให้อ่าน กรุณาตรวจแถวหัวคอลัมน์ด้านบน")
+        st.warning("เลือกคอลัมน์ Item, Vendor, Reject และเวลา RP42 ให้ครบก่อนจับคู่")
         return
 
     signature_payload = {
+        "pasted_main": hashlib.sha256(pasted_text.encode("utf-8")).hexdigest(),
         "files": {
             key: hashlib.sha256(record["data"]).hexdigest()
-            for key, record in (("main", main_file), ("reject", reject_file), ("rp42", rp42_file))
+            for key, record in (("reject", reject_file), ("rp42", rp42_file))
         },
-        "sheets": (main_sheet, reject_sheet, rp42_sheet),
-        "header_rows": (int(main_header_row), int(reject_header_row), int(rp42_header_row)),
+        "sheets": (reject_sheet, rp42_sheet),
+        "header_rows": (int(reject_header_row), int(rp42_header_row)),
         "columns": selected_columns,
+        "has_header": has_header,
         "crossdock_wins_when_both": crossdock_wins_when_both,
     }
     config_signature = hashlib.sha256(
         json.dumps(signature_payload, ensure_ascii=False, default=str).encode("utf-8")
     ).hexdigest()
 
-    if st.button("จับคู่และเติมสาเหตุ 2 ช่อง", type="primary", key="service_level_run_lookup"):
+    if st.button("จับคู่และเตรียม 2 คอลัมน์สำหรับคัดลอก", type="primary", key="service_level_run_lookup"):
         try:
             results, stats = _service_level_build_results(
                 main_frame,
@@ -3415,29 +3389,26 @@ def _render_service_level():
                 verified_column,
                 crossdock_wins_when_both,
             )
-            output_bytes = _service_level_write_back(
-                main_file, main_sheet, int(main_header_row), results
+            preview = results.head(20).copy()
+            output_tsv = "\n".join(
+                "\t".join(
+                    str(value).replace("\t", " ").replace("\r", " ").replace("\n", " ")
+                    if _service_level_has_value(value) else ""
+                    for value in row
+                )
+                for row in results[["สาเหตุหลัก", "สาเหตุย่อย"]].itertuples(index=False, name=None)
             )
-            preview = pd.concat(
-                [
-                    main_frame[[main_item_column, main_vendor_column]].reset_index(drop=True),
-                    results.reset_index(drop=True),
-                ],
-                axis=1,
-            ).head(20)
             st.session_state["service_level_output_signature"] = config_signature
-            st.session_state["service_level_output_bytes"] = output_bytes
-            st.session_state["service_level_output_name"] = (
-                f"{Path(main_file['name']).stem}_Service_Level.xlsx"
-            )
+            st.session_state["service_level_output_bytes"] = _service_level_output_workbook(results)
+            st.session_state["service_level_output_tsv"] = output_tsv
             st.session_state["service_level_output_preview"] = preview
             st.session_state["service_level_output_stats"] = stats
         except Exception as exc:
-            st.error(f"จับคู่ข้อมูลหรือเขียนไฟล์ไม่สำเร็จ: {exc}")
+            st.error(f"จับคู่ข้อมูลไม่สำเร็จ: {exc}")
 
     if st.session_state.get("service_level_output_signature") == config_signature:
         stats = st.session_state["service_level_output_stats"]
-        st.success("เตรียมไฟล์หลักพร้อมสาเหตุแล้ว")
+        st.success("เตรียมผลลัพธ์แล้ว · มีเฉพาะคอลัมน์สาเหตุหลักและสาเหตุย่อย")
         stat_cols = st.columns(4)
         stat_cols[0].metric("Reject", f"{stats['reject']:,}")
         stat_cols[1].metric("RP42", f"{stats['rp42']:,}")
@@ -3458,12 +3429,14 @@ def _render_service_level():
             hide_index=True,
             use_container_width=True,
         )
+        st.caption("คัดลอกเฉพาะ 2 คอลัมน์ด้านล่าง แล้ววางใน Excel ให้ตรงแถว · ไม่มีหัวตารางในข้อมูลที่คัดลอก")
+        st.code(st.session_state["service_level_output_tsv"], language="text")
         st.download_button(
-            "ดาวน์โหลดไฟล์หลักที่เติมสาเหตุแล้ว",
+            "ดาวน์โหลด Excel เฉพาะ 2 คอลัมน์เหตุผล",
             data=st.session_state["service_level_output_bytes"],
-            file_name=st.session_state["service_level_output_name"],
+            file_name="Service_Level_Reason_Output.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            key="service_level_download_main",
+            key="service_level_download_reasons",
         )
 
 
