@@ -3218,21 +3218,21 @@ def _render_service_level():
         unsafe_allow_html=True,
     )
     st.info(
-        "คัดลอกช่วงข้อมูล Item และรหัส Vendor จากไฟล์หลักมาวางด้านล่าง · "
+        "คัดลอกช่วงจากไฟล์หลักที่มีคอลัมน์ Vendor และ Item Name (เช่น D:J) มาวางด้านล่าง · "
         "อัปโหลดเฉพาะ Master Reject และ RP42 · ตาราง Sup. cross dock และ Master สาเหตุหลักซ่อนอยู่และใช้จับคู่อัตโนมัติ"
     )
 
     pasted_text = st.text_area(
-        "วางข้อมูลที่คัดลอกจาก Excel (รวมคอลัมน์ Item และรหัส Vendor)",
+        "วางช่วงข้อมูลที่คัดลอกจาก Excel (ต้องมี Vendor และ Item Name)",
         key="service_level_pasted_main_data",
         height=150,
-        placeholder="Item\tVendor\n10001234\t91\n10005678\t132",
+        placeholder="Vendor\tItem Name\n73419\t6301609\n00571\t3200523",
     )
     has_header = st.checkbox(
         "แถวแรกที่วางมาเป็นหัวคอลัมน์", value=True, key="service_level_pasted_has_header"
     )
     if not pasted_text.strip():
-        st.caption("คัดลอกคอลัมน์ Item และรหัส Vendor จากไฟล์หลัก แล้ววางในช่องนี้")
+        st.caption("คัดลอกคอลัมน์ Vendor และ Item Name จากไฟล์หลัก แล้ววางในช่องนี้")
         return
     try:
         main_frame = _service_level_read_pasted_table(pasted_text, has_header)
@@ -3310,17 +3310,17 @@ def _render_service_level():
     column_cols = st.columns(3, gap="small")
     with column_cols[0]:
         main_item_column = _service_level_select_column(
-            main_frame, "Item ที่วางมา", "service_level_main_item_column",
-            ("Item", "Item Code", "Item Number"),
+            main_frame, "Item Name ที่วางมา", "service_level_main_item_column",
+            ("Item Name", "Item", "Item Code", "Item Number"),
         )
         main_vendor_column = _service_level_select_column(
-            main_frame, "รหัส Vendor ที่วางมา", "service_level_main_vendor_column",
-            ("Vendor Code", "Vendor", "Vendor ID", "Supplier Code"),
+            main_frame, "Vendor ที่วางมา", "service_level_main_vendor_column",
+            ("Vendor", "Vendor Code", "Vendor ID", "Supplier Code"),
         )
     with column_cols[1]:
         reject_item_column = _service_level_select_column(
-            reject_frame, "Item ใน Master Reject", "service_level_reject_item_column",
-            ("Item", "Item Code", "Item Number"),
+            reject_frame, "Item Name / Item ใน Master Reject", "service_level_reject_item_column",
+            ("Item Name", "Item", "Item Code", "Item Number"),
         )
         reject_reason_column = _service_level_select_column(
             reject_frame, "สาเหตุ Reject ใน Master Reject", "service_level_reject_reason_column",
@@ -3328,8 +3328,8 @@ def _render_service_level():
         )
     with column_cols[2]:
         rp42_item_column = _service_level_select_column(
-            rp42_frame, "Item ใน RP42", "service_level_rp42_item_column",
-            ("Item", "Item Code", "Item Number"),
+            rp42_frame, "Item Name / Item ใน RP42", "service_level_rp42_item_column",
+            ("Item Name", "Item", "Item Code", "Item Number"),
         )
         check_in_column = _service_level_select_column(
             rp42_frame, "CHECK_IN_DTTM", "service_level_rp42_check_in_column",
