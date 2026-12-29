@@ -2746,12 +2746,14 @@ SUP_CROSS_DOCK_IDS = set("""91 132 186 390 630 887 1588 1852 1883 2272 2743 1233
 2039683 71648 2051568 2052795 2051651 2053134 2052318 2056264 73748""".split())
 
 MASTER_REASON_DATA = [
-    ("CN - ตราแดง / สินค้าชำรุด", "เปียก แตก บวม บุบ ขาด รั่วซึม ไม่มีลม ปนเปื้อน ปลอมปน เสีย ไม่ได้คุณภาพ มีคราบสกปรก\nแพ็กเกจชำรุด บุบ ฉีก ขาด แตก, แพ็กเกจไม่เหมือนกัน"),
-    ("CN - ตราแดง / สินค้าสลับตัว", "สลับตัว ผิดตัว , ผิดรายการ"),
-    ("CN - ตราแดง / เกี่ยวกับ Barcode", "ไม่ชัดเจน , เลือนลาง , ขาด, สลับ Bar , ไม่มี Bar , สแกนไม่ได้ , Barcodeผิด"),
-    ("CN - ตราแดง / สินค้าขาดส่ง", "สินค้าไม่มาส่ง ตัดรายการ"),
+    ("CN - ตราแดง / สินค้าชำรุด", "เปียก , แตก , บวม , บุบ , ขาด , รั่วซึม , ไม่มีลม , ปนเปื้อน , ปลอมปน , เสีย , ไม่ได้คุณภาพ , มีคราบสกปรก\n"
+     "เปียก แตก บวม บุบ ขาด รั่วซึม ไม่มีลม ปนเปื้อน ปลอมปน เสีย ไม่ได้คุณภาพ มีคราบสกปรก\n"
+     "แพ็กเกจชำรุด , ฉีก , แพ็กเกจชำรุด บุบ ฉีก ขาด แตก , แพ็กเกจไม่เหมือนกัน"),
+    ("CN - ตราแดง / สินค้าสลับตัว", "สลับตัว , ผิดตัว , สลับตัว ผิดตัว , ผิดรายการ"),
+    ("CN - ตราแดง / เกี่ยวกับ Barcode", "Barcodeไม่ชัดเจน , ไม่ชัดเจน , เลือนลาง , ขาด , สลับ Bar , ไม่มี Bar , สแกนไม่ได้ , Barcodeผิด"),
+    ("CN - ตราแดง / สินค้าขาดส่ง", "สินค้าไม่มาส่ง , สินค้าไม่มาส่ง ตัดรายการ"),
     ("CN - ตราแดง / สินค้าขาดบรรจุ", "สินค้าบรรจุไม่เต็มปริมาณ cc. , สินค้าบรรจุไม่เต็มแพ็ก (Shot pack)"),
-    ("CN - ตราแดง / วันผลิต-วันหมดอายุมีปัญหา", "ไม่ถูกต้อง เลือนลาง , ระบุวันผลิตผิด , ไม่มีวันหมดอายุ , พิมพ์วันที่ผลิตล่วงหน้าก่อนวันปัจจุบัน"),
+    ("CN - ตราแดง / วันผลิต-วันหมดอายุมีปัญหา", "ไม่ถูกต้อง , ไม่ถูกต้อง เลือนลาง , ระบุวันผลิตผิด , ไม่มีวันหมดอายุ , พิมพ์วันที่ผลิตล่วงหน้าก่อนวันปัจจุบัน"),
     ("CN - ตราแดง / Information ไม่ถูกต้อง", "Pack Size ผิด , ปน Pack Size"),
     ("CN - ตราแดง / Invoice มีปัญหา", "ปริมาณกรัมใน PO ไม่ตรงกับ Invoice , Invoice ไม่เปิดส่งตามรายการใน PO , ส่งสินค้ามาไม่ครบตาม Invoice , รายการใน PO มากกว่า Invoice , จำนวนใน PO มากกว่า Invoice , เปิดบิลส่งไม่ครบ(หีบ)"),
     ("CN - ตราแดง / อายุไม่ได้ตามเกณฑ์", "อายุต่ำกว่าเกณฑ์ , อายุเกินเกณฑ์ , อายุสินค้าขาด"),
@@ -2862,13 +2864,33 @@ def _sl_read_rp42(file_record):
     raise ValueError("ไฟล์ RP42 ต้องมีหัวคอลัมน์ " + ", ".join(wanted))
 
 
+def _sl_match_reason(subreason):
+    """Return (matching main reasons, exact?). Falls back to partial text matching."""
+    def squash(value):
+        return re.sub(r"\s+", "", _sl_norm_text(value))
+
+    wanted = squash(subreason)
+    if not wanted:
+        return [], False
+    pairs = [
+        (main_reason, squash(token))
+        for main_reason, allowed in MASTER_REASON_DATA
+        for token in re.split(r"[,;\n]+", allowed) if token.strip()
+    ]
+    matches = [main_reason for main_reason, token in pairs if token == wanted]
+    if matches:
+        return matches, True
+    # คำใน Master อยู่ในข้อความ Reason Desc. → ใช้คำที่ยาวที่สุด
+    inside = [(len(token), main_reason) for main_reason, token in pairs if token in wanted and token not in {"ขาด", "เสีย"}]
+    if not inside and len(wanted) >= 4:
+        # Reason Desc. เป็นส่วนหนึ่งของวลีใน Master
+        inside = [(1, main_reason) for main_reason, token in pairs if wanted in token]
+    best = max((length for length, _ in inside), default=0)
+    return [main_reason for length, main_reason in inside if length == best], False
+
+
 def _sl_lookup_main_reason(subreason, vendor_is_crossdock):
-    wanted = _sl_norm_text(subreason)
-    matches = []
-    for main_reason, allowed in MASTER_REASON_DATA:
-        tokens = re.split(r"[,;\n]+", allowed)
-        if any(_sl_norm_text(token) == wanted for token in tokens if token.strip()):
-            matches.append(main_reason)
+    matches, _ = _sl_match_reason(subreason)
     crossdock_main = "คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)"
     if vendor_is_crossdock and crossdock_main in matches:
         return crossdock_main
@@ -2906,6 +2928,7 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
         "reject": 0, "rp42": 0, "crossdock": 0, "missing": 0,
         "unmapped_reject": 0, "duplicate_reject_items": len(duplicate_reject_items),
     }
+    partial_matches = {}
     for _, row in main_frame.iterrows():
         item_key = _sl_key(row.get(main_item))
         vendor_key = _sl_key(row.get(main_vendor))
@@ -2919,6 +2942,8 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
             subreason = reject_sub
             stats["reject"] += 1
             stats["unmapped_reject"] += int(not main_reason)
+            if main_reason and not _sl_match_reason(reject_sub)[1]:
+                partial_matches[reject_sub] = main_reason
         elif item_key in checked_items and not (vendor_is_crossdock and crossdock_wins):
             main_reason, subreason = submitted_main, submitted_sub
             stats["rp42"] += 1
@@ -2929,6 +2954,7 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
             main_reason, subreason = missing_main, missing_sub
             stats["missing"] += 1
         results.append((main_reason, subreason))
+    stats["partial_matches"] = list(partial_matches.items())
     return pd.DataFrame(results, columns=["สาเหตุหลัก", "สาเหตุย่อย"]), stats
 
 
@@ -3099,6 +3125,12 @@ def _render_service_level():
         metrics[3].metric("ไม่พบข้อมูล", f"{stats['missing']:,}")
         if stats["unmapped_reject"]:
             st.warning(f"มี Reject {stats['unmapped_reject']:,} รายการที่ Reason Desc. ไม่ตรงกับ Master สาเหตุหลัก จึงเว้นช่องสาเหตุหลักไว้")
+        if stats["partial_matches"]:
+            st.info("รายการนี้จับคู่จากข้อความบางส่วน กรุณาตรวจก่อนส่ง")
+            st.dataframe(
+                pd.DataFrame(stats["partial_matches"], columns=["Reason Desc.", "สาเหตุหลัก"]),
+                hide_index=True, use_container_width=True,
+            )
         if stats["duplicate_reject_items"]:
             st.warning(f"มี Item ซ้ำพร้อมสาเหตุไม่ตรงกัน {stats['duplicate_reject_items']:,} รายการ · ใช้สาเหตุแรกที่พบ")
         st.dataframe(st.session_state["service_level_output_preview"], hide_index=True, use_container_width=True)
