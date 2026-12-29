@@ -3006,8 +3006,7 @@ def _sl_output_workbook(main_frame, results):
                 cell.border = border
                 if column in "DGMN":
                     cell.data_type = "s"  # keep leading zeros, never a formula
-            if subreason == "ไม่ทราบสาเหตุ":
-                sheet[f"N{row_number}"].font = Font(color="FF0000")
+            sheet[f"N{row_number}"].font = Font(color="FF0000")
         row_number += 1
 
     for column, width in {"A": 16, "B": 12, "C": 16, "D": 16, "G": 16, "M": 52, "N": 68}.items():
