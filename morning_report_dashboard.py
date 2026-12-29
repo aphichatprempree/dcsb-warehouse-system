@@ -2732,11 +2732,253 @@ body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys
 SERVICE_LEVEL_FILES = [
     ("main", "ไฟล์หลักสำหรับนำข้อมูลไปวาง"),
     ("master_reject", "Master Reject"),
-    ("sup_cross_dock", "Sup. cross dock"),
     ("rp42", "RP42"),
-    ("master_reason", "Master สาเหตุหลัก"),
 ]
-SERVICE_LEVEL_REASON_COLUMNS = ["คีย์สำหรับค้นหา (กำหนดภายหลัง)", "สาเหตุหลัก", "สาเหตุย่อย"]
+
+SUP_CROSS_DOCK_DATA = """รหัสลูกค้า\tชื่อลูกค้า
+91\tบจก.แชมเบอร์มาร์เก็ตติ้ง
+132\tบจ.ดี.แอล.เจ. คอมเมอร์เชี่ยล
+186\tพาราวิจัย บจก.
+390\tบจก.เอ็ม.เอส.กรุ๊ป
+630\tห้าง ยู.ดี. เทรดดิ้ง
+887\tบจ.ดี.บี.เอส.อินดัสทรี
+1588\tบจก.ที.ไทย. 93 (RDC) (เจริญกรุง)
+1852\tบจ.เรดอน
+1883\tบจก.ตำรับไท มาร์เก็ตติ้ง
+2272\tเจ.ซี.เจ. บจก.
+2743\tบจก.ที คอสโม อินเตอร์เนชั่นแนล
+12331\tขนมลานทอง
+12741\tบจก.เฮลิก วาสเซอร์ ฟูดโปรดักส์
+12748\tบจก.เอส.ที.ไอ มาร์เก็ตติ้ง (1995)
+12796\tบจ.อัลฟ่า ยูนิเทรด
+2014165\tบจ.ไอริส โอยามะ (ไทยแลนด์)
+2014343\tบจ.ที.ซี.เค อินเตอร์เนชันแนล
+2014373\tบจ.ซิปโซ่ท้อปปิคอลดริ๊ง
+2014405\tบจ.โมเดิรน์คาส อินเตอร์เนชั่นแนลคอสเมติคส์
+2014406\tบจ.ไลฟ์ฟอร์ด (ประเทศไทย)
+2014528\tบจ.อี.เอ.อี.ยูไนเตด
+2014544\tบจ.เทพผดุงพรมะพร้าว
+2014550\tบจ.ทริลเลียน อินเตอร์กรุ๊ป
+2014681\tบจ.โจมเจ้าพระยา
+2014695\tบจ.แบกซัน
+2014696\tบจ. ไก๋ไก่ ฟู๊ด
+2014795\tบจ.โก เอ็นเตอร์ไพรส์
+2014809\tบจ.ฮอกไกโด ฟู้ด แอนด์ เบฟเวอเรจ
+2026635\tบจ.วิริก้า คอสเมติกส์
+2026663\tบจ.เอสพี โอเวอร์ซีส์เทรดดิ้ง
+2027045\tบจ.มัมไลค์
+2027048\tบมจ.เอ็นเอสแอล ฟู้ดส์
+2027079\tบมจ.เมเจอร์ ซีนีเพล็กซ์ กรุ้ป
+2027406\tบจ.เจเค เฮง
+2027501\tบจ.บีบี โกลบอล เทรด
+2027534\tบจ.อาร์.เอส.โดเมสติกเทรดดิ้ง
+2027722\tบจ.สบู่ (ไทยแลนด์)
+2027734\tบจ.วีชมาร์ต
+2029496\tพีเอ็ม 80 บจก.
+2029509\tบจ.เจแอลซี กรุ๊ป
+2029571\tบจ.เอเซียแปซิฟิค คอสเมติกส์คอร์ปอเรชั่น
+2034903\tยู แอนด์ วี อินเตอร์เทรด บจก.
+2035040\tบจ.นันตา ฟู้ด
+2035097\tพานาโซนิค เอเนอร์จี (ประเทศไทย) บจก.
+2035230\tบมจ.ไทยฮา
+2035261\tหจก.ทีวันเซน
+2036085\tบจ.ฟอร์แคร์ อินโน
+2036436\tบจ.พานาโซนิค โซลูชั่นส์ (ประเทศไทย)
+2036549\tบจ.เอชแอลเอ็ม คอร์ปอเรท
+2036717\tบจ.คริสปี้ สเตชั่น
+2037068\tบจ.ไทรทัน รีซอร์สเซส
+2037101-01\tบจ.ภัณฑ์ดีพลาสติก
+2037241\tบจ.88(ไทยแลนด์)
+2037418\tบจ.จีโอแมติค
+2037685\tบจ.เซ่งเฮง นูดเดิ้ล
+2037875\tบจ.มอร์ รีเทล
+2037881\tหจก.พรสวรรค์ (แก่นโสภา)
+2037882\tบจ.โอยั๊วะ เทรดดิ้ง
+2038026\tบจ.ภิญโญ ฟูดส์ แอนด์ มาร์เก็ตติ้ง
+2038050\tบจ. ไธรฟ์ มาร์เก็ตติ้ง
+2038344\tบมจ.ทีพีซีเอส
+2038889\tบมจ.ชาเม่ คอร์ปอเรชั่น
+2039179\tบจ.วอนท์ วอนท์ คอร์ปอเรชั่น (ไทยแลน
+2039189\tThai Namtip Commercial Limited
+2039227\tบจ.โว้คอัพทาวน์
+2039293\tบจ.ง่วนสูน พริกไทยและเครื่องเทศ
+2039676\tบจ.เฮงหลี คอมมิวนิตี้ บิสซิเนส
+2039752\tบจ.เอฟพี อินดัสตรี้
+70073\tเอเพ็กซ์ รีเทล คอร์ปอเรชั่น บจก.
+70140\tไผ่กาญจน์ บจก.
+70175\tบจก.โกลเด้น ยูนิเวอร์แซล เทรดดิ้ง
+70319\tบจก.เอกธารา ซิสเต็มส์
+70321\tบจก.ริชชี่ คอนเฟ็คชั่นเนอรี่
+70418\tชัยณรงค์ฤทธิ์ หจก.
+70529\tบจก.จิตสุภา (RDC)
+70562\tบจก.กวงเม้ง (RDC)
+70881\tบจ.ซากุระโปรดัคส์ (ไทยแลนด์)
+70884\tบจก.เอี่ยมกิจ เทรดดิ้ง
+71049\tสยามเซฟเวย์เทรดดิ้ง บจก.
+71122\tเกร๊ทเตอร์มายบาซิน บจก.
+71197\tราชาอูชิโน บจก.
+71213\tเธียรซัน บจก.
+71257\tตรีสานพริ้นติ้ง บจก.
+71483\tบอดี้เชพ คอร์ปอเรชั่น กรุ๊ป บจก.
+71604\tเพชรบ้านแจม หจก.
+71712\tโรงงานเภสัชกรรมแหลมทองการแพทย์ บจก.
+71714\tเกร๊ทเตอร์มายบาซิน บจก.
+71789\tศรีจันทร์สหโอสถ บจก.
+71792\tเลนโซ่ เทรดดิ้ง บจก.
+71797\tรุ่งธนาอินเตอร์ฟู้ดส์ บจก.
+71887\tไดอารี่ กรุ๊ป(2007) บจก.
+71924\tเอ็นพีที อินโนเวชัน บจก.
+71975\tซี.เอส.ไทยเทรดดิ้ง บจก.
+71976\tซองเดอร์ ไทยออร์กานิคฟูด บจก.
+71978\tเห็ดทอดนาโหนด ฟู้ดส์ บจก.
+71989\tมีนาเมษา บจก.
+72012\tฟาร์มาฮอฟ บจก.
+72023\tจินดา สมุนไพร บจก.
+72060\tเจ.เอส.อินเตอร์เนชั่นแนล (ประเทศไทย) บจก.
+72108\tดีลิคัพ บจก.
+72145\tบี.เอ็ล.ฮั้ว บจก.
+72148\tโรงงานวิเศษนิยม หสน.
+72190\tบ้านไทยธรรมชาติ หจก.
+72230\tกรีนเดย์ โกลบอล บจก.
+72298\tชวัลรัตน์ฟู๊ด บจก.
+72370\tทัชวัน บจก.
+72403\tชัยสิทธิ์ ฤทธา หจก.
+72410\tถ้วยทองโอสถ บจก.
+72411\tบจ.สยามเฟิสท์ กรุ๊ป
+72420\tพี แอนด์ พี ฟู้ดแอนด์เบฟเวอเรจ บจก.
+72427\tคิงเพาเวอร์ มาร์เก็ทติ้ง บจก.
+72441\tเจ แอนด์ เอ็น 2012 หจก.
+72460\tเอ ยูเอสเอ บจก.
+72469\tเค เพาเวอร์ แมเนจเม้นท์ กรุ๊ป บจก.
+72470\tเอสโก้สมุนไพรไทย บจก.
+72483\tซี แอล ชุนหลี บจก.
+72499\tไบโอ-วูเมนส์ บจก.
+72533\tออลคิงส์วัน บจก.
+72665\tบีซีแอล 2002 บจก.
+72677\tไดเรคเตอร์ทอย บจก.
+72689\tแฮมก้า มาร์เก็ตติ้ง บจก.
+72750\tเพียวกรีน บจก.
+72753\tเอเวอร์มอร์ บจก.
+72801\tสมุนไพรตราหมอจุฬา บจก.
+72869\tไทย มัลติพลาย บจก.
+72974\tเล่งเกียง บจก.
+72978\tทูบี อินเตอร์ฟู๊ดส์ บจก.
+73056\tโพธิ์หยก สมุนไพร บจก.
+73075\tดีเดย์ กรุ๊ป บจก.
+73077\tเนเจอร์ คอร์ปอเรชั่น บจก.
+73146\tแปรงไทย แห่งแรก บจก.
+73147\tชูชัย อินเตอร์เทรด บจก.
+73153\tลิลลี่อุตสาหกรรม บจก.
+73169\tกรีนฟูดส์ อิมปอร์ต แอนด์ เอ็กซ์ปอร์ต บจก.
+73263\tแกรนด์ เพรสซิเด้นท์ กรุ๊ป บจก.
+73305\tบจ.โพลาร์พลาสติก อินดัสทรี่ส์
+73313\tอะธีนา เอเชีย บจก.
+73349\tดร.แกลม บจก.
+73361\tเอ๊กซ์ตร้าออดินารี่ โซล บจก.
+73378\tศรีฟ้าโฟรเซนฟู้ด บจก.
+73382\tเครเดนเชียล กรุ๊ป
+73421\tมิตรใหม่ฟู้ดส์ (ประเทศไทย) บจก.
+73432\tวิชญ์ เน็ตเวิร์ค บจก.
+73434\tบี-อินสไพร์ บจก.
+73457\tบจก.สไปซ์ สตอรี่
+73474\tฮอคก้า (ไทยแลนด์) บจก.
+73520\tธูปหอมสยาม บจก.
+73547\tเอเวอร์กลอรี่ อินเตอร์เนชั่นแนล บจก
+73584\tซินเนอร์จี้ แพค บจก.
+73591\tจันทร์จามจุรี บจก.
+73593\tพัสวี ผลิตภัณฑ์ธรรมชาติ บจก.
+73596\tเฟิรสท์ซุปเปอร์ฟู้ด บจก.
+73598\tบจ.ไทย อร่อย อินเตอร์ กรุ๊ป
+73655\tเอส เอ็ม วี อินดัสทรี แอนด์ เคมิคอลกรุ๊ป บจก.
+73706\tแอล.เอ็ม.จี มาร์เก็ตติ้ง บจก.
+73763\tผึ้งหลวงสไปซ์ บจก.
+73821\tบจ.ซันฟู้ดส์ เทรดดิ้ง (สำนักงานใหญ่)
+73822\tมิซึฮาดะ กรุ๊ป บจก.
+73877\tเอสเอสยูพี (ประเทศไทย) บจก.
+73929\tเป็นหนึ่ง สแน็ค บจก.
+73956\tผึ้งหลวง อัศวิน บจก.
+73988\tบมจ.ซีพีเอฟ โกลบอล ฟู้ด โซลูชั่น
+74003\tซันซุโซลูชั่น บจก.
+74029\tซีพี บีแอนด์เอฟ (ไทยแลนด์) บจก.
+74032\tบจ.ดีนะ โปรดักส์
+74060\tไทยชองฟู้ด บจก.
+74092\tบจ.พลาธิป อินดัสทรี
+74118\tทาเบโมโนะ บจก. (สำนักงานใหญ่)
+74124\tหมู หมู อินเตอร์ฟู้ด บจก.
+74137\tสกิน ลาบอราทอรี่ บจก.
+74140\tโกลคอน อินเตอร์เนชั่นแนล บจก.
+74195\tบี-สไมล์ ฟู้ด แอนด์ เบเวอร์เรจ บจก.
+74198\tบจ.เอื้ออารี ฟู้ด โปรดักท์
+74214\tบริษัท เซาท์เทิร์นแดรี่ จำกัด
+74232\tบริษัท แวนด้าแพค จำกัด
+74259\tฉั่วฮะเส็ง ฟู้ดโปรดักส์ บจก.
+74283\tบจก.ออลล์ การ์เดี้ยน
+74288\tบจก.ซี.ที.อาร์.พรอสเพอริตี้
+74297\tบจก.เคียงมูล พลังงานยั่งยืน(ประเทศไทย)
+74307\tบจ.เคเอเอฟ อิมพอร์ต แอนด์ เอ็กซ์พอร์ต
+74308\tบจก.วาไรตี้ ฟู้ดส์ อินเตอร์เนชั่นแนล
+74329\tบจ.เคอร์รี่ แอนด์ สไปร์
+74390\tบจ.สปังกี้ ฟู้ด
+74396\tบจ.บุญฟู้ดส์
+43\tบจ.ซี.พี.คอนซูเมอร์โพรดักส์
+72153\tเอ-พลัส ซัพพลาย บจก.
+73178\tผลิตภัณฑ์ ธรรมชาติ ทะเลภู บจก.
+2046534\tบจ. ซัคเซส 365 เทรดดิ้ง
+2048261\tบจ. ซีซ่าฟูดส์
+72195\tบานาน่าโซไซตี้ บจก.
+2048179\tบริษัท อินเตอร์ บิวตี้ จำกัด
+2048685\tบจ. ฉัตรไทยฟู้ดส์
+73612\tคิวพี (ประเทศไทย)
+71213\tเธียรซัน บจก.
+1588\tที.ไทย (93) บจก.
+2037169\tบจ. คุมะ (ประเทศไทย)
+91\tบจ.แชมเบอร์มาร์เก็ตติ้ง
+2048981\tบจ. ฌอนแอนด์เฌน คอร์ป
+2049201\tบริษัท โมลูน่า กลอรี่ โกลด์ 2024 จำกัด
+2050399\tบจ. เก้าทอง อินเตอร์ฟู้ดส์
+2050363\tบริษัท ยกซด 1988 จำกัด
+2039683\tเวย์ตาน่า บจก.
+71648\tที.แมน ฟาร์มา บจก.
+2051568\tเอ-แมกซ์ (ประเทศไทย) บจก.
+2052795\tบริษัท มาดามไบโอไซเอนซ์ จำกัด (มหาชน)
+2051651\tบจ. เอ็มพี เฮลท์แคร์
+2053134\tบริษัท เมต้า คอสมิค จำกัด
+2052318\tบจ. เอส.จี.ฟาร์อีสเทิร์น
+2056264\tบริษัท โมลูน่า กลอรี่ โกลด์ พลัส จำกัด
+73748\tบริษัท เค.อาร์.เอส.สไปร์ซี่ ฟู้ดส์ จำกัด"""
+
+MASTER_REASON_DATA = [
+    ("CN - ตราแดง / สินค้าชำรุด", "เปียก แตก บวม บุบ ขาด รั่วซึม ไม่มีลม ปนเปื้อน ปลอมปน เสีย ไม่ได้คุณภาพ มีคราบสกปรก\nแพ็กเกจชำรุด บุบ ฉีก ขาด แตก, แพ็กเกจไม่เหมือนกัน"),
+    ("CN - ตราแดง / สินค้าสลับตัว", "สลับตัว ผิดตัว , ผิดรายการ"),
+    ("CN - ตราแดง / เกี่ยวกับ Barcode", "ไม่ชัดเจน , เลือนลาง , ขาด, สลับ Bar , ไม่มี Bar , สแกนไม่ได้ , Barcodeผิด"),
+    ("CN - ตราแดง / สินค้าขาดส่ง", "สินค้าไม่มาส่ง ตัดรายการ"),
+    ("CN - ตราแดง / สินค้าขาดบรรจุ", "สินค้าบรรจุไม่เต็มปริมาณ cc. , สินค้าบรรจุไม่เต็มแพ็ก (Shot pack)"),
+    ("CN - ตราแดง / วันผลิต-วันหมดอายุมีปัญหา", "ไม่ถูกต้อง เลือนลาง , ระบุวันผลิตผิด , ไม่มีวันหมดอายุ , พิมพ์วันที่ผลิตล่วงหน้าก่อนวันปัจจุบัน"),
+    ("CN - ตราแดง / Information ไม่ถูกต้อง", "Pack Size ผิด , ปน Pack Size"),
+    ("CN - ตราแดง / Invoice มีปัญหา", "ปริมาณกรัมใน PO ไม่ตรงกับ Invoice , Invoice ไม่เปิดส่งตามรายการใน PO , ส่งสินค้ามาไม่ครบตาม Invoice , รายการใน PO มากกว่า Invoice , จำนวนใน PO มากกว่า Invoice , เปิดบิลส่งไม่ครบ(หีบ)"),
+    ("CN - ตราแดง / อายุไม่ได้ตามเกณฑ์", "อายุต่ำกว่าเกณฑ์ , อายุเกินเกณฑ์ , อายุสินค้าขาด"),
+    ("จัดซื้อ - แจ้ง Reject", "สินค้า Stock day สูง , ตัดรายการ , สินค้าไม่มี Barcode pack , ทีมวางแผนแจ้งจัดซื้อ Reject"),
+    ("จัดซื้อ - แจ้งเลื่อนส่ง", "สินค้าเลื่อน Promotion"),
+    ("จัดซื้อ - แจ้งยกเลิก PO", "เปลี่ยน-แก้ไข Product code และ Pack size , Packaging ผิด /สินค้าพบปัญหาคุณภาพสินค้า"),
+    ("Supplier - แจ้ง Reject", "Supplier - แจ้ง Reject"),
+    ("Supplier - แจ้งเลื่อนส่ง", "ขอเลื่อนส่ง"),
+    ("Supplier - แจ้งส่งล่าช้า", "ส่งล่าช้า ส่งไม่ตรงตาม Window time , มาไม่ทันเวลา"),
+    ("Supplier - ไม่มายื่นบิล ไม่มาส่งสินค้า", "ไม่ทราบสาเหตุ"),
+    ("Supplier - ส่งไม่ครบตาม PO สั่ง", "แก้จำนวน , ตัดรายการ"),
+    ("Hero - แจ้งยกเลิก PO", "เปลี่ยน-แก้ไข Product code และ Pack size , Packaging ผิด /สินค้าพบปัญหาคุณภาพสินค้า"),
+    ("คลัง - แจ้งรับล่าช้า", "Supplier มาส่งตรง Window time รอลงสินค้า"),
+    ("คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)", "ไม่ทราบสาเหตุ ,Vendor Type ไม่ตรงประเภทจัดส่ง(แจ้งจัดซื้อตรวจสอบ)"),
+    ("Supplier - ยังไม่ถึงรอบส่งตาม Window time", "มีรอบส่งสินค้าแต่ไม่มีรอบสั่ง,ไม่ทราบสาเหตุ,คลังไม่ได้ set Windows Time ในระบบ"),
+    ("Supplier - มายื่นบิลแล้ว", "อยู่ระหว่างรับสินค้า/รับสินค้าเข้าระบบเรียบร้อยแล้ว"),
+]
+
+
+def _service_level_reference_frames():
+    cross_dock = pd.read_csv(
+        io.StringIO(SUP_CROSS_DOCK_DATA), sep="\t", dtype=str, keep_default_na=False
+    )
+    master_reason = pd.DataFrame(MASTER_REASON_DATA, columns=["สาเหตุหลัก", "สาเหตุย่อย"])
+    return cross_dock, master_reason
 
 
 def _clear_service_level_upload(storage_key, widget_key):
@@ -2769,23 +3011,199 @@ def _service_level_preview(file_record, label):
         st.warning(f"แสดงตัวอย่าง {label} ไม่สำเร็จ: {exc}")
 
 
-def _service_level_workbook(frame):
+def _service_level_sheet_names(file_record):
+    if Path(file_record["name"]).suffix.casefold() == ".csv":
+        return ["CSV"]
+    return pd.ExcelFile(io.BytesIO(file_record["data"])).sheet_names
+
+
+def _service_level_read_frame(file_record, sheet_name, header_row):
+    suffix = Path(file_record["name"]).suffix.casefold()
+    source = io.BytesIO(file_record["data"])
+    if suffix == ".csv":
+        frame = pd.read_csv(source, header=header_row - 1, dtype=object)
+    else:
+        frame = pd.read_excel(
+            source, sheet_name=sheet_name, header=header_row - 1, dtype=object
+        )
+    frame.columns = [str(column).strip() for column in frame.columns]
+    return frame
+
+
+def _service_level_column_default(columns, aliases):
+    normalized = {column: _clean_header(column) for column in columns}
+    for alias in aliases:
+        wanted = _clean_header(alias)
+        match = next((column for column in columns if normalized[column] == wanted), None)
+        if match is not None:
+            return columns.index(match)
+    for alias in aliases:
+        wanted = _clean_header(alias)
+        match = next((column for column in columns if wanted in normalized[column]), None)
+        if match is not None:
+            return columns.index(match)
+    return None
+
+
+def _service_level_select_column(frame, label, key, aliases):
+    columns = [str(column) for column in frame.columns]
+    if not columns:
+        return None
+    default_index = _service_level_column_default(columns, aliases)
+    options = ["-- เลือกคอลัมน์ --"] + columns
+    selected = st.selectbox(
+        label,
+        options,
+        index=default_index + 1 if default_index is not None else 0,
+        key=key,
+    )
+    return None if selected == "-- เลือกคอลัมน์ --" else selected
+
+
+def _service_level_has_value(value):
+    if pd.isna(value):
+        return False
+    return str(value).strip().casefold() not in {"", "nan", "none", "nat"}
+
+
+def _service_level_key(value):
+    if not _service_level_has_value(value):
+        return ""
+    return _norm_key(value).casefold()
+
+
+def _service_level_main_for_subreason(subreason, vendor_is_crossdock, master_reason):
+    wanted = _clean_header(subreason)
+    if not wanted:
+        return ""
+    matches = []
+    for main_reason, allowed_subreasons in zip(
+        master_reason["สาเหตุหลัก"], master_reason["สาเหตุย่อย"]
+    ):
+        tokens = re.split(r"[,;\n]+", str(allowed_subreasons))
+        if any(_clean_header(token) == wanted for token in tokens if token.strip()):
+            matches.append(main_reason)
+    crossdock_reason = "คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)"
+    if vendor_is_crossdock and crossdock_reason in matches:
+        return crossdock_reason
+    return matches[0] if matches else ""
+
+
+def _service_level_build_results(
+    main_frame,
+    reject_frame,
+    rp42_frame,
+    item_column,
+    vendor_column,
+    reject_item_column,
+    reject_reason_column,
+    rp42_item_column,
+    check_in_column,
+    verified_column,
+    crossdock_wins_when_both,
+):
+    cross_dock, master_reason = _service_level_reference_frames()
+    crossdock_ids = {_service_level_key(value) for value in cross_dock["รหัสลูกค้า"]}
+
+    reject_lookup = {}
+    duplicate_reject_items = set()
+    for _, row in reject_frame.iterrows():
+        key = _service_level_key(row.get(reject_item_column))
+        reason = row.get(reject_reason_column)
+        if not key or not _service_level_has_value(reason):
+            continue
+        text_reason = str(reason).strip()
+        if key in reject_lookup and _clean_header(reject_lookup[key]) != _clean_header(text_reason):
+            duplicate_reject_items.add(key)
+        else:
+            reject_lookup.setdefault(key, text_reason)
+
+    rp42_checked_items = set()
+    for _, row in rp42_frame.iterrows():
+        key = _service_level_key(row.get(rp42_item_column))
+        if key and (
+            _service_level_has_value(row.get(check_in_column))
+            or _service_level_has_value(row.get(verified_column))
+        ):
+            rp42_checked_items.add(key)
+
+    crossdock_reason = "คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)"
+    crossdock_subreason = "ไม่ทราบสาเหตุ ,Vendor Type ไม่ตรงประเภทจัดส่ง(แจ้งจัดซื้อตรวจสอบ)"
+    submitted_reason = "Supplier - มายื่นบิลแล้ว"
+    submitted_subreason = "อยู่ระหว่างรับสินค้า/รับสินค้าเข้าระบบเรียบร้อยแล้ว"
+    missing_reason = "Supplier - ไม่มายื่นบิล ไม่มาส่งสินค้า"
+    missing_subreason = "ไม่ทราบสาเหตุ"
+
+    output_rows = []
+    stats = {
+        "reject": 0,
+        "rp42": 0,
+        "crossdock": 0,
+        "missing": 0,
+        "unmapped_reject": 0,
+        "duplicate_reject_items": len(duplicate_reject_items),
+    }
+    for _, row in main_frame.iterrows():
+        item_key = _service_level_key(row.get(item_column))
+        vendor_key = _service_level_key(row.get(vendor_column))
+        if not item_key and not vendor_key:
+            output_rows.append({"สาเหตุหลัก": "", "สาเหตุย่อย": ""})
+            continue
+        vendor_is_crossdock = bool(vendor_key and vendor_key in crossdock_ids)
+        reject_subreason = reject_lookup.get(item_key)
+
+        if reject_subreason:
+            main_reason = _service_level_main_for_subreason(
+                reject_subreason, vendor_is_crossdock, master_reason
+            )
+            subreason = reject_subreason
+            stats["reject"] += 1
+            if not main_reason:
+                stats["unmapped_reject"] += 1
+        elif item_key in rp42_checked_items and not (
+            vendor_is_crossdock and crossdock_wins_when_both
+        ):
+            main_reason, subreason = submitted_reason, submitted_subreason
+            stats["rp42"] += 1
+        elif vendor_is_crossdock:
+            main_reason, subreason = crossdock_reason, crossdock_subreason
+            stats["crossdock"] += 1
+        else:
+            main_reason, subreason = missing_reason, missing_subreason
+            stats["missing"] += 1
+        output_rows.append({"สาเหตุหลัก": main_reason, "สาเหตุย่อย": subreason})
+    return pd.DataFrame(output_rows), stats
+
+
+def _service_level_write_back(file_record, sheet_name, header_row, results):
+    if Path(file_record["name"]).suffix.casefold() != ".xlsx":
+        raise ValueError("ไฟล์หลักสำหรับเขียนผลต้องเป็น .xlsx")
+    workbook = load_workbook(io.BytesIO(file_record["data"]))
+    sheet = workbook[sheet_name]
+    wanted_headers = ("สาเหตุหลัก", "สาเหตุย่อย")
+    column_by_header = {}
+    for column_index in range(1, sheet.max_column + 1):
+        value = sheet.cell(row=header_row, column=column_index).value
+        if value is not None:
+            column_by_header.setdefault(_clean_header(value), column_index)
+    target_columns = []
+    for header in wanted_headers:
+        normalized = _clean_header(header)
+        column_index = column_by_header.get(normalized)
+        if column_index is None:
+            column_index = sheet.max_column + 1
+            cell = sheet.cell(row=header_row, column=column_index, value=header)
+            cell.font = Font(bold=True, color="FFFFFF")
+            cell.fill = PatternFill("solid", fgColor="174E68")
+            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+            sheet.column_dimensions[get_column_letter(column_index)].width = 42
+        target_columns.append(column_index)
+
+    for offset, row in enumerate(results.itertuples(index=False, name=None), start=1):
+        excel_row = header_row + offset
+        sheet.cell(row=excel_row, column=target_columns[0], value=row[0] or None)
+        sheet.cell(row=excel_row, column=target_columns[1], value=row[1] or None)
     output = io.BytesIO()
-    workbook = Workbook()
-    sheet = workbook.active
-    sheet.title = "Service Level"
-    sheet.append(SERVICE_LEVEL_REASON_COLUMNS)
-    for cell in sheet[1]:
-        cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill("solid", fgColor="174E68")
-        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-    for row in frame.reindex(columns=SERVICE_LEVEL_REASON_COLUMNS).itertuples(index=False, name=None):
-        sheet.append(["" if pd.isna(value) else str(value) for value in row])
-    sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = sheet.dimensions
-    for column, width in (("A", 30), ("B", 42), ("C", 52)):
-        sheet.column_dimensions[column].width = width
-    sheet.row_dimensions[1].height = 32
     workbook.save(output)
     return output.getvalue()
 
@@ -2801,8 +3219,8 @@ def _render_service_level():
         unsafe_allow_html=True,
     )
     st.info(
-        "หน้านี้แยกจาก Night / Morning / Close JOB · ตอนนี้เพิ่มช่องเก็บไฟล์และตารางผลลัพธ์ตั้งต้นไว้ก่อน "
-        "เมื่อกำหนดตำแหน่งคอลัมน์และวิธีจับคู่แล้วจึงค่อยเพิ่มการดึงข้อมูลอัตโนมัติ"
+        "หน้านี้แยกจาก Night / Morning / Close JOB · อัปโหลดเฉพาะไฟล์หลัก, Master Reject และ RP42 "
+        "ส่วน Sup. cross dock และ Master สาเหตุหลักฝังเป็นตารางอ้างอิงในโปรแกรมแล้ว"
     )
 
     columns = st.columns(2, gap="medium")
@@ -2813,7 +3231,7 @@ def _render_service_level():
             widget_key = f"service_level_uploader_{file_id}"
             uploaded = st.file_uploader(
                 label,
-                type=["xlsx", "xls", "csv"],
+                type=["xlsx"] if file_id == "main" else ["xlsx", "xls", "csv"],
                 key=widget_key,
                 help="ไฟล์จะถูกเก็บไว้ในหน้านี้ระหว่างใช้งาน Service Level",
             )
@@ -2834,35 +3252,219 @@ def _render_service_level():
     present = sum(record is not None for record in uploaded_records.values())
     st.caption(f"เลือกไฟล์แล้ว {present}/{len(SERVICE_LEVEL_FILES)} รายการ")
 
-    st.markdown("### ตารางสำหรับส่งต่อไปยังไฟล์หลัก")
+    cross_dock, master_reason = _service_level_reference_frames()
+    st.markdown("### ตารางอ้างอิงในโปรแกรม")
+    cross_dock_tab, master_reason_tab = st.tabs(["Sup. cross dock", "Master สาเหตุหลัก"])
+    with cross_dock_tab:
+        st.caption(
+            f"รหัสลูกค้าและชื่อลูกค้า · {len(cross_dock):,} รายการ · คงรายการซ้ำตามข้อมูลที่ให้มา"
+        )
+        duplicate_ids = cross_dock.loc[
+            cross_dock["รหัสลูกค้า"].duplicated(keep=False), "รหัสลูกค้า"
+        ].drop_duplicates().tolist()
+        if duplicate_ids:
+            st.warning("รหัสลูกค้าซ้ำในรายการ: " + ", ".join(duplicate_ids))
+        search = st.text_input(
+            "ค้นหารหัสหรือชื่อลูกค้า", key="service_level_cross_dock_search"
+        ).strip()
+        visible_cross_dock = cross_dock
+        if search:
+            match = cross_dock.astype(str).apply(
+                lambda column: column.str.contains(search, case=False, regex=False)
+            ).any(axis=1)
+            visible_cross_dock = cross_dock.loc[match]
+        st.dataframe(visible_cross_dock, hide_index=True, use_container_width=True, height=360)
+    with master_reason_tab:
+        st.caption(f"สาเหตุหลักและสาเหตุย่อย · {len(master_reason):,} หมวด")
+        st.dataframe(master_reason, hide_index=True, use_container_width=True, height=420)
+
+    st.markdown("### เติมสาเหตุลงในไฟล์หลัก")
     st.caption(
-        "เพิ่มแถวได้ด้วยการคลิกแถวว่างในตาราง · คอลัมน์คีย์และวิธีจับคู่จะกำหนดตามขั้นตอนที่แจ้งภายหลัง"
+        "ลำดับกฎ: Reject ที่พบใน Master Reject มาก่อนเสมอ · จากนั้นใช้เวลา RP42 หรือ Cross dock · "
+        "ถ้าไม่พบทั้งสามแหล่ง ใช้ Supplier - ไม่มายื่นบิล ไม่มาส่งสินค้า"
     )
-    data_key = "service_level_reason_rows_data"
-    if data_key not in st.session_state:
-        st.session_state[data_key] = pd.DataFrame(columns=SERVICE_LEVEL_REASON_COLUMNS)
-    edited = st.data_editor(
-        st.session_state[data_key],
-        num_rows="dynamic",
-        hide_index=True,
-        use_container_width=True,
-        key="service_level_reason_editor",
-        column_config={
-            SERVICE_LEVEL_REASON_COLUMNS[0]: st.column_config.TextColumn(
-                SERVICE_LEVEL_REASON_COLUMNS[0], help="เว้นไว้หรือกรอกคีย์เมื่อกำหนดวิธีค้นหาข้อมูลแล้ว"
-            ),
-            "สาเหตุหลัก": st.column_config.TextColumn("สาเหตุหลัก"),
-            "สาเหตุย่อย": st.column_config.TextColumn("สาเหตุย่อย"),
+    main_file = uploaded_records.get("main")
+    reject_file = uploaded_records.get("master_reject")
+    rp42_file = uploaded_records.get("rp42")
+    if not main_file or not reject_file or not rp42_file:
+        st.info("อัปโหลดไฟล์หลัก, Master Reject และ RP42 ก่อน แล้วจึงตั้งค่าคอลัมน์เพื่อจับคู่")
+        return
+    if Path(main_file["name"]).suffix.casefold() != ".xlsx":
+        st.error("ไฟล์หลักสำหรับเติมผลกลับต้องเป็น .xlsx")
+        return
+
+    try:
+        main_sheets = _service_level_sheet_names(main_file)
+        reject_sheets = _service_level_sheet_names(reject_file)
+        rp42_sheets = _service_level_sheet_names(rp42_file)
+        if not main_sheets or not reject_sheets or not rp42_sheets:
+            raise ValueError("ไม่พบชีตข้อมูลในไฟล์ที่เลือก")
+    except Exception as exc:
+        st.error(f"อ่านรายชื่อชีตไม่สำเร็จ: {exc}")
+        return
+
+    st.markdown("#### เลือกชีตและแถวหัวคอลัมน์")
+    sheet_cols = st.columns(3, gap="small")
+    with sheet_cols[0]:
+        main_sheet = st.selectbox("ชีตไฟล์หลัก", main_sheets, key="service_level_main_sheet")
+        main_header_row = st.number_input(
+            "แถวหัวคอลัมน์ · ไฟล์หลัก", min_value=1, max_value=50, value=1, step=1,
+            key="service_level_main_header_row",
+        )
+    with sheet_cols[1]:
+        reject_sheet = st.selectbox(
+            "ชีต Master Reject", reject_sheets, key="service_level_reject_sheet"
+        )
+        reject_header_row = st.number_input(
+            "แถวหัวคอลัมน์ · Master Reject", min_value=1, max_value=50, value=1, step=1,
+            key="service_level_reject_header_row",
+        )
+    with sheet_cols[2]:
+        rp42_sheet = st.selectbox("ชีต RP42", rp42_sheets, key="service_level_rp42_sheet")
+        rp42_header_row = st.number_input(
+            "แถวหัวคอลัมน์ · RP42", min_value=1, max_value=50, value=1, step=1,
+            key="service_level_rp42_header_row",
+        )
+
+    try:
+        main_frame = _service_level_read_frame(main_file, main_sheet, int(main_header_row))
+        reject_frame = _service_level_read_frame(reject_file, reject_sheet, int(reject_header_row))
+        rp42_frame = _service_level_read_frame(rp42_file, rp42_sheet, int(rp42_header_row))
+    except Exception as exc:
+        st.error(f"อ่านตารางที่เลือกไม่สำเร็จ: {exc}")
+        return
+
+    st.markdown("#### เลือกคอลัมน์ที่จะใช้ค้นหา")
+    column_cols = st.columns(3, gap="small")
+    with column_cols[0]:
+        main_item_column = _service_level_select_column(
+            main_frame, "Item ในไฟล์หลัก", "service_level_main_item_column",
+            ("Item", "Item Code", "Item Number"),
+        )
+        main_vendor_column = _service_level_select_column(
+            main_frame, "รหัส Vendor ในไฟล์หลัก", "service_level_main_vendor_column",
+            ("Vendor Code", "Vendor", "Vendor ID", "Supplier Code"),
+        )
+    with column_cols[1]:
+        reject_item_column = _service_level_select_column(
+            reject_frame, "Item ใน Master Reject", "service_level_reject_item_column",
+            ("Item", "Item Code", "Item Number"),
+        )
+        reject_reason_column = _service_level_select_column(
+            reject_frame, "สาเหตุ Reject ใน Master Reject", "service_level_reject_reason_column",
+            ("Reject Reason", "Reason", "Reject", "สาเหตุย่อย"),
+        )
+    with column_cols[2]:
+        rp42_item_column = _service_level_select_column(
+            rp42_frame, "Item ใน RP42", "service_level_rp42_item_column",
+            ("Item", "Item Code", "Item Number"),
+        )
+        check_in_column = _service_level_select_column(
+            rp42_frame, "CHECK_IN_DTTM", "service_level_rp42_check_in_column",
+            ("CHECK_IN_DTTM",),
+        )
+        verified_column = _service_level_select_column(
+            rp42_frame, "VERIFIED_DTTM", "service_level_rp42_verified_column",
+            ("VERIFIED_DTTM",),
+        )
+
+    both_rule = st.selectbox(
+        "ถ้า Vendor เป็น Cross dock และ RP42 มีเวลา (โดยไม่มี Reject)",
+        [
+            "ใช้เวลา RP42 · Supplier - มายื่นบิลแล้ว",
+            "ใช้ Cross dock · คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)",
+        ],
+        key="service_level_crossdock_rp42_priority",
+    )
+    crossdock_wins_when_both = both_rule.startswith("ใช้ Cross dock")
+
+    selected_columns = (
+        main_item_column, main_vendor_column, reject_item_column, reject_reason_column,
+        rp42_item_column, check_in_column, verified_column,
+    )
+    if any(column is None for column in selected_columns):
+        st.warning("ไฟล์ที่เลือกไม่มีหัวคอลัมน์ให้อ่าน กรุณาตรวจแถวหัวคอลัมน์ด้านบน")
+        return
+
+    signature_payload = {
+        "files": {
+            key: hashlib.sha256(record["data"]).hexdigest()
+            for key, record in (("main", main_file), ("reject", reject_file), ("rp42", rp42_file))
         },
-    )
-    st.session_state[data_key] = edited
-    st.download_button(
-        "ดาวน์โหลดตาราง Service Level เป็น Excel",
-        data=_service_level_workbook(edited),
-        file_name="Service_Level_Reason_Table.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        key="service_level_download",
-    )
+        "sheets": (main_sheet, reject_sheet, rp42_sheet),
+        "header_rows": (int(main_header_row), int(reject_header_row), int(rp42_header_row)),
+        "columns": selected_columns,
+        "crossdock_wins_when_both": crossdock_wins_when_both,
+    }
+    config_signature = hashlib.sha256(
+        json.dumps(signature_payload, ensure_ascii=False, default=str).encode("utf-8")
+    ).hexdigest()
+
+    if st.button("จับคู่และเติมสาเหตุ 2 ช่อง", type="primary", key="service_level_run_lookup"):
+        try:
+            results, stats = _service_level_build_results(
+                main_frame,
+                reject_frame,
+                rp42_frame,
+                main_item_column,
+                main_vendor_column,
+                reject_item_column,
+                reject_reason_column,
+                rp42_item_column,
+                check_in_column,
+                verified_column,
+                crossdock_wins_when_both,
+            )
+            output_bytes = _service_level_write_back(
+                main_file, main_sheet, int(main_header_row), results
+            )
+            preview = pd.concat(
+                [
+                    main_frame[[main_item_column, main_vendor_column]].reset_index(drop=True),
+                    results.reset_index(drop=True),
+                ],
+                axis=1,
+            ).head(20)
+            st.session_state["service_level_output_signature"] = config_signature
+            st.session_state["service_level_output_bytes"] = output_bytes
+            st.session_state["service_level_output_name"] = (
+                f"{Path(main_file['name']).stem}_Service_Level.xlsx"
+            )
+            st.session_state["service_level_output_preview"] = preview
+            st.session_state["service_level_output_stats"] = stats
+        except Exception as exc:
+            st.error(f"จับคู่ข้อมูลหรือเขียนไฟล์ไม่สำเร็จ: {exc}")
+
+    if st.session_state.get("service_level_output_signature") == config_signature:
+        stats = st.session_state["service_level_output_stats"]
+        st.success("เตรียมไฟล์หลักพร้อมสาเหตุแล้ว")
+        stat_cols = st.columns(4)
+        stat_cols[0].metric("Reject", f"{stats['reject']:,}")
+        stat_cols[1].metric("RP42", f"{stats['rp42']:,}")
+        stat_cols[2].metric("Cross dock", f"{stats['crossdock']:,}")
+        stat_cols[3].metric("ไม่พบข้อมูล", f"{stats['missing']:,}")
+        if stats["unmapped_reject"]:
+            st.warning(
+                f"มี Reject {stats['unmapped_reject']:,} รายการที่สาเหตุย่อยไม่ตรงกับ Master สาเหตุหลัก "
+                "จึงเว้นช่องสาเหตุหลักไว้และคงข้อความ Reject ในช่องสาเหตุย่อย"
+            )
+        if stats["duplicate_reject_items"]:
+            st.warning(
+                f"Master Reject มี Item ซ้ำและสาเหตุไม่ตรงกัน {stats['duplicate_reject_items']:,} Item · "
+                "ใช้สาเหตุแรกที่พบตามลำดับแถว"
+            )
+        st.dataframe(
+            st.session_state["service_level_output_preview"],
+            hide_index=True,
+            use_container_width=True,
+        )
+        st.download_button(
+            "ดาวน์โหลดไฟล์หลักที่เติมสาเหตุแล้ว",
+            data=st.session_state["service_level_output_bytes"],
+            file_name=st.session_state["service_level_output_name"],
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            key="service_level_download_main",
+        )
 
 
 # --- Sidebar เมนูเลือกชีตรายงาน ---
