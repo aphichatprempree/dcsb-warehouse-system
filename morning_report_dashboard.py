@@ -2731,7 +2731,7 @@ body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys
 # --- Service Level: พื้นที่ตั้งต้นสำหรับเตรียมข้อมูล Excel ---
 SERVICE_LEVEL_FILES = [
     ("master_reject", "Master Reject"),
-    ("rp42", "RP42"),
+    ("rp42", "RP42 - ASN Status"),
 ]
 
 SUP_CROSS_DOCK_DATA = """รหัสลูกค้า\tชื่อลูกค้า
@@ -3295,7 +3295,7 @@ def _render_service_level():
     with sheet_cols[1]:
         rp42_sheet = st.selectbox("ชีต RP42", rp42_sheets, key="service_level_rp42_sheet")
         rp42_header_row = st.number_input(
-            "แถวหัวคอลัมน์ · RP42", min_value=1, max_value=50, value=1, step=1,
+            "แถวหัวคอลัมน์ · RP42", min_value=1, max_value=50, value=4, step=1,
             key="service_level_rp42_header_row",
         )
 
