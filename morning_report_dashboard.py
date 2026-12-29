@@ -3041,13 +3041,13 @@ def _render_service_level():
     if rp42_file:
         st.sidebar.button("ล้างไฟล์ RP42", key="service_level_clear_rp42", on_click=_sl_clear_upload)
 
-    st.markdown("### 2. วางข้อมูลจากไฟล์หลัก")
+    st.markdown("### Data Service Level")
     main_text = st.text_area(
         "วาง 2 คอลัมน์ Vendor และ Item Name (มีหรือไม่มีหัวตารางก็ได้)",
         key="service_level_pasted_main_data", height=130,
         placeholder="73419\t6301609\n00571\t3200523",
     )
-    st.markdown("### 3. วางข้อมูล Reject ทั้งช่วง")
+    st.markdown("### Data Reject")
     reject_text = st.text_area(
         "วางทุกคอลัมน์ที่คัดลอกจาก Master Reject ได้เลย · ระบบใช้เฉพาะ Item และ Reason Desc.",
         key="service_level_pasted_reject_data", height=150,
