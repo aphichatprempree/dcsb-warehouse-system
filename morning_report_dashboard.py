@@ -2791,16 +2791,41 @@ def _sl_has_value(value):
     return str(value).strip().casefold() not in {"", "nan", "none", "nat"}
 
 
-def _sl_read_pasted(text, has_header):
-    frame = pd.read_csv(
-        io.StringIO(text), sep="\t", header=0 if has_header else None,
-        dtype=object, keep_default_na=False,
-    )
-    frame.columns = (
-        [str(column).strip() for column in frame.columns]
-        if has_header else [f"คอลัมน์ {index + 1}" for index in range(len(frame.columns))]
-    )
-    return frame
+def _sl_read_reject(text, main_items):
+    """Return (frame[Item, Reason], note). Works with or without a header row."""
+    rows = [[cell.strip() for cell in line.split("\t")] for line in text.splitlines() if line.strip()]
+    width = max((len(row) for row in rows), default=0)
+    if width < 2:
+        raise ValueError("ข้อมูล Reject ต้องคัดลอกจาก Excel อย่างน้อย 2 คอลัมน์ คือ Item และ Reason Desc.")
+    rows = [row + [""] * (width - len(row)) for row in rows]
+    item_col = reason_col = None
+    for index, row in enumerate(rows[:10]):
+        labels = [_clean_header(cell).rstrip(". ") for cell in row]
+        items = [i for name in ("item", "item code", "item name") for i, label in enumerate(labels) if label == name]
+        reasons = [i for i, label in enumerate(labels) if label.startswith("reason")]
+        if items and reasons:
+            item_col, reason_col, rows = items[0], reasons[0], rows[index + 1:]
+            break
+    if item_col is None:
+        # No header: pick columns by their contents.
+        known = {
+            _sl_norm_text(token)
+            for _, allowed in MASTER_REASON_DATA
+            for token in re.split(r"[,;\n]+", allowed) if token.strip()
+        }
+        reason_hits = [sum(_sl_norm_text(row[i]) in known for row in rows) for i in range(width)]
+        if not max(reason_hits):
+            raise ValueError("หาคอลัมน์ Reason Desc. ไม่พบ กรุณาคัดลอกข้อมูล Reject พร้อมหัวตาราง")
+        reason_col = reason_hits.index(max(reason_hits))
+        item_hits = [
+            sum(_sl_key(row[i]) in main_items for row in rows) if i != reason_col else -1
+            for i in range(width)
+        ]
+        # ถ้าไม่มี Item ตรงกับไฟล์หลักเลย ใช้คอลัมน์แรก
+        item_col = item_hits.index(max(item_hits)) if max(item_hits) > 0 else 0
+    frame = pd.DataFrame([(row[item_col], row[reason_col]) for row in rows], columns=["Item", "Reason"], dtype=object)
+    note = f"Reject: ใช้คอลัมน์ที่ {item_col + 1} เป็น Item และคอลัมน์ที่ {reason_col + 1} เป็น Reason Desc."
+    return frame, note
 
 
 def _sl_read_main(text):
@@ -2819,42 +2844,22 @@ def _sl_read_main(text):
     return pd.DataFrame(pairs, columns=["Vendor", "Item Name"], dtype=object)
 
 
-def _sl_read_rp42(file_record, sheet_name, header_row):
-    frame = pd.read_excel(
-        io.BytesIO(file_record["data"]), sheet_name=sheet_name,
-        header=header_row - 1, dtype=object,
-    )
-    frame.columns = [str(column).strip() for column in frame.columns]
-    return frame
-
-
-def _sl_sheet_names(file_record):
+def _sl_read_rp42(file_record):
+    """Find the sheet and header row of RP42 and return the four columns used."""
+    wanted = ["Item Name", "Window Time", "CHECK_IN_DTTM", "VERIFIED_DTTM"]
+    data = io.BytesIO(file_record["data"])
     if Path(file_record["name"]).suffix.casefold() == ".csv":
-        return ["CSV"]
-    return pd.ExcelFile(io.BytesIO(file_record["data"])).sheet_names
-
-
-def _sl_column(frame, label, key, aliases):
-    columns = [str(column) for column in frame.columns]
-    normalized = [_clean_header(column) for column in columns]
-    selected_index = None
-    for alias in aliases:
-        wanted = _clean_header(alias)
-        if wanted in normalized:
-            selected_index = normalized.index(wanted)
-            break
-    if selected_index is None:
-        for alias in aliases:
-            wanted = _clean_header(alias)
-            matches = [i for i, column in enumerate(normalized) if wanted in column]
-            if matches:
-                selected_index = matches[0]
-                break
-    options = ["-- เลือกคอลัมน์ --"] + columns
-    selected = st.selectbox(
-        label, options, index=selected_index + 1 if selected_index is not None else 0, key=key
-    )
-    return None if selected == "-- เลือกคอลัมน์ --" else selected
+        sheets = [pd.read_csv(data, header=None, dtype=object)]
+    else:
+        sheets = list(pd.read_excel(data, sheet_name=None, header=None, dtype=object).values())
+    for raw in sheets:
+        for position in range(min(30, len(raw))):
+            labels = [_clean_header(v) if pd.notna(v) else "" for v in raw.iloc[position]]
+            if all(_clean_header(name) in labels for name in wanted):
+                frame = raw.iloc[position + 1:, [labels.index(_clean_header(name)) for name in wanted]].copy()
+                frame.columns = wanted
+                return frame.dropna(how="all")
+    raise ValueError("ไฟล์ RP42 ต้องมีหัวคอลัมน์ " + ", ".join(wanted))
 
 
 def _sl_lookup_main_reason(subreason, vendor_is_crossdock):
@@ -2934,20 +2939,64 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
     return pd.DataFrame(results, columns=["สาเหตุหลัก", "สาเหตุย่อย"]), stats
 
 
-def _sl_output_workbook(results):
+def _sl_output_workbook(main_frame, results, pull_date, delivery_date):
     workbook = Workbook()
     sheet = workbook.active
-    sheet.title = "สาเหตุสำหรับวาง"
-    sheet.append(["สาเหตุหลัก", "สาเหตุย่อย"])
-    for cell in sheet[1]:
-        cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill("solid", fgColor="174E68")
-        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-    for row in results.itertuples(index=False, name=None):
-        sheet.append(["" if pd.isna(value) else str(value) for value in row])
-    sheet.freeze_panes = "A2"
-    sheet.column_dimensions["A"].width = 48
-    sheet.column_dimensions["B"].width = 64
+    sheet.title = "Service Level"
+    side = Side(style="thin", color="D0D0D0")
+    border = Border(left=side, right=side, top=side, bottom=side)
+    center = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+    def put(ref, value, fill=None, color="000000", bold=False):
+        cell = sheet[ref]
+        cell.value = value
+        cell.font = Font(bold=bold, color=color)
+        cell.alignment = center
+        if fill:
+            cell.fill = PatternFill("solid", fgColor=fill)
+            cell.border = border
+
+    for column in "ABMN":
+        put(f"{column}1", "เพิ่มคอลัมน์", color="00A650", bold=True)
+    put("A2", "dd.mm.yyyy")
+    put("B2", "DCSB")
+    for column in "MN":
+        put(f"{column}2", "คลังกรอก", fill="D0CECE", color="FF0000")
+    for column, title, fill in (
+        ("A", "วันที่ดึงข้อมูล", "D9D9D9"), ("B", "ชื่อคลัง", "D9D9D9"),
+        ("C", "Delivery Date", "BFBFBF"), ("D", "Vendor", "BFBFBF"), ("G", "Item Name", "BFBFBF"),
+        ("M", 'สาเหตุหลัก\n( เน้นย้ำ! ต้อง copy จาก "Master สาเหตุหลัก " เท่านั้น )', "FFC000"),
+        ("N", "สาเหตุย่อย\n( กรอกตามหน้างานที่เกิดจริง )", "FFD966"),
+    ):
+        put(f"{column}3", title, fill=fill, bold=True)
+    sheet.row_dimensions[3].height = 36
+
+    row_number = 4
+    for (vendor, item), (main_reason, subreason) in zip(
+        main_frame[["Vendor", "Item Name"]].itertuples(index=False, name=None),
+        results.itertuples(index=False, name=None),
+    ):
+        if vendor or item:
+            values = {
+                "A": pull_date.strftime("%d.%m.%Y"), "B": "DCSB", "C": delivery_date,
+                "D": vendor, "G": item, "M": main_reason, "N": subreason,
+            }
+            for column, value in values.items():
+                cell = sheet[f"{column}{row_number}"]
+                cell.value = value
+                cell.border = border
+                if column in "DGMN":
+                    cell.data_type = "s"  # keep leading zeros, never a formula
+            sheet[f"C{row_number}"].number_format = "dd/mm/yyyy"
+            if subreason == "ไม่ทราบสาเหตุ":
+                sheet[f"N{row_number}"].font = Font(color="FF0000")
+        row_number += 1
+
+    for column, width in {"A": 16, "B": 12, "C": 16, "D": 16, "G": 16, "M": 52, "N": 68}.items():
+        sheet.column_dimensions[column].width = width
+    for column in "EFHIJKL":
+        sheet.column_dimensions[column].hidden = True
+    sheet.freeze_panes = "A4"
     output = io.BytesIO()
     workbook.save(output)
     return output.getvalue()
@@ -2974,7 +3023,7 @@ def _render_service_level():
     st.markdown(
         """<div style="padding:1.1rem 1.35rem;border-radius:18px;background:linear-gradient(120deg,#174e68,#287f88);color:white;margin-bottom:1rem">
         <div style="font-size:1.65rem;font-weight:800">Service Level</div>
-        <div style="opacity:.9">วางข้อมูล Excel แล้วคัดลอกสองช่องสาเหตุกลับไปวางในไฟล์หลัก</div></div>""",
+        <div style="opacity:.9">วาง Vendor, Item Name และ Reject แล้วดาวน์โหลดไฟล์ Service Level</div></div>""",
         unsafe_allow_html=True,
     )
     st.sidebar.markdown('<div class="sb-label">Import · Service Level</div>', unsafe_allow_html=True)
@@ -3001,8 +3050,6 @@ def _render_service_level():
         key="service_level_pasted_reject_data", height=150,
         placeholder="Item\tItem Description\tPack Qty\tReceived Pack\tREJECT/CAS\tFLG\tReason Desc.\n4200611\tตัวอย่างสินค้า\t600\t250\t350\tm2\tแก้ไขจำนวน",
     )
-    reject_has_header = st.checkbox("แถวแรกของข้อมูล Reject เป็นหัวคอลัมน์", value=True, key="service_level_pasted_reject_has_header")
-
     if not main_text.strip() or not reject_text.strip():
         st.info("วางข้อมูลไฟล์หลักและข้อมูล Reject ก่อน แล้ว Import RP42 จาก Sidebar")
         return
@@ -3011,42 +3058,20 @@ def _render_service_level():
         return
     try:
         main_frame = _sl_read_main(main_text)
-        reject_frame = _sl_read_pasted(reject_text, reject_has_header)
-        rp42_sheets = _sl_sheet_names(rp42_file)
-        if not rp42_sheets:
-            raise ValueError("ไม่พบชีตในไฟล์ RP42")
+        main_items = {_sl_key(v) for v in main_frame["Item Name"]} - {""}
+        reject_frame, reject_note = _sl_read_reject(reject_text, main_items)
+        rp42_frame = _sl_read_rp42(rp42_file)
     except Exception as exc:
-        st.error(f"อ่านข้อมูลที่วางหรือไฟล์ RP42 ไม่สำเร็จ: {exc}")
+        st.error(f"อ่านข้อมูลไม่สำเร็จ: {exc}")
         return
+    st.caption(reject_note)
 
-    rp42_sheet = st.selectbox("ชีต RP42", rp42_sheets, key="service_level_rp42_sheet")
-    rp42_header = st.number_input("แถวหัวคอลัมน์ · RP42", min_value=1, max_value=50, value=4, step=1, key="service_level_rp42_header_row")
-    try:
-        rp42_frame = _sl_read_rp42(rp42_file, rp42_sheet, int(rp42_header))
-    except Exception as exc:
-        st.error(f"อ่าน RP42 ไม่สำเร็จ: {exc}")
-        return
-
-    st.markdown("#### เลือกคอลัมน์ที่จะใช้จับคู่")
-    col_groups = st.columns(3, gap="small")
-    with col_groups[0]:
-        main_vendor, main_item = "Vendor", "Item Name"
-        st.caption("ไฟล์หลัก: Vendor และ Item Name")
-    with col_groups[1]:
-        reject_item = _sl_column(reject_frame, "Item · Reject", "sl_reject_item", ("Item", "Item Name", "Item Code"))
-        reject_reason = _sl_column(reject_frame, "Reason Desc. · Reject", "sl_reject_reason", ("Reason Desc", "Reason Description", "Reason"))
-    with col_groups[2]:
-        rp42_item = _sl_column(rp42_frame, "Item Name · RP42", "sl_rp42_item", ("Item Name", "Item", "Item Code"))
-        checkin = _sl_column(rp42_frame, "CHECK_IN_DTTM", "sl_rp42_checkin", ("CHECK_IN_DTTM",))
-        verified = _sl_column(rp42_frame, "VERIFIED_DTTM", "sl_rp42_verified", ("VERIFIED_DTTM",))
-        window = _sl_column(rp42_frame, "Window Time · RP42", "sl_rp42_window", ("Window Time",))
-    cutoff = st.time_input("เวลาตัดข้อมูล (Window Time หลังเวลานี้ = ยังไม่ถึงรอบส่ง)", value=time(16, 0), key="service_level_cutoff")
+    date_columns = st.columns(3)
+    today = (datetime.utcnow() + timedelta(hours=7)).date()
+    pull_date = date_columns[0].date_input("วันที่ดึงข้อมูล", value=today, key="service_level_pull_date")
+    delivery_date = date_columns[1].date_input("Delivery Date", value=today, key="service_level_delivery_date")
+    cutoff = date_columns[2].time_input("เวลาตัดข้อมูล (Window Time หลังเวลานี้ = ยังไม่ถึงรอบส่ง)", value=time(16, 0), key="service_level_cutoff")
     cutoff_minutes = cutoff.hour * 60 + cutoff.minute
-    chosen = (main_item, main_vendor, reject_item, reject_reason, rp42_item, checkin, verified)
-    if window is None or any(value is None for value in chosen):
-        st.warning("เลือกคอลัมน์ Item, Vendor, Reason Desc., Window Time และเวลา RP42 ให้ครบ")
-        return
-
     both_rule = st.selectbox(
         "ถ้าเป็น Cross dock และ RP42 มีเวลา (ไม่มี Reject)",
         ["ใช้เวลา RP42 · Supplier - มายื่นบิลแล้ว", "ใช้ Cross dock · คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)"],
@@ -3057,27 +3082,24 @@ def _render_service_level():
         "main": hashlib.sha256(main_text.encode("utf-8")).hexdigest(),
         "reject": hashlib.sha256(reject_text.encode("utf-8")).hexdigest(),
         "rp42": hashlib.sha256(rp42_file["data"]).hexdigest(),
-        "has_header": reject_has_header,
-        "rp42_sheet": rp42_sheet,
-        "rp42_header": int(rp42_header),
-        "columns": chosen,
+        "dates": (pull_date, delivery_date),
         "crossdock_wins": crossdock_wins,
-        "window": window,
         "cutoff": cutoff_minutes,
     }
     signature = hashlib.sha256(json.dumps(signature_payload, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
-    if st.button("Run · สร้าง Excel 2 คอลัมน์สำหรับวางในไฟล์หลัก", type="primary", key="service_level_run_lookup"):
+    if st.button("Run · VLookup และสร้าง Excel Service Level", type="primary", key="service_level_run_lookup"):
         try:
             results, stats = _sl_build_results(
                 main_frame, reject_frame, rp42_frame,
-                chosen, crossdock_wins, window, cutoff_minutes,
+                ("Item Name", "Vendor", "Item", "Reason", "Item Name", "CHECK_IN_DTTM", "VERIFIED_DTTM"),
+                crossdock_wins, "Window Time", cutoff_minutes,
             )
             tsv = "\n".join(
                 "\t".join(str(value).replace("\t", " ").replace("\r", " ").replace("\n", " ") if _sl_has_value(value) else "" for value in row)
                 for row in results.itertuples(index=False, name=None)
             )
             st.session_state["service_level_output_signature"] = signature
-            st.session_state["service_level_output_bytes"] = _sl_output_workbook(results)
+            st.session_state["service_level_output_bytes"] = _sl_output_workbook(main_frame, results, pull_date, delivery_date)
             st.session_state["service_level_output_tsv"] = tsv
             st.session_state["service_level_output_preview"] = results.head(20).copy()
             st.session_state["service_level_output_stats"] = stats
@@ -3085,7 +3107,7 @@ def _render_service_level():
             st.error(f"จับคู่ข้อมูลไม่สำเร็จ: {exc}")
     if st.session_state.get("service_level_output_signature") == signature:
         stats = st.session_state["service_level_output_stats"]
-        st.success("VLookup เสร็จแล้ว · ผลลัพธ์มีเฉพาะสาเหตุหลักและสาเหตุย่อย")
+        st.success("VLookup เสร็จแล้ว · ดาวน์โหลดไฟล์ Excel ได้ด้านล่าง")
         metrics = st.columns(5)
         metrics[0].metric("Reject", f"{stats['reject']:,}")
         metrics[1].metric("RP42", f"{stats['rp42']:,}")
@@ -3100,9 +3122,9 @@ def _render_service_level():
         st.caption("คัดลอกข้อมูลสองคอลัมน์ด้านล่างไปวางที่ช่อง M4 (คอลัมน์ M และ N) ตามลำดับแถว โดยไม่มีหัวตาราง")
         st.code(st.session_state["service_level_output_tsv"], language="text")
         st.download_button(
-            "ดาวน์โหลด Excel สำหรับวางในไฟล์หลัก · 2 คอลัมน์",
+            "ดาวน์โหลด Excel Service Level",
             data=st.session_state["service_level_output_bytes"],
-            file_name="Service_Level_For_Main.xlsx",
+            file_name=f"Service_Level_{pull_date:%d%m%Y}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             key="service_level_download_reasons",
         )
