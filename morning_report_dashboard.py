@@ -2327,6 +2327,57 @@ HISTORY_CSS = r"""
         body:has(.history-theme) [class*="st-key-card_hist"] { padding:.35rem .45rem .2rem; border-radius:20px; }
         body:has(.history-theme) .chart-title { font-size:.8rem; margin-bottom:1px; }
         body:has(.history-theme) .chart-sub { font-size:.62rem; margin-bottom:2px; padding-bottom:2px; }
+
+/* Service Level: add a soft directional highlight and clearer elevation. */
+body:has(.service-level-theme) [data-testid="stAppViewContainer"] {
+    background:radial-gradient(900px 420px at 86% 0%,rgba(255,255,255,.82),rgba(255,255,255,0) 72%),linear-gradient(145deg,#edf2f8,#dce5ef) !important;
+}
+body:has(.service-level-theme) .service-level-hero {
+    position:relative; overflow:hidden; isolation:isolate; border:1px solid rgba(255,255,255,.72) !important;
+    border-radius:20px !important;
+    background:linear-gradient(132deg,#174e68 0%,#206d7d 52%,#278c92 100%) !important;
+    box-shadow:0 3px 6px rgba(22,54,72,.13),0 15px 32px rgba(25,83,101,.24),0 28px 48px rgba(25,83,101,.08),inset 0 2px 0 rgba(255,255,255,.23),inset 0 -3px 8px rgba(7,43,57,.2) !important;
+    transition:transform .18s ease,box-shadow .18s ease;
+}
+body:has(.service-level-theme) .service-level-hero::before {
+    content:""; position:absolute; z-index:-1; inset:0; pointer-events:none;
+    background:radial-gradient(ellipse at 12% 0%,rgba(255,255,255,.3),rgba(255,255,255,0) 43%),linear-gradient(110deg,rgba(255,255,255,.05),transparent 48%);
+}
+body:has(.service-level-theme) .service-level-hero:hover {
+    transform:translateY(-2px);
+    box-shadow:0 5px 8px rgba(22,54,72,.15),0 19px 36px rgba(25,83,101,.28),0 32px 52px rgba(25,83,101,.1),inset 0 2px 0 rgba(255,255,255,.27),inset 0 -3px 8px rgba(7,43,57,.2) !important;
+}
+body:has(.service-level-theme) .service-level-hero-title { text-shadow:0 2px 5px rgba(5,35,49,.25); }
+body:has(.service-level-theme) .service-level-hero-subtitle { text-shadow:0 1px 2px rgba(5,35,49,.2); }
+body:has(.service-level-theme) [class*="st-key-service_level_pasted_main_data"] [data-testid="stTextArea"] textarea,
+body:has(.service-level-theme) [class*="st-key-service_level_pasted_reject_data"] [data-testid="stTextArea"] textarea {
+    background:linear-gradient(160deg,#fff 0%,#f7faff 100%) !important;
+    border:1px solid #bdcddd !important; border-radius:13px !important;
+    box-shadow:0 3px 8px rgba(42,70,101,.09),inset 0 2px 4px rgba(42,70,101,.1),inset 0 1px 0 rgba(255,255,255,.98) !important;
+    transition:border-color .16s ease,box-shadow .16s ease;
+}
+body:has(.service-level-theme) [class*="st-key-service_level_pasted_main_data"] [data-testid="stTextArea"] textarea:focus,
+body:has(.service-level-theme) [class*="st-key-service_level_pasted_reject_data"] [data-testid="stTextArea"] textarea:focus {
+    border-color:#5d9eaf !important;
+    box-shadow:0 0 0 3px rgba(49,132,151,.14),0 5px 12px rgba(42,70,101,.12),inset 0 2px 4px rgba(42,70,101,.08) !important;
+}
+body:has(.service-level-theme) [class*="st-key-service_level_crossdock_rp42_priority"] [data-baseweb="select"] {
+    border-radius:11px; box-shadow:0 3px 8px rgba(42,70,101,.09),inset 0 1px 0 rgba(255,255,255,.96);
+}
+body:has(.service-level-theme) [class*="st-key-service_level_download_reasons"] button {
+    background:linear-gradient(135deg,#258494,#176477) !important;
+    border:1px solid rgba(255,255,255,.45) !important; border-radius:12px !important;
+    box-shadow:0 4px 0 #125365,0 9px 17px rgba(20,83,101,.25),inset 0 1px 0 rgba(255,255,255,.38) !important;
+    transition:transform .14s ease,box-shadow .14s ease,filter .14s ease;
+}
+body:has(.service-level-theme) [class*="st-key-service_level_download_reasons"] button:hover {
+    transform:translateY(-2px); filter:brightness(1.06);
+    box-shadow:0 6px 0 #125365,0 13px 21px rgba(20,83,101,.3),inset 0 1px 0 rgba(255,255,255,.44) !important;
+}
+body:has(.service-level-theme) [class*="st-key-service_level_download_reasons"] button:active {
+    transform:translateY(2px);
+    box-shadow:0 1px 0 #125365,0 3px 7px rgba(20,83,101,.2),inset 0 2px 4px rgba(5,40,54,.2) !important;
+}
 """
 st.markdown("<style>" + BASE_CSS + "</style>", unsafe_allow_html=True)
 
@@ -3024,9 +3075,41 @@ def _sl_clear_upload():
     st.session_state.pop("service_level_uploader_rp42", None)
 
 
-def _sl_render_download(main_text, reject_text, rp42_file, crossdock_wins):
-    if not main_text.strip() or not reject_text.strip() or not rp42_file:
-        st.info("ใส่ข้อมูลข้อ 1–3 ให้ครบก่อน")
+def _render_service_level():
+    st.markdown('<div class="service-level-theme" aria-hidden="true"></div>', unsafe_allow_html=True)
+    st.markdown(
+        """<div class="service-level-hero" style="padding:1.1rem 1.35rem;color:white;margin-bottom:1rem">
+        <div class="service-level-hero-title" style="font-size:1.65rem;font-weight:800">Service Level</div>
+        <div class="service-level-hero-subtitle" style="opacity:.9">วาง Vendor, Item Name และ Reject แล้วดาวน์โหลดไฟล์ Service Level</div></div>""",
+        unsafe_allow_html=True,
+    )
+    st.sidebar.markdown('<div class="sb-label">Import · Service Level</div>', unsafe_allow_html=True)
+    uploaded = st.sidebar.file_uploader(
+        "RP42 - ASN Status", type=["xlsx", "xls", "csv"], key="service_level_uploader_rp42"
+    )
+    if uploaded is not None:
+        st.session_state["service_level_file_rp42"] = {"name": uploaded.name, "data": uploaded.getvalue()}
+    rp42_file = st.session_state.get("service_level_file_rp42")
+    if rp42_file:
+        st.sidebar.button("ล้างไฟล์ RP42", key="service_level_clear_rp42", on_click=_sl_clear_upload)
+
+    st.markdown("### Data Service Level")
+    main_text = st.text_area(
+        "วาง 2 คอลัมน์ Vendor และ Item Name (มีหรือไม่มีหัวตารางก็ได้)",
+        key="service_level_pasted_main_data", height=130,
+        placeholder="73419\t6301609\n00571\t3200523",
+    )
+    st.markdown("### Data Reject")
+    reject_text = st.text_area(
+        "วางทุกคอลัมน์ที่คัดลอกจาก Master Reject ได้เลย · ระบบใช้เฉพาะ Item และ Reason Desc.",
+        key="service_level_pasted_reject_data", height=150,
+        placeholder="Item\tItem Description\tPack Qty\tReceived Pack\tREJECT/CAS\tFLG\tReason Desc.\n4200611\tตัวอย่างสินค้า\t600\t250\t350\tm2\tแก้ไขจำนวน",
+    )
+    if not main_text.strip() or not reject_text.strip():
+        st.info("วางข้อมูลไฟล์หลักและข้อมูล Reject ก่อน แล้ว Import RP42 จาก Sidebar")
+        return
+    if not rp42_file:
+        st.info("Import RP42 - ASN Status จาก Sidebar ของ Service Level")
         return
     try:
         main_frame = _sl_read_main(main_text)
@@ -3037,6 +3120,12 @@ def _sl_render_download(main_text, reject_text, rp42_file, crossdock_wins):
         st.error(f"อ่านข้อมูลไม่สำเร็จ: {exc}")
         return
 
+    both_rule = st.selectbox(
+        "ถ้าเป็น Cross dock และ RP42 มีเวลา (ไม่มี Reject)",
+        ["ใช้เวลา RP42 · Supplier - มายื่นบิลแล้ว", "ใช้ Cross dock · คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)"],
+        key="service_level_crossdock_rp42_priority",
+    )
+    crossdock_wins = both_rule.startswith("ใช้ Cross dock")
     try:
         results, stats = _sl_build_results(
             main_frame, reject_frame, rp42_frame,
@@ -3057,110 +3146,6 @@ def _sl_render_download(main_text, reject_text, rp42_file, crossdock_wins):
         type="primary",
         key="service_level_download_reasons",
     )
-
-
-SERVICE_LEVEL_CSS = """<style>
-/* Dashboard theme · ใช้เฉพาะหน้า Service Level */
-[data-testid="stMain"] { background:radial-gradient(circle at 50% 30%,#2b6577 0%,#27455f 48%,#222c47 100%) !important; }
-[data-testid="stHeader"] { background:transparent !important; }
-[data-testid="stMain"] .sl-hero, [data-testid="stMain"] [class*="st-key-sl_card"] { background:#fff; border:none !important;
-  border-radius:8px !important; box-shadow:0 10px 24px rgba(10,18,36,.28); }
-[data-testid="stMain"] .sl-hero { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;
-  padding:1.2rem 1.5rem; margin-bottom:1.4rem; }
-[data-testid="stMain"] .sl-hero-title { font-size:1.7rem; font-weight:800; color:#2c3654; line-height:1.25; }
-[data-testid="stMain"] .sl-hero-sub { font-size:.9rem; color:#8a93a8; }
-[data-testid="stMain"] .sl-pills { display:flex; gap:.5rem; flex-wrap:wrap; }
-[data-testid="stMain"] .sl-pill { padding:.3rem .95rem; border-radius:999px; font-size:.75rem; font-weight:800; letter-spacing:.04em;
-  border:1.5px solid #19b9a0; color:#14927f; }
-[data-testid="stMain"] .sl-pill.fill { color:#fff; border-color:transparent; background:linear-gradient(90deg,#17a99a,#25d0a4); }
-[data-testid="stMain"] [class*="st-key-sl_card"] { padding:1.15rem 1.3rem 1.3rem !important; position:relative; }
-[data-testid="stMain"] .st-key-sl_card_rp42, [data-testid="stMain"] .st-key-sl_card_run { min-height:265px; }
-[data-testid="stMain"] .sl-step { display:flex; align-items:center; gap:.8rem; padding-bottom:.7rem; margin-bottom:.9rem;
-  border-bottom:4px solid transparent; border-image:linear-gradient(90deg,var(--c1),var(--c2)) 1; }
-[data-testid="stMain"] .sl-num { flex:0 0 40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-  font-weight:800; color:#2c3654; border:4px solid var(--c2); border-left-color:var(--c1); border-bottom-color:var(--c1); }
-[data-testid="stMain"] .sl-title { font-size:1.05rem; font-weight:800; color:#2c3654; line-height:1.3; }
-[data-testid="stMain"] .sl-hint { font-size:.8rem; color:#8a93a8; }
-[data-testid="stMain"] .sl-s1 { --c1:#149c9a; --c2:#27d3a2; }
-[data-testid="stMain"] .sl-s2 { --c1:#4b4fa8; --c2:#b257d8; }
-[data-testid="stMain"] .sl-s3 { --c1:#4b4fa8; --c2:#19b9a0; }
-[data-testid="stMain"] .sl-s4 { --c1:#ef3f4f; --c2:#ff8a5c; }
-[data-testid="stMain"] [class*="st-key-sl_card"] [data-baseweb="textarea"] { border:1px solid #e3e7ef !important;
-  border-radius:8px !important; background:#f5f7fb !important; }
-[data-testid="stMain"] [class*="st-key-sl_card"] [data-baseweb="textarea"]:focus-within { border-color:#19b9a0 !important; }
-[data-testid="stMain"] [class*="st-key-sl_card"] textarea { background:transparent !important; color:#2c3654 !important;
-  font-family:ui-monospace,Consolas,monospace; font-size:.85rem; }
-[data-testid="stMain"] .sl-file { padding:.7rem 1.1rem; border-radius:999px; font-weight:700; margin-bottom:.9rem; overflow-wrap:anywhere; }
-[data-testid="stMain"] .sl-file.ok { color:#0f7d6c; background:#e3f8f3; }
-[data-testid="stMain"] .sl-file.wait { color:#c62f3f; background:#fdeaec; }
-[data-testid="stMain"] .st-key-service_level_download_reasons button { width:100%; min-height:56px; border:none !important;
-  border-radius:999px !important; background:linear-gradient(90deg,#4b4fa8,#19b9a0) !important;
-  box-shadow:0 8px 18px rgba(31,95,130,.3) !important; }
-[data-testid="stMain"] .st-key-service_level_download_reasons button p { color:#fff !important; font-size:1.05rem; font-weight:800; }
-[data-testid="stMain"] .st-key-service_level_download_reasons button:hover { filter:brightness(1.08); }
-</style>"""
-
-
-def _sl_step(number, title, hint):
-    st.markdown(
-        f'<div class="sl-step sl-s{number}"><div class="sl-num">{number}</div><div>'
-        f'<div class="sl-title">{title}</div><div class="sl-hint">{hint}</div></div></div>',
-        unsafe_allow_html=True,
-    )
-
-
-def _render_service_level():
-    st.markdown(SERVICE_LEVEL_CSS, unsafe_allow_html=True)
-    st.markdown(
-        '<div class="sl-hero"><div>'
-        '<div class="sl-hero-title">Service Level</div>'
-        '<div class="sl-hero-sub">วางข้อมูล · Import RP42 · ดาวน์โหลดไฟล์ Excel</div></div>'
-        '<div class="sl-pills"><span class="sl-pill">SERVICE LEVEL</span><span class="sl-pill fill">DCSB</span></div></div>',
-        unsafe_allow_html=True,
-    )
-    st.sidebar.markdown('<div class="sb-label">Import · Service Level</div>', unsafe_allow_html=True)
-    uploaded = st.sidebar.file_uploader(
-        "RP42 - ASN Status", type=["xlsx", "xls", "csv"], key="service_level_uploader_rp42"
-    )
-    if uploaded is not None:
-        st.session_state["service_level_file_rp42"] = {"name": uploaded.name, "data": uploaded.getvalue()}
-    rp42_file = st.session_state.get("service_level_file_rp42")
-    if rp42_file:
-        st.sidebar.button("ล้างไฟล์ RP42", key="service_level_clear_rp42", on_click=_sl_clear_upload)
-
-
-    left, right = st.columns(2, gap="medium")
-    with left, st.container(border=True, key="sl_card_main"):
-        _sl_step(1, "Data Service Level", "Vendor และ Item Name · มีหรือไม่มีหัวตารางก็ได้")
-        main_text = st.text_area(
-            "Vendor และ Item Name", key="service_level_pasted_main_data", height=200,
-            placeholder="73419\t6301609\n00571\t3200523", label_visibility="collapsed",
-        )
-    with right, st.container(border=True, key="sl_card_reject"):
-        _sl_step(2, "Data Reject", "วางได้ทั้งช่วง · ใช้เฉพาะ Item และ Reason Desc.")
-        reject_text = st.text_area(
-            "ข้อมูล Reject", key="service_level_pasted_reject_data", height=200,
-            placeholder="Item\tItem Description\tReason Desc.\n4200611\tตัวอย่างสินค้า\tแก้ไขจำนวน",
-            label_visibility="collapsed",
-        )
-
-    bottom_left, bottom_right = st.columns(2, gap="medium")
-    with bottom_left, st.container(border=True, key="sl_card_rp42"):
-        _sl_step(3, "ไฟล์ RP42 - ASN Status", "Import จากแถบด้านซ้าย")
-        if rp42_file:
-            st.markdown(f'<div class="sl-file ok">✅ {html.escape(rp42_file["name"])}</div>', unsafe_allow_html=True)
-        else:
-            st.markdown('<div class="sl-file wait">⏳ ยังไม่ได้เลือกไฟล์ RP42</div>', unsafe_allow_html=True)
-        both_rule = st.selectbox(
-            "ถ้าเป็น Cross dock และ RP42 มีเวลา (ไม่มี Reject)",
-            ["ใช้เวลา RP42 · Supplier - มายื่นบิลแล้ว", "ใช้ Cross dock · คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)"],
-            key="service_level_crossdock_rp42_priority",
-        )
-    crossdock_wins = both_rule.startswith("ใช้ Cross dock")
-
-    with bottom_right, st.container(border=True, key="sl_card_run"):
-        _sl_step(4, "ดาวน์โหลดผลลัพธ์", "ปุ่มจะแสดงเมื่อข้อมูลครบ")
-        _sl_render_download(main_text, reject_text, rp42_file, crossdock_wins)
 
 
 # --- Sidebar เมนูเลือกชีตรายงาน ---
