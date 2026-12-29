@@ -2803,6 +2803,22 @@ def _sl_read_pasted(text, has_header):
     return frame
 
 
+def _sl_read_main(text):
+    """Read the two pasted columns (Vendor, Item Name), keeping blank rows in place."""
+    rows = [line.split("\t") for line in text.rstrip("\r\n").splitlines()]
+    if rows and "vendor" in rows[0][0].casefold():
+        rows = rows[1:]
+    pairs = []
+    for number, row in enumerate(rows, start=1):
+        if not any(cell.strip() for cell in row):
+            pairs.append(("", ""))
+        elif len(row) == 2:
+            pairs.append((row[0].strip(), row[1].strip()))
+        else:
+            raise ValueError(f"ข้อมูลหลักแถวที่ {number} ต้องมี 2 คอลัมน์ คือ Vendor และ Item Name")
+    return pd.DataFrame(pairs, columns=["Vendor", "Item Name"], dtype=object)
+
+
 def _sl_read_rp42(file_record, sheet_name, header_row):
     frame = pd.read_excel(
         io.BytesIO(file_record["data"]), sheet_name=sheet_name,
@@ -2975,11 +2991,10 @@ def _render_service_level():
 
     st.markdown("### 2. วางข้อมูลจากไฟล์หลัก")
     main_text = st.text_area(
-        "วางช่วง Excel ที่มี Vendor และ Item Name (เช่นคัดลอกช่วง D:J)",
+        "วาง 2 คอลัมน์ Vendor และ Item Name (มีหรือไม่มีหัวตารางก็ได้)",
         key="service_level_pasted_main_data", height=130,
-        placeholder="Vendor\tVendor Name\tVendor Type\tP/O\tItem Name\n73419\tตัวอย่าง\tDirect\t5013124181\t6301609",
+        placeholder="73419\t6301609\n00571\t3200523",
     )
-    main_has_header = st.checkbox("แถวแรกของข้อมูลหลักเป็นหัวคอลัมน์", value=True, key="service_level_pasted_has_header")
     st.markdown("### 3. วางข้อมูล Reject ทั้งช่วง")
     reject_text = st.text_area(
         "วางทุกคอลัมน์ที่คัดลอกจาก Master Reject ได้เลย · ระบบใช้เฉพาะ Item และ Reason Desc.",
@@ -2995,7 +3010,7 @@ def _render_service_level():
         st.info("Import RP42 - ASN Status จาก Sidebar ของ Service Level")
         return
     try:
-        main_frame = _sl_read_pasted(main_text, main_has_header)
+        main_frame = _sl_read_main(main_text)
         reject_frame = _sl_read_pasted(reject_text, reject_has_header)
         rp42_sheets = _sl_sheet_names(rp42_file)
         if not rp42_sheets:
@@ -3015,8 +3030,8 @@ def _render_service_level():
     st.markdown("#### เลือกคอลัมน์ที่จะใช้จับคู่")
     col_groups = st.columns(3, gap="small")
     with col_groups[0]:
-        main_item = _sl_column(main_frame, "Item Name · ไฟล์หลัก", "sl_main_item", ("Item Name", "Item", "Item Code"))
-        main_vendor = _sl_column(main_frame, "Vendor · ไฟล์หลัก", "sl_main_vendor", ("Vendor", "Vendor Code"))
+        main_vendor, main_item = "Vendor", "Item Name"
+        st.caption("ไฟล์หลัก: Vendor และ Item Name")
     with col_groups[1]:
         reject_item = _sl_column(reject_frame, "Item · Reject", "sl_reject_item", ("Item", "Item Name", "Item Code"))
         reject_reason = _sl_column(reject_frame, "Reason Desc. · Reject", "sl_reject_reason", ("Reason Desc", "Reason Description", "Reason"))
@@ -3042,7 +3057,7 @@ def _render_service_level():
         "main": hashlib.sha256(main_text.encode("utf-8")).hexdigest(),
         "reject": hashlib.sha256(reject_text.encode("utf-8")).hexdigest(),
         "rp42": hashlib.sha256(rp42_file["data"]).hexdigest(),
-        "has_header": (main_has_header, reject_has_header),
+        "has_header": reject_has_header,
         "rp42_sheet": rp42_sheet,
         "rp42_header": int(rp42_header),
         "columns": chosen,
