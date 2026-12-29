@@ -2728,14 +2728,152 @@ body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys
 body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys_logout button p { color:#62493c !important; }
 """
 
+# --- Service Level: พื้นที่ตั้งต้นสำหรับเตรียมข้อมูล Excel ---
+SERVICE_LEVEL_FILES = [
+    ("main", "ไฟล์หลักสำหรับนำข้อมูลไปวาง"),
+    ("master_reject", "Master Reject"),
+    ("sup_cross_dock", "Sup. cross dock"),
+    ("rp42", "RP42"),
+    ("master_reason", "Master สาเหตุหลัก"),
+]
+SERVICE_LEVEL_REASON_COLUMNS = ["คีย์สำหรับค้นหา (กำหนดภายหลัง)", "สาเหตุหลัก", "สาเหตุย่อย"]
+
+
+def _clear_service_level_upload(storage_key, widget_key):
+    st.session_state.pop(storage_key, None)
+    st.session_state.pop(widget_key, None)
+
+
+def _service_level_preview(file_record, label):
+    if not file_record:
+        st.caption("ยังไม่ได้เลือกไฟล์")
+        return
+
+    file_name = file_record["name"]
+    raw_bytes = file_record["data"]
+    st.caption(f"ไฟล์: {file_name} · {len(raw_bytes):,} bytes")
+    suffix = Path(file_name).suffix.casefold()
+    try:
+        if suffix == ".csv":
+            frame = pd.read_csv(io.BytesIO(raw_bytes), nrows=10, dtype=object)
+            st.dataframe(frame, hide_index=True, use_container_width=True)
+            return
+        workbook = pd.ExcelFile(io.BytesIO(raw_bytes))
+        st.caption("ชีตในไฟล์: " + ", ".join(workbook.sheet_names))
+        if workbook.sheet_names:
+            frame = pd.read_excel(
+                io.BytesIO(raw_bytes), sheet_name=workbook.sheet_names[0], nrows=10, dtype=object
+            )
+            st.dataframe(frame, hide_index=True, use_container_width=True)
+    except Exception as exc:
+        st.warning(f"แสดงตัวอย่าง {label} ไม่สำเร็จ: {exc}")
+
+
+def _service_level_workbook(frame):
+    output = io.BytesIO()
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Service Level"
+    sheet.append(SERVICE_LEVEL_REASON_COLUMNS)
+    for cell in sheet[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="174E68")
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    for row in frame.reindex(columns=SERVICE_LEVEL_REASON_COLUMNS).itertuples(index=False, name=None):
+        sheet.append(["" if pd.isna(value) else str(value) for value in row])
+    sheet.freeze_panes = "A2"
+    sheet.auto_filter.ref = sheet.dimensions
+    for column, width in (("A", 30), ("B", 42), ("C", 52)):
+        sheet.column_dimensions[column].width = width
+    sheet.row_dimensions[1].height = 32
+    workbook.save(output)
+    return output.getvalue()
+
+
+def _render_service_level():
+    st.markdown(
+        """
+        <div style="padding:1.1rem 1.35rem;border-radius:18px;background:linear-gradient(120deg,#174e68,#287f88);color:white;margin-bottom:1rem">
+          <div style="font-size:1.65rem;font-weight:800">Service Level</div>
+          <div style="opacity:.9">เตรียมไฟล์อ้างอิงและตารางสาเหตุสำหรับนำไปใช้กับไฟล์หลัก</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.info(
+        "หน้านี้แยกจาก Night / Morning / Close JOB · ตอนนี้เพิ่มช่องเก็บไฟล์และตารางผลลัพธ์ตั้งต้นไว้ก่อน "
+        "เมื่อกำหนดตำแหน่งคอลัมน์และวิธีจับคู่แล้วจึงค่อยเพิ่มการดึงข้อมูลอัตโนมัติ"
+    )
+
+    columns = st.columns(2, gap="medium")
+    uploaded_records = {}
+    for index, (file_id, label) in enumerate(SERVICE_LEVEL_FILES):
+        with columns[index % 2]:
+            storage_key = f"service_level_file_{file_id}"
+            widget_key = f"service_level_uploader_{file_id}"
+            uploaded = st.file_uploader(
+                label,
+                type=["xlsx", "xls", "csv"],
+                key=widget_key,
+                help="ไฟล์จะถูกเก็บไว้ในหน้านี้ระหว่างใช้งาน Service Level",
+            )
+            if uploaded is not None:
+                st.session_state[storage_key] = {"name": uploaded.name, "data": uploaded.getvalue()}
+            saved = st.session_state.get(storage_key)
+            uploaded_records[file_id] = saved
+            if saved:
+                st.button(
+                    f"ล้างไฟล์ {label}",
+                    key=f"service_level_clear_{file_id}",
+                    on_click=_clear_service_level_upload,
+                    args=(storage_key, widget_key),
+                )
+            with st.expander(f"ดูตัวอย่าง · {label}", expanded=False):
+                _service_level_preview(saved, label)
+
+    present = sum(record is not None for record in uploaded_records.values())
+    st.caption(f"เลือกไฟล์แล้ว {present}/{len(SERVICE_LEVEL_FILES)} รายการ")
+
+    st.markdown("### ตารางสำหรับส่งต่อไปยังไฟล์หลัก")
+    st.caption(
+        "เพิ่มแถวได้ด้วยการคลิกแถวว่างในตาราง · คอลัมน์คีย์และวิธีจับคู่จะกำหนดตามขั้นตอนที่แจ้งภายหลัง"
+    )
+    data_key = "service_level_reason_rows_data"
+    if data_key not in st.session_state:
+        st.session_state[data_key] = pd.DataFrame(columns=SERVICE_LEVEL_REASON_COLUMNS)
+    edited = st.data_editor(
+        st.session_state[data_key],
+        num_rows="dynamic",
+        hide_index=True,
+        use_container_width=True,
+        key="service_level_reason_editor",
+        column_config={
+            SERVICE_LEVEL_REASON_COLUMNS[0]: st.column_config.TextColumn(
+                SERVICE_LEVEL_REASON_COLUMNS[0], help="เว้นไว้หรือกรอกคีย์เมื่อกำหนดวิธีค้นหาข้อมูลแล้ว"
+            ),
+            "สาเหตุหลัก": st.column_config.TextColumn("สาเหตุหลัก"),
+            "สาเหตุย่อย": st.column_config.TextColumn("สาเหตุย่อย"),
+        },
+    )
+    st.session_state[data_key] = edited
+    st.download_button(
+        "ดาวน์โหลดตาราง Service Level เป็น Excel",
+        data=_service_level_workbook(edited),
+        file_name="Service_Level_Reason_Table.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        key="service_level_download",
+    )
+
+
 # --- Sidebar เมนูเลือกชีตรายงาน ---
 NAV = [
     "สรุปงานรับและงานค้างส่ง(ย้อนหลัง)",
     "สถานการณ์การรับ(Morning)",
     "Close JOB",
+    "Service Level",
 ]
-NAV_ICON = {NAV[0]: "🌙", NAV[1]: "☀️", NAV[2]: "⏻"}
-NAV_SHORT = {NAV[0]: "Night", NAV[1]: "Morning", NAV[2]: "Close JOB"}
+NAV_ICON = {NAV[0]: "🌙", NAV[1]: "☀️", NAV[2]: "⏻", NAV[3]: "📋"}
+NAV_SHORT = {NAV[0]: "Night", NAV[1]: "Morning", NAV[2]: "Close JOB", NAV[3]: "Service Level"}
 
 st.sidebar.markdown(
     '<div class="sb-brand"><div class="sb-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7v10l-8 4.2L4 17V7z"/><path d="M4 7l8 4.2L20 7"/><path d="M12 11.2v10"/><path d="M8 4.9 16 9.1" stroke-opacity=".6"/></svg></div><div>'
@@ -2799,16 +2937,19 @@ def _render_upload_section(page_id, visible):
 # Reserve the first sidebar slot for the active report date. The date is
 # populated after reading the uploads, but remains visually above the importers.
 report_date_slot = st.sidebar.empty()
-st.sidebar.markdown('<div class="sb-label">Import ไฟล์</div>', unsafe_allow_html=True)
-st.sidebar.caption("① เลือกวันที่รายงานให้ถูกก่อน ② แล้วจึง Import")
 IMPORT_NAMES = {"history": "🕘  \nNight", "morning": "🌅  \nMorning"}
 # key แยกตามหน้า: เปลี่ยนหน้ารายงานแล้วปุ่ม Import จะเลือกหน้านั้นให้
-import_pick = st.sidebar.radio(
-    "Import ของหน้า", list(IMPORT_NAMES), index=list(IMPORT_NAMES).index(_page_id),
-    format_func=IMPORT_NAMES.get, label_visibility="collapsed", key=f"import_pick_{_page_id}",
-)
+if sheet_selection != NAV[3]:
+    st.sidebar.markdown('<div class="sb-label">Import ไฟล์</div>', unsafe_allow_html=True)
+    st.sidebar.caption("① เลือกวันที่รายงานให้ถูกก่อน ② แล้วจึง Import")
+    import_pick = st.sidebar.radio(
+        "Import ของหน้า", list(IMPORT_NAMES), index=list(IMPORT_NAMES).index(_page_id),
+        format_func=IMPORT_NAMES.get, label_visibility="collapsed", key=f"import_pick_{_page_id}",
+    )
+else:
+    import_pick = _page_id
 _page_uploads = {
-    page: _render_upload_section(page, page == import_pick and sheet_selection != NAV[2])
+    page: _render_upload_section(page, page == import_pick and sheet_selection in (NAV[0], NAV[1]))
     for page in IMPORT_NAMES
 }
 close_job_uploads = {"close_rp01_new_day": None, "close_rp42": None}
@@ -3487,34 +3628,41 @@ def _render_close_job(files, report_date):
     )
 
 
-_force_cycle_save()
+if sheet_selection != NAV[3]:
+    _force_cycle_save()
 
-if sheet_selection == NAV[1]:
-    morning_date, report_date_warnings = _sync_page("morning", _active_uploads, report_date_slot)
+if sheet_selection == NAV[3]:
+    page_date = date.today()
+    report_date_warnings = []
 else:
-    hist_date, report_date_warnings = _sync_page("history", _active_uploads, report_date_slot)
-st.sidebar.markdown(f'<div class="sb-foot">{_chip_row(_active_uploads, _page_id)}</div>', unsafe_allow_html=True)
+    if sheet_selection == NAV[1]:
+        morning_date, report_date_warnings = _sync_page("morning", _active_uploads, report_date_slot)
+    else:
+        hist_date, report_date_warnings = _sync_page("history", _active_uploads, report_date_slot)
+    page_date = morning_date if sheet_selection == NAV[1] else hist_date
+    st.sidebar.markdown(f'<div class="sb-foot">{_chip_row(_active_uploads, _page_id)}</div>', unsafe_allow_html=True)
 render_user_admin()
-
-page_date = morning_date if sheet_selection == NAV[1] else hist_date
 
 # ใช้เฉพาะไฟล์ที่ผ่านการตรวจวันที่แล้ว
 uploaded_rp01_1610 = _active_uploads["rp01_1610"]
 uploaded_rp01_2200 = _active_uploads["rp01_2200"]
 uploaded_rp03 = _active_uploads["rp03"]
 uploaded_rp42 = _active_uploads["rp42"]
-_render_page_tools({NAV[0]: "night", NAV[1]: "morning", NAV[2]: "close"}[sheet_selection], page_date)
-st.markdown(
-    _hero_html(sheet_selection, page_date.strftime("%d/%m/%Y")),
-    unsafe_allow_html=True,
-)
-for warning in report_date_warnings:
-    st.warning(warning)
+if sheet_selection != NAV[3]:
+    _render_page_tools({NAV[0]: "night", NAV[1]: "morning", NAV[2]: "close"}[sheet_selection], page_date)
+    st.markdown(
+        _hero_html(sheet_selection, page_date.strftime("%d/%m/%Y")),
+        unsafe_allow_html=True,
+    )
+    for warning in report_date_warnings:
+        st.warning(warning)
 
 # =========================================================================
 # ชีตที่ 1: สถานการณ์การรับ (กะเช้าปัจจุบัน)
 # =========================================================================
-if sheet_selection == NAV[2]:
+if sheet_selection == NAV[3]:
+    _render_service_level()
+elif sheet_selection == NAV[2]:
     _render_close_job({**_active_uploads, **close_job_uploads}, page_date)
 elif sheet_selection == NAV[1]:
     inv_all = st.session_state.get("inv_all", 6058)
@@ -3877,8 +4025,9 @@ elif sheet_selection == NAV[0]:
             if st.session_state.get("_autosaved_at"):
                 st.caption(f"จำข้อมูลล่าสุดอัตโนมัติ · {st.session_state['_autosaved_at']}")
 
-_render_job_package("morning" if sheet_selection == NAV[1] else "history", page_date)
+if sheet_selection != NAV[3]:
+    _render_job_package("morning" if sheet_selection == NAV[1] else "history", page_date)
 
-# ต้องอยู่ท้ายสุด เพื่อให้ไฟล์ดาวน์โหลดมีข้อมูลที่เพิ่งบันทึกในรอบนี้ด้วย
-_render_cycle_tools()
+    # ต้องอยู่ท้ายสุด เพื่อให้ไฟล์ดาวน์โหลดมีข้อมูลที่เพิ่งบันทึกในรอบนี้ด้วย
+    _render_cycle_tools()
 _save_browser_memory()
