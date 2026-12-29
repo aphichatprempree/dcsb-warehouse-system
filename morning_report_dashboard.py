@@ -3025,18 +3025,6 @@ def _sl_clear_upload():
     st.session_state.pop("service_level_uploader_rp42", None)
 
 
-def _sl_render_preview(file_record):
-    if not file_record:
-        st.caption("ยังไม่ได้เลือกไฟล์ RP42")
-        return
-    try:
-        sheet = pd.ExcelFile(io.BytesIO(file_record["data"])).sheet_names[0]
-        frame = pd.read_excel(io.BytesIO(file_record["data"]), sheet_name=sheet, header=3, nrows=5, dtype=object)
-        st.dataframe(frame, hide_index=True, use_container_width=True)
-    except Exception as exc:
-        st.warning(f"อ่านตัวอย่าง RP42 ไม่สำเร็จ: {exc}")
-
-
 def _render_service_level():
     st.markdown(
         """<div style="padding:1.1rem 1.35rem;border-radius:18px;background:linear-gradient(120deg,#174e68,#287f88);color:white;margin-bottom:1rem">
@@ -3053,8 +3041,6 @@ def _render_service_level():
     rp42_file = st.session_state.get("service_level_file_rp42")
     if rp42_file:
         st.sidebar.button("ล้างไฟล์ RP42", key="service_level_clear_rp42", on_click=_sl_clear_upload)
-    with st.sidebar.expander("ดูตัวอย่าง RP42", expanded=False):
-        _sl_render_preview(rp42_file)
 
     st.markdown("### 2. วางข้อมูลจากไฟล์หลัก")
     main_text = st.text_area(
@@ -3082,7 +3068,6 @@ def _render_service_level():
     except Exception as exc:
         st.error(f"อ่านข้อมูลไม่สำเร็จ: {exc}")
         return
-    st.caption(reject_note)
 
     both_rule = st.selectbox(
         "ถ้าเป็น Cross dock และ RP42 มีเวลา (ไม่มี Reject)",
@@ -3090,59 +3075,26 @@ def _render_service_level():
         key="service_level_crossdock_rp42_priority",
     )
     crossdock_wins = both_rule.startswith("ใช้ Cross dock")
-    signature_payload = {
-        "main": hashlib.sha256(main_text.encode("utf-8")).hexdigest(),
-        "reject": hashlib.sha256(reject_text.encode("utf-8")).hexdigest(),
-        "rp42": hashlib.sha256(rp42_file["data"]).hexdigest(),
-        "crossdock_wins": crossdock_wins,
-    }
-    signature = hashlib.sha256(json.dumps(signature_payload, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
-    if st.button("Run · VLookup และสร้าง Excel Service Level", type="primary", key="service_level_run_lookup"):
-        try:
-            results, stats = _sl_build_results(
-                main_frame, reject_frame, rp42_frame,
-                ("Item Name", "Vendor", "Item", "Reason", "Item Name", "CHECK_IN_DTTM", "VERIFIED_DTTM"),
-                crossdock_wins,
-            )
-            tsv = "\n".join(
-                "\t".join(str(value).replace("\t", " ").replace("\r", " ").replace("\n", " ") if _sl_has_value(value) else "" for value in row)
-                for row in results.itertuples(index=False, name=None)
-            )
-            st.session_state["service_level_output_signature"] = signature
-            st.session_state["service_level_output_bytes"] = _sl_output_workbook(main_frame, results)
-            st.session_state["service_level_output_tsv"] = tsv
-            st.session_state["service_level_output_preview"] = results.head(20).copy()
-            st.session_state["service_level_output_stats"] = stats
-        except Exception as exc:
-            st.error(f"จับคู่ข้อมูลไม่สำเร็จ: {exc}")
-    if st.session_state.get("service_level_output_signature") == signature:
-        stats = st.session_state["service_level_output_stats"]
-        st.success("VLookup เสร็จแล้ว · ดาวน์โหลดไฟล์ Excel ได้ด้านล่าง")
-        metrics = st.columns(4)
-        metrics[0].metric("Reject", f"{stats['reject']:,}")
-        metrics[1].metric("RP42", f"{stats['rp42']:,}")
-        metrics[2].metric("Cross dock", f"{stats['crossdock']:,}")
-        metrics[3].metric("ไม่พบข้อมูล", f"{stats['missing']:,}")
-        if stats["unmapped_reject"]:
-            st.warning(f"มี Reject {stats['unmapped_reject']:,} รายการที่ Reason Desc. ไม่ตรงกับ Master สาเหตุหลัก จึงเว้นช่องสาเหตุหลักไว้")
-        if stats["partial_matches"]:
-            st.info("รายการนี้จับคู่จากข้อความบางส่วน กรุณาตรวจก่อนส่ง")
-            st.dataframe(
-                pd.DataFrame(stats["partial_matches"], columns=["Reason Desc.", "สาเหตุหลัก"]),
-                hide_index=True, use_container_width=True,
-            )
-        if stats["duplicate_reject_items"]:
-            st.warning(f"มี Item ซ้ำพร้อมสาเหตุไม่ตรงกัน {stats['duplicate_reject_items']:,} รายการ · ใช้สาเหตุแรกที่พบ")
-        st.dataframe(st.session_state["service_level_output_preview"], hide_index=True, use_container_width=True)
-        st.caption("คัดลอกข้อมูลสองคอลัมน์ด้านล่างไปวางที่ช่อง M4 (คอลัมน์ M และ N) ตามลำดับแถว โดยไม่มีหัวตาราง")
-        st.code(st.session_state["service_level_output_tsv"], language="text")
-        st.download_button(
-            "ดาวน์โหลด Excel Service Level",
-            data=st.session_state["service_level_output_bytes"],
-            file_name="Service_Level.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            key="service_level_download_reasons",
+    try:
+        results, stats = _sl_build_results(
+            main_frame, reject_frame, rp42_frame,
+            ("Item Name", "Vendor", "Item", "Reason", "Item Name", "CHECK_IN_DTTM", "VERIFIED_DTTM"),
+            crossdock_wins,
         )
+        excel_bytes = _sl_output_workbook(main_frame, results)
+    except Exception as exc:
+        st.error(f"จับคู่ข้อมูลไม่สำเร็จ: {exc}")
+        return
+    if stats["unmapped_reject"]:
+        st.warning(f"มี Reject {stats['unmapped_reject']:,} รายการที่หาสาเหตุหลักไม่ได้ ช่องสาเหตุหลักในไฟล์จึงเว้นว่าง")
+    st.download_button(
+        "Run · ดาวน์โหลด Excel Service Level",
+        data=excel_bytes,
+        file_name="Service_Level.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        type="primary",
+        key="service_level_download_reasons",
+    )
 
 
 # --- Sidebar เมนูเลือกชีตรายงาน ---
