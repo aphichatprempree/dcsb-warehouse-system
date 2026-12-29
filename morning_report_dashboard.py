@@ -2892,8 +2892,8 @@ def _sl_match_reason(subreason):
 def _sl_lookup_main_reason(subreason, vendor_is_crossdock):
     matches, _ = _sl_match_reason(subreason)
     crossdock_main = "คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)"
-    if vendor_is_crossdock and crossdock_main in matches:
-        return crossdock_main
+    # ใช้กับรายการ Reject เท่านั้น: ไม่เปลี่ยนเป็นสาเหตุ Cross dock แม้ Vendor เป็น Cross dock
+    matches = [main_reason for main_reason in matches if main_reason != crossdock_main]
     return matches[0] if matches else ""
 
 
