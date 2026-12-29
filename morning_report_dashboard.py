@@ -2846,7 +2846,7 @@ def _sl_read_main(text):
 
 def _sl_read_rp42(file_record):
     """Find the sheet and header row of RP42 and return the four columns used."""
-    wanted = ["Item Name", "Window Time", "CHECK_IN_DTTM", "VERIFIED_DTTM"]
+    wanted = ["Item Name", "CHECK_IN_DTTM", "VERIFIED_DTTM"]
     data = io.BytesIO(file_record["data"])
     if Path(file_record["name"]).suffix.casefold() == ".csv":
         sheets = [pd.read_csv(data, header=None, dtype=object)]
@@ -2875,7 +2875,7 @@ def _sl_lookup_main_reason(subreason, vendor_is_crossdock):
     return matches[0] if matches else ""
 
 
-def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_wins, window, cutoff_minutes):
+def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_wins):
     main_item, main_vendor, reject_item, reject_reason, rp42_item, checkin, verified = columns
     reject_lookup = {}
     duplicate_reject_items = set()
@@ -2891,14 +2891,10 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
             reject_lookup.setdefault(key, reason)
 
     checked_items = set()
-    not_due_items = set()
     for _, row in rp42_frame.iterrows():
         key = _sl_key(row.get(rp42_item))
         if key and (_sl_has_value(row.get(checkin)) or _sl_has_value(row.get(verified))):
             checked_items.add(key)
-        minutes = _minutes_since_midnight(row.get(window))
-        if key and pd.notna(minutes) and minutes > cutoff_minutes:
-            not_due_items.add(key)
 
     crossdock_main = "คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)"
     crossdock_sub = "ไม่ทราบสาเหตุ ,Vendor Type ไม่ตรงประเภทจัดส่ง(แจ้งจัดซื้อตรวจสอบ)"
@@ -2907,7 +2903,7 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
     missing_main = "Supplier - ไม่มายื่นบิล ไม่มาส่งสินค้า"
     missing_sub = "ไม่ทราบสาเหตุ"
     results, stats = [], {
-        "reject": 0, "rp42": 0, "crossdock": 0, "not_due": 0, "missing": 0,
+        "reject": 0, "rp42": 0, "crossdock": 0, "missing": 0,
         "unmapped_reject": 0, "duplicate_reject_items": len(duplicate_reject_items),
     }
     for _, row in main_frame.iterrows():
@@ -2929,9 +2925,6 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
         elif vendor_is_crossdock:
             main_reason, subreason = crossdock_main, crossdock_sub
             stats["crossdock"] += 1
-        elif item_key in not_due_items:
-            main_reason, subreason = "Supplier - ยังไม่ถึงรอบส่งตาม Window time", "ไม่ทราบสาเหตุ"
-            stats["not_due"] += 1
         else:
             main_reason, subreason = missing_main, missing_sub
             stats["missing"] += 1
@@ -2939,7 +2932,7 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
     return pd.DataFrame(results, columns=["สาเหตุหลัก", "สาเหตุย่อย"]), stats
 
 
-def _sl_output_workbook(main_frame, results, pull_date, delivery_date):
+def _sl_output_workbook(main_frame, results):
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "Service Level"
@@ -2978,7 +2971,7 @@ def _sl_output_workbook(main_frame, results, pull_date, delivery_date):
     ):
         if vendor or item:
             values = {
-                "A": pull_date.strftime("%d.%m.%Y"), "B": "DCSB", "C": delivery_date,
+                "A": None, "B": "DCSB", "C": None,
                 "D": vendor, "G": item, "M": main_reason, "N": subreason,
             }
             for column, value in values.items():
@@ -2987,7 +2980,6 @@ def _sl_output_workbook(main_frame, results, pull_date, delivery_date):
                 cell.border = border
                 if column in "DGMN":
                     cell.data_type = "s"  # keep leading zeros, never a formula
-            sheet[f"C{row_number}"].number_format = "dd/mm/yyyy"
             if subreason == "ไม่ทราบสาเหตุ":
                 sheet[f"N{row_number}"].font = Font(color="FF0000")
         row_number += 1
@@ -3066,12 +3058,6 @@ def _render_service_level():
         return
     st.caption(reject_note)
 
-    date_columns = st.columns(3)
-    today = (datetime.utcnow() + timedelta(hours=7)).date()
-    pull_date = date_columns[0].date_input("วันที่ดึงข้อมูล", value=today, key="service_level_pull_date")
-    delivery_date = date_columns[1].date_input("Delivery Date", value=today, key="service_level_delivery_date")
-    cutoff = date_columns[2].time_input("เวลาตัดข้อมูล (Window Time หลังเวลานี้ = ยังไม่ถึงรอบส่ง)", value=time(16, 0), key="service_level_cutoff")
-    cutoff_minutes = cutoff.hour * 60 + cutoff.minute
     both_rule = st.selectbox(
         "ถ้าเป็น Cross dock และ RP42 มีเวลา (ไม่มี Reject)",
         ["ใช้เวลา RP42 · Supplier - มายื่นบิลแล้ว", "ใช้ Cross dock · คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)"],
@@ -3082,9 +3068,7 @@ def _render_service_level():
         "main": hashlib.sha256(main_text.encode("utf-8")).hexdigest(),
         "reject": hashlib.sha256(reject_text.encode("utf-8")).hexdigest(),
         "rp42": hashlib.sha256(rp42_file["data"]).hexdigest(),
-        "dates": (pull_date, delivery_date),
         "crossdock_wins": crossdock_wins,
-        "cutoff": cutoff_minutes,
     }
     signature = hashlib.sha256(json.dumps(signature_payload, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
     if st.button("Run · VLookup และสร้าง Excel Service Level", type="primary", key="service_level_run_lookup"):
@@ -3092,14 +3076,14 @@ def _render_service_level():
             results, stats = _sl_build_results(
                 main_frame, reject_frame, rp42_frame,
                 ("Item Name", "Vendor", "Item", "Reason", "Item Name", "CHECK_IN_DTTM", "VERIFIED_DTTM"),
-                crossdock_wins, "Window Time", cutoff_minutes,
+                crossdock_wins,
             )
             tsv = "\n".join(
                 "\t".join(str(value).replace("\t", " ").replace("\r", " ").replace("\n", " ") if _sl_has_value(value) else "" for value in row)
                 for row in results.itertuples(index=False, name=None)
             )
             st.session_state["service_level_output_signature"] = signature
-            st.session_state["service_level_output_bytes"] = _sl_output_workbook(main_frame, results, pull_date, delivery_date)
+            st.session_state["service_level_output_bytes"] = _sl_output_workbook(main_frame, results)
             st.session_state["service_level_output_tsv"] = tsv
             st.session_state["service_level_output_preview"] = results.head(20).copy()
             st.session_state["service_level_output_stats"] = stats
@@ -3108,12 +3092,11 @@ def _render_service_level():
     if st.session_state.get("service_level_output_signature") == signature:
         stats = st.session_state["service_level_output_stats"]
         st.success("VLookup เสร็จแล้ว · ดาวน์โหลดไฟล์ Excel ได้ด้านล่าง")
-        metrics = st.columns(5)
+        metrics = st.columns(4)
         metrics[0].metric("Reject", f"{stats['reject']:,}")
         metrics[1].metric("RP42", f"{stats['rp42']:,}")
         metrics[2].metric("Cross dock", f"{stats['crossdock']:,}")
-        metrics[3].metric("ยังไม่ถึงรอบ", f"{stats['not_due']:,}")
-        metrics[4].metric("ไม่พบข้อมูล", f"{stats['missing']:,}")
+        metrics[3].metric("ไม่พบข้อมูล", f"{stats['missing']:,}")
         if stats["unmapped_reject"]:
             st.warning(f"มี Reject {stats['unmapped_reject']:,} รายการที่ Reason Desc. ไม่ตรงกับ Master สาเหตุหลัก จึงเว้นช่องสาเหตุหลักไว้")
         if stats["duplicate_reject_items"]:
@@ -3124,7 +3107,7 @@ def _render_service_level():
         st.download_button(
             "ดาวน์โหลด Excel Service Level",
             data=st.session_state["service_level_output_bytes"],
-            file_name=f"Service_Level_{pull_date:%d%m%Y}.xlsx",
+            file_name="Service_Level.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             key="service_level_download_reasons",
         )
