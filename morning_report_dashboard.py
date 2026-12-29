@@ -2730,7 +2730,6 @@ body:has(.morning-theme) [data-testid="stSidebar"] .st-key-sys_tiles .st-key-sys
 
 # --- Service Level: พื้นที่ตั้งต้นสำหรับเตรียมข้อมูล Excel ---
 SERVICE_LEVEL_FILES = [
-    ("master_reject", "Master Reject"),
     ("rp42", "RP42 - ASN Status"),
 ]
 
@@ -3219,11 +3218,11 @@ def _render_service_level():
     )
     st.info(
         "คัดลอกช่วงจากไฟล์หลักที่มีคอลัมน์ Vendor และ Item Name (เช่น D:J) มาวางด้านล่าง · "
-        "Import Master Reject และ RP42 ได้จาก Sidebar ของ Service Level"
+        "วางข้อมูล Item และสาเหตุจาก Master Reject ในช่องถัดไป · Import เฉพาะ RP42 จาก Sidebar ของ Service Level"
     )
 
     st.sidebar.markdown(
-        '<div class="sb-label">Import · Service Level</div>', unsafe_allow_html=True
+        '<div class="sb-label">1. Import · Service Level</div>', unsafe_allow_html=True
     )
     uploaded_records = {}
     for file_id, label in SERVICE_LEVEL_FILES:
@@ -3268,43 +3267,54 @@ def _render_service_level():
         except Exception as exc:
             st.error(f"อ่านข้อมูลที่วางไม่สำเร็จ: {exc}")
 
-    reject_file = uploaded_records.get("master_reject")
+    st.markdown("### 3. วางข้อมูล Item และสาเหตุจาก Master Reject")
+    reject_pasted_text = st.text_area(
+        "วางช่วงข้อมูลจาก Master Reject (ต้องมี Item Name/Item และสาเหตุ)",
+        key="service_level_pasted_reject_data",
+        height=150,
+        placeholder="Item Name\tสาเหตุย่อย\n6301609\tตัดรายการ\n3200523\tส่งล่าช้า ส่งไม่ตรงตาม Window time",
+    )
+    reject_has_header = st.checkbox(
+        "แถวแรกของข้อมูล Reject เป็นหัวคอลัมน์",
+        value=True,
+        key="service_level_pasted_reject_has_header",
+    )
+    reject_frame = None
+    if reject_pasted_text.strip():
+        try:
+            reject_frame = _service_level_read_pasted_table(
+                reject_pasted_text, reject_has_header
+            )
+        except Exception as exc:
+            st.error(f"อ่านข้อมูล Reject ที่วางไม่สำเร็จ: {exc}")
+
     rp42_file = uploaded_records.get("rp42")
-    if not reject_file or not rp42_file:
-        st.info("Import Master Reject และ RP42 เพื่อให้พร้อมจับคู่")
+    if not rp42_file:
+        st.info("Import RP42 - ASN Status จาก Sidebar ของ Service Level")
         return
     if main_frame is None:
         st.info("วางช่วงข้อมูลหลักที่มี Vendor และ Item Name เพื่อเริ่มจับคู่")
         return
+    if reject_frame is None:
+        st.info("วาง Item และสาเหตุจาก Master Reject เพื่อเริ่มจับคู่")
+        return
 
     try:
-        reject_sheets = _service_level_sheet_names(reject_file)
         rp42_sheets = _service_level_sheet_names(rp42_file)
-        if not reject_sheets or not rp42_sheets:
-            raise ValueError("ไม่พบชีตข้อมูลในไฟล์ที่เลือก")
+        if not rp42_sheets:
+            raise ValueError("ไม่พบชีตข้อมูลในไฟล์ RP42")
     except Exception as exc:
         st.error(f"อ่านรายชื่อชีตไม่สำเร็จ: {exc}")
         return
 
     st.markdown("#### เลือกชีตและแถวหัวคอลัมน์")
-    sheet_cols = st.columns(2, gap="small")
-    with sheet_cols[0]:
-        reject_sheet = st.selectbox(
-            "ชีต Master Reject", reject_sheets, key="service_level_reject_sheet"
-        )
-        reject_header_row = st.number_input(
-            "แถวหัวคอลัมน์ · Master Reject", min_value=1, max_value=50, value=1, step=1,
-            key="service_level_reject_header_row",
-        )
-    with sheet_cols[1]:
-        rp42_sheet = st.selectbox("ชีต RP42", rp42_sheets, key="service_level_rp42_sheet")
-        rp42_header_row = st.number_input(
-            "แถวหัวคอลัมน์ · RP42", min_value=1, max_value=50, value=4, step=1,
-            key="service_level_rp42_header_row",
-        )
+    rp42_sheet = st.selectbox("ชีต RP42", rp42_sheets, key="service_level_rp42_sheet")
+    rp42_header_row = st.number_input(
+        "แถวหัวคอลัมน์ · RP42", min_value=1, max_value=50, value=4, step=1,
+        key="service_level_rp42_header_row",
+    )
 
     try:
-        reject_frame = _service_level_read_frame(reject_file, reject_sheet, int(reject_header_row))
         rp42_frame = _service_level_read_frame(rp42_file, rp42_sheet, int(rp42_header_row))
     except Exception as exc:
         st.error(f"อ่านตารางที่เลือกไม่สำเร็จ: {exc}")
@@ -3364,14 +3374,16 @@ def _render_service_level():
 
     signature_payload = {
         "pasted_main": hashlib.sha256(pasted_text.encode("utf-8")).hexdigest(),
+        "pasted_reject": hashlib.sha256(reject_pasted_text.encode("utf-8")).hexdigest(),
         "files": {
             key: hashlib.sha256(record["data"]).hexdigest()
-            for key, record in (("reject", reject_file), ("rp42", rp42_file))
+            for key, record in (("rp42", rp42_file),)
         },
-        "sheets": (reject_sheet, rp42_sheet),
-        "header_rows": (int(reject_header_row), int(rp42_header_row)),
+        "sheets": (rp42_sheet,),
+        "header_rows": (int(rp42_header_row),),
         "columns": selected_columns,
         "has_header": has_header,
+        "reject_has_header": reject_has_header,
         "crossdock_wins_when_both": crossdock_wins_when_both,
     }
     config_signature = hashlib.sha256(
