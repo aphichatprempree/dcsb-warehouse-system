@@ -2755,14 +2755,14 @@ MASTER_REASON_DATA = [
     ("CN - ตราแดง / Information ไม่ถูกต้อง", "Pack Size ผิด , ปน Pack Size"),
     ("CN - ตราแดง / Invoice มีปัญหา", "ปริมาณกรัมใน PO ไม่ตรงกับ Invoice , Invoice ไม่เปิดส่งตามรายการใน PO , ส่งสินค้ามาไม่ครบตาม Invoice , รายการใน PO มากกว่า Invoice , จำนวนใน PO มากกว่า Invoice , เปิดบิลส่งไม่ครบ(หีบ)"),
     ("CN - ตราแดง / อายุไม่ได้ตามเกณฑ์", "อายุต่ำกว่าเกณฑ์ , อายุเกินเกณฑ์ , อายุสินค้าขาด"),
-    ("จัดซื้อ - แจ้ง Reject", "สินค้า Stock day สูง , ตัดรายการ , สินค้าไม่มี Barcode pack , ทีมวางแผนแจ้งจัดซื้อ Reject"),
+    ("จัดซื้อ - แจ้ง Reject", "สินค้า Stock day สูง , สินค้าไม่มี Barcode pack , ทีมวางแผนแจ้งจัดซื้อ Reject"),
     ("จัดซื้อ - แจ้งเลื่อนส่ง", "สินค้าเลื่อน Promotion"),
     ("จัดซื้อ - แจ้งยกเลิก PO", "เปลี่ยน-แก้ไข Product code และ Pack size , Packaging ผิด /สินค้าพบปัญหาคุณภาพสินค้า"),
     ("Supplier - แจ้ง Reject", "Supplier - แจ้ง Reject"),
     ("Supplier - แจ้งเลื่อนส่ง", "ขอเลื่อนส่ง"),
     ("Supplier - แจ้งส่งล่าช้า", "ส่งล่าช้า ส่งไม่ตรงตาม Window time , มาไม่ทันเวลา"),
     ("Supplier - ไม่มายื่นบิล ไม่มาส่งสินค้า", "ไม่ทราบสาเหตุ"),
-    ("Supplier - ส่งไม่ครบตาม PO สั่ง", "แก้จำนวน , ตัดรายการ"),
+    ("Supplier - ส่งไม่ครบตาม PO สั่ง", "แก้จำนวน , แก้ไขจำนวน , ตัดรายการ"),
     ("Hero - แจ้งยกเลิก PO", "เปลี่ยน-แก้ไข Product code และ Pack size , Packaging ผิด /สินค้าพบปัญหาคุณภาพสินค้า"),
     ("คลัง - แจ้งรับล่าช้า", "Supplier มาส่งตรง Window time รอลงสินค้า"),
     ("คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)", "ไม่ทราบสาเหตุ ,Vendor Type ไม่ตรงประเภทจัดส่ง(แจ้งจัดซื้อตรวจสอบ)"),
@@ -2781,7 +2781,8 @@ def _sl_key(value):
     if pd.isna(value):
         return ""
     value = str(value).strip()
-    return (value[:-2] if value.endswith(".0") else value).casefold()
+    value = (value[:-2] if value.endswith(".0") else value).casefold()
+    return value.lstrip("0") or value
 
 
 def _sl_has_value(value):
@@ -2853,7 +2854,7 @@ def _sl_lookup_main_reason(subreason, vendor_is_crossdock):
     return matches[0] if matches else ""
 
 
-def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_wins):
+def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_wins, window, cutoff_minutes):
     main_item, main_vendor, reject_item, reject_reason, rp42_item, checkin, verified = columns
     reject_lookup = {}
     duplicate_reject_items = set()
@@ -2869,10 +2870,14 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
             reject_lookup.setdefault(key, reason)
 
     checked_items = set()
+    not_due_items = set()
     for _, row in rp42_frame.iterrows():
         key = _sl_key(row.get(rp42_item))
         if key and (_sl_has_value(row.get(checkin)) or _sl_has_value(row.get(verified))):
             checked_items.add(key)
+        minutes = _minutes_since_midnight(row.get(window))
+        if key and pd.notna(minutes) and minutes > cutoff_minutes:
+            not_due_items.add(key)
 
     crossdock_main = "คลัง - รอสินค้าจากคลัง All Now (กรณี Xdock)"
     crossdock_sub = "ไม่ทราบสาเหตุ ,Vendor Type ไม่ตรงประเภทจัดส่ง(แจ้งจัดซื้อตรวจสอบ)"
@@ -2881,7 +2886,7 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
     missing_main = "Supplier - ไม่มายื่นบิล ไม่มาส่งสินค้า"
     missing_sub = "ไม่ทราบสาเหตุ"
     results, stats = [], {
-        "reject": 0, "rp42": 0, "crossdock": 0, "missing": 0,
+        "reject": 0, "rp42": 0, "crossdock": 0, "not_due": 0, "missing": 0,
         "unmapped_reject": 0, "duplicate_reject_items": len(duplicate_reject_items),
     }
     for _, row in main_frame.iterrows():
@@ -2890,7 +2895,7 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
         if not item_key and not vendor_key:
             results.append(("", ""))
             continue
-        vendor_is_crossdock = vendor_key in SUP_CROSS_DOCK_IDS
+        vendor_is_crossdock = vendor_key in {_sl_key(v) for v in SUP_CROSS_DOCK_IDS}
         reject_sub = reject_lookup.get(item_key)
         if reject_sub:
             main_reason = _sl_lookup_main_reason(reject_sub, vendor_is_crossdock)
@@ -2903,6 +2908,9 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
         elif vendor_is_crossdock:
             main_reason, subreason = crossdock_main, crossdock_sub
             stats["crossdock"] += 1
+        elif item_key in not_due_items:
+            main_reason, subreason = "Supplier - ยังไม่ถึงรอบส่งตาม Window time", "ไม่ทราบสาเหตุ"
+            stats["not_due"] += 1
         else:
             main_reason, subreason = missing_main, missing_sub
             stats["missing"] += 1
@@ -3016,9 +3024,12 @@ def _render_service_level():
         rp42_item = _sl_column(rp42_frame, "Item Name · RP42", "sl_rp42_item", ("Item Name", "Item", "Item Code"))
         checkin = _sl_column(rp42_frame, "CHECK_IN_DTTM", "sl_rp42_checkin", ("CHECK_IN_DTTM",))
         verified = _sl_column(rp42_frame, "VERIFIED_DTTM", "sl_rp42_verified", ("VERIFIED_DTTM",))
+        window = _sl_column(rp42_frame, "Window Time · RP42", "sl_rp42_window", ("Window Time",))
+    cutoff = st.time_input("เวลาตัดข้อมูล (Window Time หลังเวลานี้ = ยังไม่ถึงรอบส่ง)", value=time(16, 0), key="service_level_cutoff")
+    cutoff_minutes = cutoff.hour * 60 + cutoff.minute
     chosen = (main_item, main_vendor, reject_item, reject_reason, rp42_item, checkin, verified)
-    if any(value is None for value in chosen):
-        st.warning("เลือกคอลัมน์ Item, Vendor, Reason Desc. และเวลา RP42 ให้ครบ")
+    if window is None or any(value is None for value in chosen):
+        st.warning("เลือกคอลัมน์ Item, Vendor, Reason Desc., Window Time และเวลา RP42 ให้ครบ")
         return
 
     both_rule = st.selectbox(
@@ -3036,14 +3047,15 @@ def _render_service_level():
         "rp42_header": int(rp42_header),
         "columns": chosen,
         "crossdock_wins": crossdock_wins,
+        "window": window,
+        "cutoff": cutoff_minutes,
     }
     signature = hashlib.sha256(json.dumps(signature_payload, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
     if st.button("Run · สร้าง Excel 2 คอลัมน์สำหรับวางในไฟล์หลัก", type="primary", key="service_level_run_lookup"):
         try:
             results, stats = _sl_build_results(
                 main_frame, reject_frame, rp42_frame,
-                main_item, main_vendor, reject_item, reject_reason,
-                rp42_item, checkin, verified, crossdock_wins,
+                chosen, crossdock_wins, window, cutoff_minutes,
             )
             tsv = "\n".join(
                 "\t".join(str(value).replace("\t", " ").replace("\r", " ").replace("\n", " ") if _sl_has_value(value) else "" for value in row)
@@ -3059,17 +3071,18 @@ def _render_service_level():
     if st.session_state.get("service_level_output_signature") == signature:
         stats = st.session_state["service_level_output_stats"]
         st.success("VLookup เสร็จแล้ว · ผลลัพธ์มีเฉพาะสาเหตุหลักและสาเหตุย่อย")
-        metrics = st.columns(4)
+        metrics = st.columns(5)
         metrics[0].metric("Reject", f"{stats['reject']:,}")
         metrics[1].metric("RP42", f"{stats['rp42']:,}")
         metrics[2].metric("Cross dock", f"{stats['crossdock']:,}")
-        metrics[3].metric("ไม่พบข้อมูล", f"{stats['missing']:,}")
+        metrics[3].metric("ยังไม่ถึงรอบ", f"{stats['not_due']:,}")
+        metrics[4].metric("ไม่พบข้อมูล", f"{stats['missing']:,}")
         if stats["unmapped_reject"]:
             st.warning(f"มี Reject {stats['unmapped_reject']:,} รายการที่ Reason Desc. ไม่ตรงกับ Master สาเหตุหลัก จึงเว้นช่องสาเหตุหลักไว้")
         if stats["duplicate_reject_items"]:
             st.warning(f"มี Item ซ้ำพร้อมสาเหตุไม่ตรงกัน {stats['duplicate_reject_items']:,} รายการ · ใช้สาเหตุแรกที่พบ")
         st.dataframe(st.session_state["service_level_output_preview"], hide_index=True, use_container_width=True)
-        st.caption("คัดลอกข้อมูลสองคอลัมน์ด้านล่างไปวางตรง P/Q ตามลำดับแถว โดยไม่มีหัวตาราง")
+        st.caption("คัดลอกข้อมูลสองคอลัมน์ด้านล่างไปวางที่ช่อง M4 (คอลัมน์ M และ N) ตามลำดับแถว โดยไม่มีหัวตาราง")
         st.code(st.session_state["service_level_output_tsv"], language="text")
         st.download_button(
             "ดาวน์โหลด Excel สำหรับวางในไฟล์หลัก · 2 คอลัมน์",
