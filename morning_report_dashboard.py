@@ -3219,9 +3219,37 @@ def _render_service_level():
     )
     st.info(
         "คัดลอกช่วงจากไฟล์หลักที่มีคอลัมน์ Vendor และ Item Name (เช่น D:J) มาวางด้านล่าง · "
-        "อัปโหลดเฉพาะ Master Reject และ RP42 · ตาราง Sup. cross dock และ Master สาเหตุหลักซ่อนอยู่และใช้จับคู่อัตโนมัติ"
+        "Import Master Reject และ RP42 ได้จาก Sidebar ของ Service Level"
     )
 
+    st.sidebar.markdown(
+        '<div class="sb-label">Import · Service Level</div>', unsafe_allow_html=True
+    )
+    uploaded_records = {}
+    for file_id, label in SERVICE_LEVEL_FILES:
+        storage_key = f"service_level_file_{file_id}"
+        widget_key = f"service_level_uploader_{file_id}"
+        uploaded = st.sidebar.file_uploader(
+            label,
+            type=["xlsx", "xls", "csv"],
+            key=widget_key,
+            help="ไฟล์นี้ใช้จับคู่ใน Service Level และไม่ถูกรวมลงในผลลัพธ์",
+        )
+        if uploaded is not None:
+            st.session_state[storage_key] = {"name": uploaded.name, "data": uploaded.getvalue()}
+        saved = st.session_state.get(storage_key)
+        uploaded_records[file_id] = saved
+        if saved:
+            st.sidebar.button(
+                f"ล้างไฟล์ {label}",
+                key=f"service_level_clear_{file_id}",
+                on_click=_clear_service_level_upload,
+                args=(storage_key, widget_key),
+            )
+        with st.sidebar.expander(f"ดูตัวอย่าง · {label}", expanded=False):
+            _service_level_preview(saved, label)
+
+    st.markdown("### 2. วางข้อมูลจากไฟล์หลัก")
     pasted_text = st.text_area(
         "วางช่วงข้อมูลที่คัดลอกจาก Excel (ต้องมี Vendor และ Item Name)",
         key="service_level_pasted_main_data",
@@ -3231,46 +3259,22 @@ def _render_service_level():
     has_header = st.checkbox(
         "แถวแรกที่วางมาเป็นหัวคอลัมน์", value=True, key="service_level_pasted_has_header"
     )
+    main_frame = None
     if not pasted_text.strip():
         st.caption("คัดลอกคอลัมน์ Vendor และ Item Name จากไฟล์หลัก แล้ววางในช่องนี้")
-        return
-    try:
-        main_frame = _service_level_read_pasted_table(pasted_text, has_header)
-    except Exception as exc:
-        st.error(f"อ่านข้อมูลที่วางไม่สำเร็จ: {exc}")
-        return
-
-    st.markdown("### ไฟล์อ้างอิงที่ใช้จับคู่")
-    columns = st.columns(2, gap="medium")
-    uploaded_records = {}
-    for index, (file_id, label) in enumerate(SERVICE_LEVEL_FILES):
-        with columns[index % 2]:
-            storage_key = f"service_level_file_{file_id}"
-            widget_key = f"service_level_uploader_{file_id}"
-            uploaded = st.file_uploader(
-                label,
-                type=["xlsx", "xls", "csv"],
-                key=widget_key,
-                help="ไฟล์อ้างอิงจะใช้จับคู่ภายในโปรแกรม ไม่ถูกรวมลงในผลลัพธ์",
-            )
-            if uploaded is not None:
-                st.session_state[storage_key] = {"name": uploaded.name, "data": uploaded.getvalue()}
-            saved = st.session_state.get(storage_key)
-            uploaded_records[file_id] = saved
-            if saved:
-                st.button(
-                    f"ล้างไฟล์ {label}",
-                    key=f"service_level_clear_{file_id}",
-                    on_click=_clear_service_level_upload,
-                    args=(storage_key, widget_key),
-                )
-            with st.expander(f"ดูตัวอย่าง · {label}", expanded=False):
-                _service_level_preview(saved, label)
+    else:
+        try:
+            main_frame = _service_level_read_pasted_table(pasted_text, has_header)
+        except Exception as exc:
+            st.error(f"อ่านข้อมูลที่วางไม่สำเร็จ: {exc}")
 
     reject_file = uploaded_records.get("master_reject")
     rp42_file = uploaded_records.get("rp42")
     if not reject_file or not rp42_file:
-        st.info("วางข้อมูลหลักและอัปโหลด Master Reject กับ RP42 ก่อนเริ่มจับคู่")
+        st.info("Import Master Reject และ RP42 เพื่อให้พร้อมจับคู่")
+        return
+    if main_frame is None:
+        st.info("วางช่วงข้อมูลหลักที่มี Vendor และ Item Name เพื่อเริ่มจับคู่")
         return
 
     try:
