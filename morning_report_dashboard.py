@@ -2860,6 +2860,11 @@ def _sl_read_rp42(file_record):
             if all(_clean_header(name) in labels for name in wanted):
                 frame = raw.iloc[position + 1:, [labels.index(_clean_header(name)) for name in wanted]].copy()
                 frame.columns = wanted
+                # คอลัมน์ PO (ถ้ามี) ใช้จับ PO เลื่อนส่งกับ Item
+                po_index = next((labels.index(_clean_header(n)) for n in ("P/O", "PO", "PO Number", "Purchase Order")
+                                 if _clean_header(n) in labels), None)
+                if po_index is not None:
+                    frame["P/O"] = raw.iloc[position + 1:, po_index]
                 return frame.dropna(how="all")
     raise ValueError("ไฟล์ RP42 ต้องมีหัวคอลัมน์ " + ", ".join(wanted))
 
@@ -2897,7 +2902,35 @@ def _sl_lookup_main_reason(subreason, vendor_is_crossdock):
     return matches[0] if matches else ""
 
 
-def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_wins):
+def _sl_delayed_items(text, rp42_frame, main_items):
+    """Return (item keys of delayed POs, lines that match nothing).
+
+    A line may hold PO numbers (looked up in RP42) and/or item codes from the main data.
+    """
+    po_items = {}
+    if "P/O" in rp42_frame.columns:
+        for po, item in zip(rp42_frame["P/O"], rp42_frame["Item Name"]):
+            po_key, item_key = _sl_key(po), _sl_key(item)
+            if po_key and item_key:
+                po_items.setdefault(po_key, set()).add(item_key)
+    delayed, unmatched = set(), []
+    for line in text.splitlines():
+        line_items, missing = set(), []
+        for token in re.split(r"[\s,;]+", line.strip()):
+            key = _sl_key(token)
+            if key in po_items:
+                line_items |= po_items[key] & main_items
+            elif key in main_items:
+                line_items.add(key)
+            elif any(ch.isdigit() for ch in key):
+                missing.append(token)
+        delayed |= line_items
+        if not line_items and line.strip() and "po" not in line.casefold():
+            unmatched.append(" ".join(missing) or line.strip())
+    return delayed, unmatched
+
+
+def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_wins, delayed_items=frozenset()):
     main_item, main_vendor, reject_item, reject_reason, rp42_item, checkin, verified = columns
     reject_lookup = {}
     duplicate_reject_items = set()
@@ -2925,7 +2958,7 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
     missing_main = "Supplier - ไม่มายื่นบิล ไม่มาส่งสินค้า"
     missing_sub = "ไม่ทราบสาเหตุ"
     results, stats = [], {
-        "reject": 0, "rp42": 0, "crossdock": 0, "missing": 0,
+        "reject": 0, "delayed": 0, "rp42": 0, "crossdock": 0, "missing": 0,
         "unmapped_reject": 0, "duplicate_reject_items": len(duplicate_reject_items),
     }
     partial_matches = {}
@@ -2944,6 +2977,9 @@ def _sl_build_results(main_frame, reject_frame, rp42_frame, columns, crossdock_w
             stats["unmapped_reject"] += int(not main_reason)
             if main_reason and not _sl_match_reason(reject_sub)[1]:
                 partial_matches[reject_sub] = main_reason
+        elif item_key in delayed_items:
+            main_reason, subreason = "จัดซื้อ - แจ้งเลื่อนส่ง", ""
+            stats["delayed"] += 1
         elif item_key in checked_items and not (vendor_is_crossdock and crossdock_wins):
             main_reason, subreason = submitted_main, submitted_sub
             stats["rp42"] += 1
@@ -3007,6 +3043,10 @@ def _sl_output_workbook(main_frame, results):
                 if column in "DGMN":
                     cell.data_type = "s"  # keep leading zeros, never a formula
             sheet[f"N{row_number}"].font = Font(color="FF0000")
+            # ไฮไลท์แถวที่สาเหตุหลักหรือสาเหตุย่อยว่าง
+            if not main_reason or not subreason:
+                for column in "ABCDGMN":
+                    sheet[f"{column}{row_number}"].fill = PatternFill("solid", fgColor="FFFF00")
         row_number += 1
 
     for column, width in {"A": 16, "B": 12, "C": 16, "D": 16, "G": 16, "M": 52, "N": 68}.items():
@@ -3024,7 +3064,7 @@ def _sl_clear_upload():
     st.session_state.pop("service_level_uploader_rp42", None)
 
 
-def _sl_render_download(main_text, reject_text, rp42_file, crossdock_wins):
+def _sl_render_download(main_text, reject_text, rp42_file, crossdock_wins, delayed_text=""):
     if not main_text.strip() or not reject_text.strip() or not rp42_file:
         st.info("วางข้อมูลข้อ 1–2 และ Import RP42 จากแถบด้านซ้ายก่อน")
         return
@@ -3038,10 +3078,11 @@ def _sl_render_download(main_text, reject_text, rp42_file, crossdock_wins):
         return
 
     try:
+        delayed_items, delayed_unmatched = _sl_delayed_items(delayed_text, rp42_frame, main_items)
         results, stats = _sl_build_results(
             main_frame, reject_frame, rp42_frame,
             ("Item Name", "Vendor", "Item", "Reason", "Item Name", "CHECK_IN_DTTM", "VERIFIED_DTTM"),
-            crossdock_wins,
+            crossdock_wins, delayed_items,
         )
         excel_bytes = _sl_output_workbook(main_frame, results)
     except Exception as exc:
@@ -3049,6 +3090,12 @@ def _sl_render_download(main_text, reject_text, rp42_file, crossdock_wins):
         return
     if stats["unmapped_reject"]:
         st.warning(f"มี Reject {stats['unmapped_reject']:,} รายการที่หาสาเหตุหลักไม่ได้ ช่องสาเหตุหลักในไฟล์จึงเว้นว่าง")
+    if delayed_text.strip():
+        st.caption(f"เลื่อนส่ง: ลงสาเหตุ จัดซื้อ - แจ้งเลื่อนส่ง {stats['delayed']:,} รายการ")
+        if "P/O" not in rp42_frame.columns:
+            st.warning("ไม่พบคอลัมน์ P/O ในไฟล์ RP42 จึงจับคู่ด้วยเลข PO ไม่ได้")
+        if delayed_unmatched:
+            st.warning("PO เลื่อนส่งที่จับคู่ไม่ได้: " + ", ".join(delayed_unmatched))
     st.download_button(
         "Run · ดาวน์โหลด Excel Service Level",
         data=excel_bytes,
@@ -5578,7 +5625,8 @@ SERVICE_LEVEL_CSS = """<style>
 [data-testid="stMain"] .sl-hint { font-size:.8rem; color:#8a93a8; }
 [data-testid="stMain"] .sl-s1 { --c1:#149c9a; --c2:#27d3a2; }
 [data-testid="stMain"] .sl-s2 { --c1:#4b4fa8; --c2:#b257d8; }
-[data-testid="stMain"] .sl-s3 { --c1:#ef3f4f; --c2:#ff8a5c; }
+[data-testid="stMain"] .sl-s3 { --c1:#c2740c; --c2:#f5b93a; }
+[data-testid="stMain"] .sl-s4 { --c1:#ef3f4f; --c2:#ff8a5c; }
 [data-testid="stMain"] [class*="st-key-sl_card"] [data-baseweb="textarea"] { border:1px solid #e3e7ef !important;
   border-radius:8px !important; background:#f5f7fb !important; }
 [data-testid="stMain"] [class*="st-key-sl_card"] [data-baseweb="textarea"]:focus-within { border-color:#19b9a0 !important; }
@@ -5628,6 +5676,7 @@ SERVICE_LEVEL_CSS = """<style>
 [data-testid="stMain"] .st-key-sl_card_main { --edge:#0d7f7a; }
 [data-testid="stMain"] .st-key-sl_card_reject { --edge:#5b21b6; }
 [data-testid="stMain"] .st-key-sl_card_run { --edge:#c2413b; }
+[data-testid="stMain"] .st-key-sl_card_delay { --edge:#a8620a; }
 [data-testid="stMain"] .sl-hero, [data-testid="stMain"] [class*="st-key-sl_card"] {
   background:linear-gradient(180deg,#eaf4f8 0,#f3f9fb 58px,#ffffff 59px,#ffffff 78%,#eef2f8 100%); }
 [data-testid="stMain"] .st-key-service_level_download_reasons button {
@@ -5667,7 +5716,7 @@ def _render_service_level():
         st.sidebar.button("ล้างไฟล์ RP42", key="service_level_clear_rp42", on_click=_sl_clear_upload)
 
 
-    left, right = st.columns(2, gap="medium")
+    left, right, third = st.columns(3, gap="medium")
     with left, st.container(border=True, key="sl_card_main"):
         _sl_step(1, "Data Service Level", "Vendor และ Item Name · มีหรือไม่มีหัวตารางก็ได้")
         main_text = st.text_area(
@@ -5682,10 +5731,30 @@ def _render_service_level():
             label_visibility="collapsed",
         )
 
+    with third, st.container(border=True, key="sl_card_delay"):
+        _sl_step(3, "PO เลื่อนส่ง", "หนึ่ง PO ต่อบรรทัด · ไม่มีให้เว้นว่าง")
+        delayed_text = st.text_area(
+            "PO เลื่อนส่ง", key="service_level_pasted_delayed_po", height=200,
+            placeholder="4500012345\n4500012346", label_visibility="collapsed",
+        )
+
+    # ไฮไลท์ช่องที่วางข้อมูลแล้ว
+    filled = [card for card, value in (("sl_card_main", main_text), ("sl_card_reject", reject_text),
+                                       ("sl_card_delay", delayed_text)) if value.strip()]
+    if filled:
+        boxes = ",".join(f'[data-testid="stMain"] [class*="st-key-sl_card"].st-key-{c} [data-baseweb="textarea"]' for c in filled)
+        areas = ",".join(f'[data-testid="stMain"] [class*="st-key-sl_card"].st-key-{c} textarea' for c in filled)
+        st.markdown(
+            f"<style>{boxes} {{ background:#fff3a3 !important; border:3px solid #f2b300 !important;"
+            " box-shadow:0 0 0 4px rgba(255,204,0,.35), 0 0 18px rgba(255,190,0,.55) !important; }"
+            f"{areas} {{ background:#fff3a3 !important; }}</style>",
+            unsafe_allow_html=True,
+        )
+
     with st.container(border=True, key="sl_card_run"):
-        _sl_step(3, "ดาวน์โหลดผลลัพธ์", "Import RP42 จากแถบด้านซ้าย · ปุ่มจะแสดงเมื่อข้อมูลครบ")
+        _sl_step(4, "ดาวน์โหลดผลลัพธ์", "Import RP42 จากแถบด้านซ้าย · ปุ่มจะแสดงเมื่อข้อมูลครบ")
         # Cross dock ที่มีเวลาใน RP42 (ไม่มี Reject) ใช้ "Supplier - มายื่นบิลแล้ว"
-        _sl_render_download(main_text, reject_text, rp42_file, crossdock_wins=False)
+        _sl_render_download(main_text, reject_text, rp42_file, crossdock_wins=False, delayed_text=delayed_text)
 
 
 # --- Sidebar เมนูเลือกชีตรายงาน ---
