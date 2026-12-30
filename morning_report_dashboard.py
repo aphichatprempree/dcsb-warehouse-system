@@ -5724,7 +5724,7 @@ def _render_service_level():
             placeholder="73419\t6301609\n00571\t3200523", label_visibility="collapsed",
         )
     with right, st.container(border=True, key="sl_card_reject"):
-        _sl_step(2, "Data Reject", "วางได้ทั้งช่วง · ใช้เฉพาะ Item และ Reason Desc.")
+        _sl_step(2, "Data Reject", "Coppy file Reject ตั้งแต่ Item ถึง Reason Desc.")
         reject_text = st.text_area(
             "ข้อมูล Reject", key="service_level_pasted_reject_data", height=200,
             placeholder="Item\tItem Description\tReason Desc.\n4200611\tตัวอย่างสินค้า\tแก้ไขจำนวน",
