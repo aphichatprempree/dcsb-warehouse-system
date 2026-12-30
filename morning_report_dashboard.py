@@ -5594,20 +5594,20 @@ SERVICE_LEVEL_NAV_CSS = "<style>" + f"""
     for number, image in enumerate((NIGHT_ICON, MORNING_ICON, CLOSE_JOB_ICON, SERVICE_LEVEL_TILE), start=1)
 ) + "</style>"
 
-# ย่อปุ่มเมนูและปุ่มระบบในแถบข้างเหลือครึ่งหนึ่ง (ต่อท้ายเพื่อทับขนาดเดิม)
+# ปุ่มเมนูและปุ่มระบบในแถบข้างขนาดกลาง ประมาณ 70% ของเดิม (ต่อท้ายเพื่อทับขนาดเดิม)
 _SYS = 'html body [data-testid="stSidebar"] .st-key-sys_tiles'
 SMALL_TILE_CSS = "<style>" + f"""
-{_TILE} {{ width:50% !important; margin:0 auto !important; gap:.4rem !important; }}
-{_TILE} label {{ min-height:0 !important; padding:0 0 .1rem !important; border-width:1px !important; border-radius:10px !important;
-  box-shadow:0 3px 0 #9aa8c4, 0 6px 9px rgba(15,23,60,.3) !important; }}
-{_TILE} label:has(input:checked) {{ box-shadow:0 3px 0 #14897f, 0 0 0 2px rgba(53,221,176,.45), 0 7px 11px rgba(15,23,60,.4) !important; }}
+{_TILE} {{ width:70% !important; margin:0 auto .3rem !important; gap:.75rem !important; }}
+{_TILE} label {{ min-height:0 !important; padding:0 0 .25rem !important; border-width:1.5px !important; border-radius:14px !important;
+  box-shadow:0 4px 0 #9aa8c4, 0 8px 12px rgba(15,23,60,.3) !important; }}
+{_TILE} label:has(input:checked) {{ box-shadow:0 4px 0 #14897f, 0 0 0 2.5px rgba(53,221,176,.45), 0 9px 14px rgba(15,23,60,.4) !important; }}
 {_TILE} label > div {{ padding:0 !important; margin:0 !important; }}
-{_TILE} label p, {_TILE} label p::first-line {{ font-size:.4rem !important; letter-spacing:-.01em; }}
-{_SYS} {{ width:50% !important; margin:0 auto !important; }}
-{_SYS} [data-testid="stHorizontalBlock"] {{ gap:.4rem !important; }}
-{_SYS} button {{ min-height:36px !important; padding:.2rem .05rem !important; border-radius:10px !important; }}
-{_SYS} button p {{ font-size:.45rem !important; line-height:1.3 !important; }}
-{_SYS} button p::first-line {{ font-size:.75rem !important; }}
+{_TILE} label p, {_TILE} label p::first-line {{ font-size:.6rem !important; letter-spacing:-.01em; }}
+{_SYS} {{ width:70% !important; margin:0 auto !important; }}
+{_SYS} [data-testid="stHorizontalBlock"] {{ gap:.75rem !important; }}
+{_SYS} button {{ min-height:66px !important; height:66px; padding:.3rem .1rem !important; border-radius:14px !important; }}
+{_SYS} button p {{ font-size:.6rem !important; line-height:1.35 !important; }}
+{_SYS} button p::first-line {{ font-size:1.05rem !important; }}
 {_SYS} button p, {_SYS} button p * {{ white-space:pre-wrap !important; overflow:visible !important; text-overflow:clip !important; }}
 """ + "</style>"
 
