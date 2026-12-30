@@ -5769,6 +5769,8 @@ NAV_SHORT = {NAV[0]: "Night", NAV[1]: "Morning", NAV[2]: "Close JOB", NAV[3]: "S
 
 st.sidebar.markdown(
     '''<style>
+/* กันปุ่มเมนูทับหัวข้อ (หน้า Close JOB ระยะห่างแคบกว่าหน้าอื่น) */
+html body [data-testid="stSidebar"] .st-key-nav_menu { margin-top:.5rem; }
 .dcsb-head { display:flex; align-items:center; justify-content:center; gap:.7rem; padding:.8rem .5rem; margin-bottom:.9rem;
   border-radius:18px; background:#fff; border:2px solid #fff; box-shadow:0 6px 0 #9aa8c4, 0 12px 18px rgba(15,23,60,.3); }
 .dcsb-head .logo { flex:0 0 46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center;
@@ -5777,7 +5779,11 @@ st.sidebar.markdown(
 .dcsb-head .t1 { font-size:1.3rem; font-weight:800; line-height:1.1; letter-spacing:.06em; color:#17224d !important; -webkit-text-fill-color:#17224d !important; }
 .dcsb-head .t2 { font-size:.8rem; font-weight:700; line-height:1.35; white-space:nowrap; color:#17224d !important; -webkit-text-fill-color:#17224d !important; }
 .dcsb-head .t3 { font-size:.6rem; font-weight:800; letter-spacing:.18em; margin-top:.15rem; color:#8a93a8 !important; -webkit-text-fill-color:#8a93a8 !important; }
-</style>'''
+</style>''',
+    unsafe_allow_html=True,
+)
+# แยกจาก <style> เพราะหน้า Close JOB ซ่อนทุกบล็อกที่มี <style>
+st.sidebar.markdown(
     '<div class="dcsb-head"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7v10l-8 4.2L4 17V7z"/><path d="M4 7l8 4.2L20 7"/><path d="M12 11.2v10"/><path d="M8 4.9 16 9.1" stroke-opacity=".6"/></svg></div><div>'
     '<div class="t1">DCSB</div><div class="t2">Distribution Center</div>'
     '<div class="t3">REPORT SYSTEM</div></div></div>',
