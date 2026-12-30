@@ -1032,17 +1032,17 @@ def _cycle_excel(store):
     matrix("Morning", "สถานการณ์การรับ (Morning) · หน่วย Pallets", sorted(morning), [
         ("ยอดหลัก", [m("ยอดงาน Complete รวมทั้งหมด", "all"), m("Supplier ที่ยังไม่ Check-in", "left")]),
         ("ภาพรวมยอดประมาณการและงานรับ", [
-            m("ยอดงานประมาณการรับทั้งหมด", "inv_all"), m("ยอดงานรับกะดึก (00.00-05.00)", "night_received"),
-            m("ยอดงานรับกะเช้า (05.00-00.00)", "morning_received")]),
+            m("ยอดงานประมาณการรับทั้งหมด", "inv_all"), m("ยอดงานรับกะดึก (17.00-05.00)", "night_received"),
+            m("ยอดงานรับกะเช้า (05.00-17.00)", "morning_received")]),
         ("งาน Complete", [
-            m("ยอดงาน Complete รับกะดึก (00.00-05.00)", "complete_night"),
-            m("ยอดงาน Complete รับกะเช้า (05.00-00.00)", "complete_morning"),
+            m("ยอดงาน Complete รับกะดึก (17.00-05.00)", "complete_night"),
+            m("ยอดงาน Complete รับกะเช้า (05.00-17.00)", "complete_morning"),
             m("งาน Complete นอกรอบ (RP03)", "extra_work"), m("(%) สรุปยอดงานรับกะดึก", "pct_night", "pct")]),
         ("งานรับคงเหลือ", [
             m("สรุปงานรับคงเหลือทั้งหมด", "left"), m("กำลังลงสินค้า (Receiving Start)", "recv_start"),
             m("InTransit ที่ Check-in แล้ว", "in_transit"),
-            m("Supplier ที่ยังไม่มาส่งกะดึก (00.00-05.00)", "sup_night_missing"),
-            m("Supplier ที่ยังไม่มาส่งกะเช้า (05.00-00.00)", "sup_morning_missing"),
+            m("Supplier ที่ยังไม่มาส่งกะดึก (17.00-05.00)", "sup_night_missing"),
+            m("Supplier ที่ยังไม่มาส่งกะเช้า (05.00-17.00)", "sup_morning_missing"),
             m("(%) Supplier ค้างรับรวม", "pct_left", "pct")]),
     ])
 
@@ -6607,19 +6607,19 @@ elif sheet_selection == NAV[1]:
     report_values = [
         ("group", "ภาพรวมยอดประมาณการและงานรับ"),
         ("ยอดงานประมาณการรับทั้งหมด", f"{inv_all:,}", False),
-        ("ยอดงานรับกะดึก (00.00-05.00)", f"{night_received:,}", False),
-        ("ยอดงานรับกะเช้า (05.00-00.00)", f"{morning_received:,}", False),
+        ("ยอดงานรับกะดึก (17.00-05.00)", f"{night_received:,}", False),
+        ("ยอดงานรับกะเช้า (05.00-17.00)", f"{morning_received:,}", False),
         ("group", "งาน Complete"),
-        ("ยอดงาน Complete รับกะดึก (00.00-05.00)", f"{complete_night:,}", False),
-        ("ยอดงาน Complete รับกะเช้า (05.00-00.00)", f"{complete_morning:,}", False),
+        ("ยอดงาน Complete รับกะดึก (17.00-05.00)", f"{complete_night:,}", False),
+        ("ยอดงาน Complete รับกะเช้า (05.00-17.00)", f"{complete_morning:,}", False),
         ("งาน Complete นอกรอบ (RP03)", f"{extra_work:,}", False),
         ("(%) สรุปยอดงานรับกะดึก", f"{pct_night_received:.2f}%", False),
         ("group", "งานรับคงเหลือ"),
         ("สรุปงานรับคงเหลือทั้งหมด\n(Pallets)", f"{total_remaining:,}", False),
         ("งานรับคงเหลือทั้งหมด\nกำลังลงสินค้า (Receiving Start)", f"{recv_start:,}", False),
         ("งานรับคงเหลือทั้งหมด\nInTransit ที่ Check-in แล้ว", f"{in_transit:,}", False),
-        ("งานรับคงเหลือทั้งหมด\nSupplier ที่ยังไม่มาส่งกะดึก (00.00-05.00)", f"{sup_night_missing:,}", False),
-        ("งานรับคงเหลือทั้งหมด\nSupplier ที่ยังไม่มาส่งกะเช้า (05.00-00.00)", f"{sup_morning_missing:,}", False),
+        ("งานรับคงเหลือทั้งหมด\nSupplier ที่ยังไม่มาส่งกะดึก (17.00-05.00)", f"{sup_night_missing:,}", False),
+        ("งานรับคงเหลือทั้งหมด\nSupplier ที่ยังไม่มาส่งกะเช้า (05.00-17.00)", f"{sup_morning_missing:,}", False),
         ("(%) Supplier ค้างรับรวม", f"{pct_remaining:.2f}%", True),
     ]
     st.markdown(
