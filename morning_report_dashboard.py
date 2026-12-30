@@ -5721,13 +5721,13 @@ def _render_service_level():
         _sl_step(1, "Data Service Level", "Vendor และ Item Name · มีหรือไม่มีหัวตารางก็ได้")
         main_text = st.text_area(
             "Vendor และ Item Name", key="service_level_pasted_main_data", height=200,
-            placeholder="73419\t6301609\n00571\t3200523", label_visibility="collapsed",
+            placeholder="", label_visibility="collapsed",
         )
     with right, st.container(border=True, key="sl_card_reject"):
         _sl_step(2, "Data Reject", "Coppy file Reject ตั้งแต่ Item ถึง Reason Desc.")
         reject_text = st.text_area(
             "ข้อมูล Reject", key="service_level_pasted_reject_data", height=200,
-            placeholder="Item\tItem Description\tReason Desc.\n4200611\tตัวอย่างสินค้า\tแก้ไขจำนวน",
+            placeholder="",
             label_visibility="collapsed",
         )
 
@@ -5735,7 +5735,7 @@ def _render_service_level():
         _sl_step(3, "PO เลื่อนส่ง", "หนึ่ง PO ต่อบรรทัด · ไม่มีให้เว้นว่าง")
         delayed_text = st.text_area(
             "PO เลื่อนส่ง", key="service_level_pasted_delayed_po", height=200,
-            placeholder="4500012345\n4500012346", label_visibility="collapsed",
+            placeholder="", label_visibility="collapsed",
         )
 
     # ไฮไลท์ช่องที่วางข้อมูลแล้ว
