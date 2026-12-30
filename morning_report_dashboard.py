@@ -1032,8 +1032,8 @@ def _cycle_excel(store):
     matrix("Morning", "สถานการณ์การรับ (Morning) · หน่วย Pallets", sorted(morning), [
         ("ยอดหลัก", [m("ยอดงาน Complete รวมทั้งหมด", "all"), m("Supplier ที่ยังไม่ Check-in", "left")]),
         ("ภาพรวมยอดประมาณการและงานรับ", [
-            m("ยอดงานประมาณการรับทั้งหมด", "inv_all"), m("ยอดงานรับกะดึก (00.00-04.59)", "night_received"),
-            m("ยอดงานรับกะเช้า (05.00-23.59)", "morning_received")]),
+            m("ยอดงานประมาณการรับทั้งหมด", "inv_all"), m("ยอดงานรับกะดึก (00.00-05.00)", "night_received"),
+            m("ยอดงานรับกะเช้า (05.00-00.00)", "morning_received")]),
         ("งาน Complete", [
             m("ยอดงาน Complete รับกะดึก (00.00-04.59)", "complete_night"),
             m("ยอดงาน Complete รับกะเช้า (05.00-23.59)", "complete_morning"),
