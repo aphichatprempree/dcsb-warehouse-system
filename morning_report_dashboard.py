@@ -5594,6 +5594,23 @@ SERVICE_LEVEL_NAV_CSS = "<style>" + f"""
     for number, image in enumerate((NIGHT_ICON, MORNING_ICON, CLOSE_JOB_ICON, SERVICE_LEVEL_TILE), start=1)
 ) + "</style>"
 
+# ย่อปุ่มเมนูและปุ่มระบบในแถบข้างเหลือครึ่งหนึ่ง (ต่อท้ายเพื่อทับขนาดเดิม)
+_SYS = 'html body [data-testid="stSidebar"] .st-key-sys_tiles'
+SMALL_TILE_CSS = "<style>" + f"""
+{_TILE} {{ width:50% !important; margin:0 auto !important; gap:.4rem !important; }}
+{_TILE} label {{ min-height:0 !important; padding:0 0 .1rem !important; border-width:1px !important; border-radius:10px !important;
+  box-shadow:0 3px 0 #9aa8c4, 0 6px 9px rgba(15,23,60,.3) !important; }}
+{_TILE} label:has(input:checked) {{ box-shadow:0 3px 0 #14897f, 0 0 0 2px rgba(53,221,176,.45), 0 7px 11px rgba(15,23,60,.4) !important; }}
+{_TILE} label > div {{ padding:0 !important; margin:0 !important; }}
+{_TILE} label p, {_TILE} label p::first-line {{ font-size:.4rem !important; letter-spacing:-.01em; }}
+{_SYS} {{ width:50% !important; margin:0 auto !important; }}
+{_SYS} [data-testid="stHorizontalBlock"] {{ gap:.4rem !important; }}
+{_SYS} button {{ min-height:36px !important; padding:.2rem .05rem !important; border-radius:10px !important; }}
+{_SYS} button p {{ font-size:.45rem !important; line-height:1.3 !important; }}
+{_SYS} button p::first-line {{ font-size:.75rem !important; }}
+{_SYS} button p, {_SYS} button p * {{ white-space:pre-wrap !important; overflow:visible !important; text-overflow:clip !important; }}
+""" + "</style>"
+
 SERVICE_LEVEL_CSS = """<style>
 /* Dashboard theme · ใช้เฉพาะหน้า Service Level */
 [data-testid="stMain"] { background:radial-gradient(circle at 50% 30%,#2b6577 0%,#27455f 48%,#222c47 100%) !important; }
@@ -5794,6 +5811,7 @@ sheet_selection = st.sidebar.radio(
     key="nav_menu",
 )
 st.markdown(SERVICE_LEVEL_NAV_CSS, unsafe_allow_html=True)
+st.markdown(SMALL_TILE_CSS, unsafe_allow_html=True)
 if sheet_selection == NAV[1]:
     RAINBOW = ["#5d9568", "#c4832d", "#5d8fba", "#bc5a5c", "#896eb0", "#9ba2a7", "#75a982", "#a9666d"]
     CHART_TRACK = "rgba(236,239,240,0.9)"
