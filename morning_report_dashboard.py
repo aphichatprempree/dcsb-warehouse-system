@@ -152,11 +152,10 @@ def _minutes_since_midnight(value):
 def _window_mask(frame, shift):
     col = _column(frame, "Window Time")
     minutes = frame[col].map(_minutes_since_midnight)
-    # Shift windows are half-open intervals: night 18:00–07:00,
-    # morning 07:00–18:00. This keeps boundary rows in exactly one shift.
-    if shift == "night":
-        return minutes.notna() & ((minutes >= 18 * 60) | (minutes < 7 * 60))
-    return minutes.notna() & (minutes >= 7 * 60) & (minutes < 18 * 60)
+    # กะดึก 00:00–04:59 ส่วนกะเช้าคือแถวที่เหลือทั้งหมด (ตั้งแต่ 05:00
+    # รวมถึงแถวที่อ่านเวลาไม่ได้) ทุกแถวจึงอยู่ในกะเดียวและยอดรวมตรงกับรายงาน
+    night = minutes.notna() & ((minutes % (24 * 60)) < 5 * 60)
+    return night if shift == "night" else ~night
 
 
 def _load_morning_metrics(files):
@@ -167,15 +166,10 @@ def _load_morning_metrics(files):
             rp01 = _read_report(rp01_file, ["Pallets Qty", "P/O", "Window Time"])
             result["report_date"] = _report_date_from_frame(rp01)
             result["inv_all"] = _sum_numeric(rp01, "Pallets Qty")
-            # Divide RP01 Pallets Qty by its Window Time: night 18:00–06:59,
-            # morning 07:00–17:59. Unreadable times go to morning so totals
-            # still reconcile to the full RP01 Pallets Qty.
-            night_mask = _window_mask(rp01, "night")
-            morning_mask = _window_mask(rp01, "morning")
-            result["night_received"] = _sum_numeric(rp01, "Pallets Qty", night_mask)
-            morning_window_total = _sum_numeric(rp01, "Pallets Qty", morning_mask)
-            unclassified = max(0, result["inv_all"] - result["night_received"] - morning_window_total)
-            result["morning_received"] = morning_window_total + unclassified
+            # แยก Pallets Qty ของ RP01 ตาม Window Time: ดึก 00:00–04:59,
+            # ที่เหลือทั้งหมดเป็นกะเช้า
+            result["night_received"] = _sum_numeric(rp01, "Pallets Qty", _window_mask(rp01, "night"))
+            result["morning_received"] = _sum_numeric(rp01, "Pallets Qty", _window_mask(rp01, "morning"))
         if files["rp42"] is not None:
             rp42 = _read_report(files["rp42"], ["Pallets Qty", "ASN_STATUS_DESC", "Window Time", "CHECK_IN_USER"])
             status = rp42[_column(rp42, "ASN_STATUS_DESC")].astype(str).str.strip().str.casefold()
@@ -1038,17 +1032,17 @@ def _cycle_excel(store):
     matrix("Morning", "สถานการณ์การรับ (Morning) · หน่วย Pallets", sorted(morning), [
         ("ยอดหลัก", [m("ยอดงาน Complete รวมทั้งหมด", "all"), m("Supplier ที่ยังไม่ Check-in", "left")]),
         ("ภาพรวมยอดประมาณการและงานรับ", [
-            m("ยอดงานประมาณการรับทั้งหมด", "inv_all"), m("ยอดงานรับกะดึก (18.00-06.00)", "night_received"),
-            m("ยอดงานรับกะเช้า (07.00-18.00)", "morning_received")]),
+            m("ยอดงานประมาณการรับทั้งหมด", "inv_all"), m("ยอดงานรับกะดึก (00.00-04.59)", "night_received"),
+            m("ยอดงานรับกะเช้า (05.00-23.59)", "morning_received")]),
         ("งาน Complete", [
-            m("ยอดงาน Complete รับกะดึก (18.00-06.00)", "complete_night"),
-            m("ยอดงาน Complete รับกะเช้า (07.00-18.00)", "complete_morning"),
+            m("ยอดงาน Complete รับกะดึก (00.00-04.59)", "complete_night"),
+            m("ยอดงาน Complete รับกะเช้า (05.00-23.59)", "complete_morning"),
             m("งาน Complete นอกรอบ (RP03)", "extra_work"), m("(%) สรุปยอดงานรับกะดึก", "pct_night", "pct")]),
         ("งานรับคงเหลือ", [
             m("สรุปงานรับคงเหลือทั้งหมด", "left"), m("กำลังลงสินค้า (Receiving Start)", "recv_start"),
             m("InTransit ที่ Check-in แล้ว", "in_transit"),
-            m("Supplier ที่ยังไม่มาส่งกะดึก (18.00-06.00)", "sup_night_missing"),
-            m("Supplier ที่ยังไม่มาส่งกะเช้า (07.00-18.00)", "sup_morning_missing"),
+            m("Supplier ที่ยังไม่มาส่งกะดึก (00.00-04.59)", "sup_night_missing"),
+            m("Supplier ที่ยังไม่มาส่งกะเช้า (05.00-23.59)", "sup_morning_missing"),
             m("(%) Supplier ค้างรับรวม", "pct_left", "pct")]),
     ])
 
@@ -6613,19 +6607,19 @@ elif sheet_selection == NAV[1]:
     report_values = [
         ("group", "ภาพรวมยอดประมาณการและงานรับ"),
         ("ยอดงานประมาณการรับทั้งหมด", f"{inv_all:,}", False),
-        ("ยอดงานรับกะดึก (18.00-06.00)", f"{night_received:,}", False),
-        ("ยอดงานรับกะเช้า (07.00-18.00)", f"{morning_received:,}", False),
+        ("ยอดงานรับกะดึก (00.00-04.59)", f"{night_received:,}", False),
+        ("ยอดงานรับกะเช้า (05.00-23.59)", f"{morning_received:,}", False),
         ("group", "งาน Complete"),
-        ("ยอดงาน Complete รับกะดึก (18.00-06.00)", f"{complete_night:,}", False),
-        ("ยอดงาน Complete รับกะเช้า (07.00-18.00)", f"{complete_morning:,}", False),
+        ("ยอดงาน Complete รับกะดึก (00.00-04.59)", f"{complete_night:,}", False),
+        ("ยอดงาน Complete รับกะเช้า (05.00-23.59)", f"{complete_morning:,}", False),
         ("งาน Complete นอกรอบ (RP03)", f"{extra_work:,}", False),
         ("(%) สรุปยอดงานรับกะดึก", f"{pct_night_received:.2f}%", False),
         ("group", "งานรับคงเหลือ"),
         ("สรุปงานรับคงเหลือทั้งหมด\n(Pallets)", f"{total_remaining:,}", False),
         ("งานรับคงเหลือทั้งหมด\nกำลังลงสินค้า (Receiving Start)", f"{recv_start:,}", False),
         ("งานรับคงเหลือทั้งหมด\nInTransit ที่ Check-in แล้ว", f"{in_transit:,}", False),
-        ("งานรับคงเหลือทั้งหมด\nSupplier ที่ยังไม่มาส่งกะดึก (18.00-06.00)", f"{sup_night_missing:,}", False),
-        ("งานรับคงเหลือทั้งหมด\nSupplier ที่ยังไม่มาส่งกะเช้า (07.00-18.00)", f"{sup_morning_missing:,}", False),
+        ("งานรับคงเหลือทั้งหมด\nSupplier ที่ยังไม่มาส่งกะดึก (00.00-04.59)", f"{sup_night_missing:,}", False),
+        ("งานรับคงเหลือทั้งหมด\nSupplier ที่ยังไม่มาส่งกะเช้า (05.00-23.59)", f"{sup_morning_missing:,}", False),
         ("(%) Supplier ค้างรับรวม", f"{pct_remaining:.2f}%", True),
     ]
     st.markdown(
