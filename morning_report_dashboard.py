@@ -332,8 +332,69 @@ def _lookup_delayed_pallets(rp01_file, po_text):
     return (int(total) if total.is_integer() else total), missing
 
 
-def _lookup_reject_pallets(rp01_file, rp03_file, item_text):
-    requested = {value.casefold() for value in _po_values(item_text)}
+def _parse_reject_input(text):
+    """คืน (รายการ Item, {item: สาเหตุ}) รับได้ทั้ง Item อย่างเดียว หรือ Item + Reason Desc. ที่ copy จาก Excel."""
+    text = str(text or "")
+    if "\t" not in text:
+        return _po_values(text), {}
+    try:
+        frame, _ = _sl_read_reject(text, set())
+        pairs = list(zip(frame["Item"], frame["Reason"]))
+    except ValueError:
+        # ไม่มีหัวตารางและสาเหตุไม่อยู่ในรายการมาตรฐาน: ช่องแรกคือ Item ช่องสุดท้ายคือสาเหตุ
+        rows = [[c.strip() for c in line.split("\t")] for line in text.splitlines() if line.strip()]
+        pairs = [(row[0], row[-1] if len(row) > 1 else "") for row in rows]
+    reasons = {}
+    for item, reason in pairs:
+        for key in _po_values(item):
+            key = key.casefold()
+            reasons[key] = reasons.get(key) or str(reason or "").strip()
+    return list(reasons), reasons
+
+
+def _reject_breakdown(item_pallets, reasons, total):
+    """รวมพาเลทตามสาเหตุ แล้วปัดเป็นจำนวนเต็มให้ผลรวมเท่ากับยอด Reject."""
+    raw, items = {}, {}
+    for item, pallets in item_pallets.items():
+        if pallets > 0:
+            reason = reasons.get(item) or "ไม่ระบุสาเหตุ"
+            raw[reason] = raw.get(reason, 0) + pallets
+            items[reason] = items.get(reason, 0) + 1
+    whole = {reason: int(value) for reason, value in raw.items()}
+    for reason in sorted(raw, key=lambda r: raw[r] - whole[r], reverse=True)[:max(0, total - sum(whole.values()))]:
+        whole[reason] += 1
+    rows = sorted(([r, items[r], whole[r]] for r in raw), key=lambda row: (-row[2], -row[1], row[0]))
+    return json.dumps({"total": total, "rows": rows}, ensure_ascii=False)
+
+
+def _reject_reason_panel(text, total):
+    """กล่องแจกแจงสาเหตุ Reject ในการ์ด Not Received · แสดงรายการเมื่อผลรวมตรงกับยอด Reject."""
+    if not total:
+        return ""
+    try:
+        data = json.loads(text or "{}")
+    except (TypeError, ValueError):
+        data = {}
+    if data.get("total") != total:
+        body = ('<div style="font-size:13px;margin-top:4px">ยังไม่มีข้อมูลสาเหตุ · วาง Item และ Reason Desc. '
+                'ในช่อง Item สำหรับ Reject แล้ว Import RP01 และ RP03</div>')
+    else:
+        body = "".join(
+            f'<div style="display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid #f3ddb5;font-size:14px">'
+            f'<span style="flex:1;min-width:0;overflow-wrap:anywhere">{html.escape(str(reason))}</span>'
+            f'<span style="font-size:12px;white-space:nowrap">{count} Item</span>'
+            f'<b style="width:52px;text-align:right;font-size:18px;color:#000">{_n(pallets)}</b>'
+            f'<span style="width:40px;text-align:right">{_ratio(pallets, total):.0f}%</span></div>'
+            for reason, count, pallets in data["rows"]
+        )
+    return (f'<div style="margin-bottom:26px;padding:9px 12px;border-radius:12px;background:#FFF4DF;'
+            f'border-left:6px solid #F58A07;color:#000">'
+            f'<div style="display:flex;justify-content:space-between;font-weight:700;font-size:15px;margin-bottom:3px">'
+            f'<span>Reject Reasons</span><span>{_n(total)} Pallets</span></div>{body}</div>')
+
+
+def _lookup_reject_pallets(rp01_file, rp03_file, item_text, item_pallets=None):
+    requested = {value.casefold() for value in _parse_reject_input(item_text)[0]}
     if not requested:
         return 0, [], []
     rp01 = _read_report(rp01_file, ["Pack Qty", "TI", "HI"])
@@ -379,7 +440,10 @@ def _lookup_reject_pallets(rp01_file, rp03_file, item_text):
     invalid_items = joined.loc[~valid, "_item"].drop_duplicates().tolist()
     joined = joined.loc[valid].copy()
     joined["_reject_pack"] = (joined["_expected"] - joined["_received"]).clip(lower=0)
-    total = (joined["_reject_pack"] / joined["_ti"] / joined["_hi"]).sum()
+    per_item = joined["_reject_pack"] / joined["_ti"] / joined["_hi"]
+    if item_pallets is not None:
+        item_pallets.update(zip(joined["_item"], per_item.astype(float)))
+    total = per_item.sum()
     total = math.ceil(float(total))
     invalid_items.extend(f"Item {item} มี TI/HI หลายชุด" for item in sorted(ambiguous_items))
     return total, missing, invalid_items
@@ -424,7 +488,7 @@ REPORT_DEFAULTS = {
     "hist_not_po": 0,
     "hist_not_billed": 0,
 }
-HISTORY_PO_FIELDS = ("hist_delayed_po_input", "hist_reject_item_input", "hist_po_rp01_source")
+HISTORY_PO_FIELDS = ("hist_delayed_po_input", "hist_reject_item_input", "hist_po_rp01_source", "hist_reject_breakdown")
 CLOSE_CHECKLIST_FIELDS = tuple(f"close_check_{i}" for i in range(1, 12))
 MORNING_DEFAULTS = {k: 0 for k in (
     "inv_all", "night_received", "morning_received", "complete_night", "complete_morning",
@@ -3906,6 +3970,7 @@ def _sync_page(page_id, files, date_slot):
             st.session_state["hist_delayed_po_input"] = record.get("hist_delayed_po_input", "") if record else ""
             st.session_state["hist_reject_item_input"] = record.get("hist_reject_item_input", "") if record else ""
             st.session_state["hist_po_rp01_source"] = record.get("hist_po_rp01_source", "RP01 16.10") if record else "RP01 16.10"
+            st.session_state["hist_reject_breakdown"] = record.get("hist_reject_breakdown", "") if record else ""
             st.session_state["_loaded_history_detail_date"] = selected_report_date
         for field in CLOSE_CHECKLIST_FIELDS:
             st.session_state[field] = bool(record.get(field, False)) if record else False
@@ -4257,10 +4322,8 @@ svg text[fill="#777a86"]{fill:#111218}
 .tabs button.on{color:#fff;background:linear-gradient(135deg,#0759c7,#08a7e5 60%,#35d6f0);box-shadow:0 4px 10px rgba(8,167,229,.45)}
 .col i{background:linear-gradient(#9fdcf6,#d6eefb)}
 .col:last-child i{background:linear-gradient(180deg,#35d6f0,#08a7e5 40%,#0759c7)}
-.c.miss{background:linear-gradient(180deg,#fff1f0,#fffafa);border:1px solid #efb4b0;border-top:6px solid #d9645e;box-shadow:0 8px 18px rgba(185,60,55,.16),inset 0 1px 0 #fff}
-.c.miss .ico{background:#fbdedc}.c.miss .chip{background:#f8d0cd;color:#111218}
-.c.miss .two div:nth-child(1){background:#fdeceb;border:1px solid #f2c4c1;border-left:5px solid #d94b45}
-.c.miss .two div:nth-child(2){background:#fdf4e2;border:1px solid #f0d9a8;border-left:5px solid #e5a832}
+.c.miss{background:#fff;border:1px solid #d8e2ee;box-shadow:0 8px 20px rgba(17,34,64,.10)}
+.c.miss .ico{background:#FBEBED}.c.miss .chip{background:#FBEBED;border:1px solid #C4606C;color:#000}
 .c.clear{background:linear-gradient(180deg,#eef9f1,#fbfefc);border:1px solid #b5dfc2;border-top:6px solid #4f9a6b}
 .c.clear .ico{background:#d9f0e0}.c.clear .chip{background:#cdebd6;color:#111218}
 .track{background:#e8f4fd;box-shadow:inset 0 0 0 1px #cde8f8}
@@ -4289,12 +4352,30 @@ def _render_night_cards(day, v, files):
                    complete_series, _delta_chip(complete_series), chart_color="#5b7ea8")
     )
     missed_card = _main_card(
-        "warn" if not_received else "check", "ยอดไม่ได้รับ", not_received,
+        "warn" if not_received else "check", "Not Received", not_received,
         f"{_ratio(not_received, total):.2f}% ของยอดรับ",
-        [("ยังไม่ยื่นบิล", v["hist_not_billed"]), ("Reject / ส่งไม่ครบ PO", v["hist_not_po"]),
-         ("เลื่อนส่ง", v["hist_delayed"])],
+        [],
         missed, '<span class="chip">ต้องติดตาม</span>' if not_received else f'<span class="chip">{"รับครบ" if total else "ยังไม่มีข้อมูล"}</span>',
         chart_color="#c4605a" if not_received else ("#4f9a6b" if total else "#8a8f98"))
+    # แบบ C: แยกสาเหตุเป็น 3 ช่อง (ชื่อ, ยอด, สีเข้ม, สีพื้น, สีตัวอักษรบนป้าย %)
+    tiles = "".join(
+        f'<div style="flex:1;min-width:0;text-align:center;background:{tint};border-top:5px solid {dark};'
+        f'border-radius:10px;padding:4px 6px 6px;color:#000">'
+        f'<div style="font-size:13px;line-height:1.25">{label}</div>'
+        f'<div style="display:flex;justify-content:center;align-items:baseline;gap:6px;white-space:nowrap">'
+        f'<b style="font-size:26px;line-height:1.2;color:#000">{_n(qty)}</b>'
+        f'<span style="font-size:12px">Pallets</span>'
+        f'<span style="border-radius:99px;padding:0 7px;font-size:12px;background:{dark};color:{ink}">'
+        f'{_ratio(qty, not_received):.0f}%</span></div></div>'
+        for label, qty, dark, tint, ink in (
+            ("ยังไม่ยื่นบิล", v["hist_not_billed"], "#5B0F1F", "#FBEBED", "#fff"),
+            ("Reject / ไม่ครบ PO", v["hist_not_po"], "#F58A07", "#FFF4DF", "#000"),
+            ("เลื่อนส่ง", v["hist_delayed"], "#115E59", "#E3F8F3", "#fff"),
+        )
+    )
+    missed_card = missed_card.replace('<div class="two light"></div>',
+                                      f'<div style="display:flex;gap:8px;margin:10px 0 12px">{tiles}</div>'
+                                      + _reject_reason_panel(v.get("reject_breakdown", ""), v["hist_not_po"]), 1)
     state = "miss" if not_received else ("clear" if total else "")
     top = received_card + missed_card.replace('<div class="c" ', f'<div class="c {state}" ', 1)
     source = (
@@ -4326,16 +4407,14 @@ def _render_night_cards(day, v, files):
                          f'stroke-dasharray="{size + (0.08 if n < steps - 1 else 0):.3f} 100" '
                          f'stroke-dashoffset="-{start + n * size:.3f}" transform="rotate(-90 150 150)"/>')
         start += pct
-        rows += (f'<div style="background:#F8FAFF;border:1px solid #DBEAFE;border-radius:12px;padding:8px 11px;'
-                 f'box-shadow:0 3px 8px rgba(35,45,75,.07)">'
-                 f'<div class="spread" style="align-items:center;font-size:14px;gap:8px"><span>'
-                 f'<i style="display:inline-block;width:10px;height:10px;border-radius:4px;background:{dark};margin-right:8px"></i>{label}</span>'
-                 f'<span style="white-space:nowrap"><b style="font-size:19px">{_n(qty)}</b>'
-                 f'<span style="color:#777a86;margin-left:8px">{pct:.0f}%</span></span></div>'
-                 f'<div style="height:5px;border-radius:5px;background:#DBEAFE;margin-top:6px;overflow:hidden">'
-                 f'<div style="height:5px;border-radius:5px;width:{min(pct, 100):.1f}%;background:linear-gradient(90deg,{light},{dark})"></div></div></div>')
+        tint = ("#FBEBED", "#FFF4DF", "#E3F8F3")[i]
+        rows += (f'<div class="spread" style="align-items:center;gap:8px;font-size:14px;color:#000;background:{tint};'
+                 f'border:1px solid {dark};border-radius:12px;padding:12px">'
+                 f'<span><i style="display:inline-block;width:10px;height:10px;border-radius:4px;background:{dark};margin-right:8px"></i>{label}</span>'
+                 f'<span style="white-space:nowrap"><b style="font-size:21px;color:#000">{_n(qty)}</b>'
+                 f'<span style="margin-left:10px">{pct:.0f}%</span></span></div>')
     later = (
-        '<div class="c"><h2>สัดส่วนยอดไม่ได้รับ</h2>'
+        '<div class="c"><h2>Not Received Breakdown</h2>'
         '<div style="display:flex;align-items:center;gap:16px;margin-top:14px">'
         '<svg viewBox="0 0 300 300" width="200" height="200" style="flex:none;filter:drop-shadow(0 8px 12px rgba(35,45,90,.20))">'
         f'<circle cx="150" cy="150" r="112" fill="none" stroke="#e9edf5" stroke-width="40"/>{arcs}'
@@ -4937,10 +5016,10 @@ elif sheet_selection == NAV[0]:
                 )
             with po_col2:
                 st.text_area(
-                    "Item สำหรับ Reject (หนึ่ง Item ต่อบรรทัด)",
+                    "Item สำหรับ Reject (หนึ่ง Item ต่อบรรทัด · ใส่สาเหตุได้)",
                     key="hist_reject_item_input",
                     height=110,
-                    placeholder="วางรหัส Item ที่ต้องตรวจ Reject",
+                    placeholder="copy จาก Excel: Item และ Reason Desc.\nหรือวางรหัส Item อย่างเดียว",
                     on_change=_autosave_current_report,
                 )
 
@@ -4966,18 +5045,24 @@ elif sheet_selection == NAV[0]:
                 else:
                     st.caption("ยังไม่ได้วาง PO เลื่อนส่ง · ใช้ยอดที่บันทึกไว้หรือกรอกยอดเองในตัวแก้ไขด้านล่าง")
 
-                if _po_values(reject_items):
+                reject_keys, reject_reasons = _parse_reject_input(reject_items)
+                if reject_keys:
                     if uploaded_rp03 is None:
                         st.info("กรุณา Import RP03 เพื่อคำนวณ Reject")
                     else:
                         try:
+                            item_pallets = {}
                             reject_value, reject_missing, reject_invalid = _lookup_reject_pallets(
-                                rp01_source, uploaded_rp03, reject_items
+                                rp01_source, uploaded_rp03, reject_items, item_pallets
                             )
+                            breakdown = _reject_breakdown(item_pallets, reject_reasons, reject_value)
+                            if st.session_state.get("hist_reject_breakdown") != breakdown:
+                                st.session_state["hist_reject_breakdown"] = breakdown
+                                lookup_changed = True
                             if st.session_state.get("hist_not_po") != reject_value:
                                 st.session_state["hist_not_po"] = reject_value
                                 lookup_changed = True
-                            reject_count = len(_po_values(reject_items))
+                            reject_count = len(reject_keys)
                             st.caption(f"Reject: {_format_quantity(reject_value)} Pallets · พบ Item {reject_count - len(reject_missing)}/{reject_count}")
                             if reject_missing:
                                 st.warning("Item Reject ที่ไม่พบใน RP01: " + ", ".join(reject_missing))
@@ -5015,7 +5100,8 @@ elif sheet_selection == NAV[0]:
 
         _render_night_cards(
             hist_date,
-            {f: st.session_state.get(f, 0) or 0 for f in REPORT_DEFAULTS},
+            {**{f: st.session_state.get(f, 0) or 0 for f in REPORT_DEFAULTS},
+             "reject_breakdown": st.session_state.get("hist_reject_breakdown", "")},
             _active_uploads,
         )
 
