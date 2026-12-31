@@ -6167,22 +6167,22 @@ body{font-family:'IBM Plex Sans Thai',sans-serif;color:#111218;background:transp
  background:radial-gradient(900px 600px at 45% 8%,var(--glow),transparent 70%),linear-gradient(150deg,#e6eaf8,#f5f2f7 45%,#e4dcf0 85%,#e2eafb)}
 #d.pm{background:radial-gradient(900px 600px at 45% 8%,var(--glow),transparent 70%),linear-gradient(150deg,#dde9f8,#eef4fb 45%,#d3e3f3 80%,#d9eef4)}
 .ico{width:34px;height:34px;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none;box-shadow:0 4px 12px rgba(40,45,90,.1);color:#111218}
-.ttl{display:flex;align-items:center;gap:8px;font-size:17px;color:#3d4050;font-weight:600}
+.ttl{display:flex;align-items:center;gap:8px;font-size:19px;color:#3d4050;font-weight:600}
 .head{display:flex;align-items:baseline;gap:10px;padding:0 0 10px}
-.head h1{font-size:23px}.head span{font-size:13px;color:#6c6e7a}
+.head h1{font-size:25px;line-height:1.15}.head span{font-size:14px;color:#6c6e7a}
 .grid{display:grid;gap:10px;margin-bottom:10px}
 .c{background:rgba(255,255,255,.55);border:1px solid #fff;border-radius:14px;padding:9px;box-shadow:0 8px 20px rgba(40,45,90,.09);min-width:0}
-.top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:#555866}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:16px;color:#555866}
 .chip{border-radius:40px;padding:4px 11px;font-size:14px;font-weight:600;white-space:nowrap;background:#ecedf3;color:#222}
 .g{background:#dcf2e4;color:#17663a}.r{background:#fbe0dc;color:#a52316}.w{background:#fff;color:#111}
-.big{font-size:42px;font-weight:700;line-height:1.15}.num{font-size:40px;font-weight:700;line-height:1.1}
-.unit{font-size:13px;color:#555866;margin-left:8px;font-weight:400}.mut{font-size:12px;color:#777a86}
-h2{font-size:17px}
+.big{font-size:46px;font-weight:700;line-height:1.1}.num{font-size:44px;font-weight:700;line-height:1.1}
+.unit{font-size:14px;color:#555866;margin-left:8px;font-weight:400}.mut{font-size:13px;color:#777a86}
+h2{font-size:19px}
 .spread{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
 .hero{color:#fff;border:0}.hero .top,.hero .unit,.hero .mut{color:#fff}
 .navy{background:linear-gradient(150deg,#343b4d,#4b5874)}.wine{background:linear-gradient(150deg,#7a4a55,#99636d)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
-.two div{background:rgba(255,255,255,.16);border-radius:12px;padding:8px 10px;font-size:12px}.two b{display:block;font-size:22px}
+.two div{background:rgba(255,255,255,.16);border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.2;min-width:0;overflow-wrap:anywhere}.two b{display:block;font-size:24px;line-height:1.08}
 .two.light div{background:rgba(255,255,255,.75)}
 .two.light .status-active { background:#e4efff; border-left:3px solid #3978c8; padding-left:7px; }
 .two.light .status-waiting { background:#fff2d4; border-left:3px solid #d39a20; padding-left:7px; }
@@ -6192,56 +6192,56 @@ h2{font-size:17px}
 .file{display:flex;align-items:center;gap:12px;border-radius:16px;padding:12px 16px;margin-top:10px;background:rgba(255,255,255,.65);font-size:16px}
 .file.first{background:#111218;color:#fff}.file div{flex:1}.file small{display:block;font-size:13px;opacity:.65}
 .bars{display:flex;align-items:flex-end;gap:7px;height:100%}
-.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;min-width:0;font-size:11px;color:#666}
+.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;min-width:0;font-size:12px;color:#666}
 .col i{display:block;width:100%;max-width:34px;border-radius:8px 8px 4px 4px;background:linear-gradient(#98989e,#dddde3)}
 .col:last-child i{background:#111218}.col:last-child{font-weight:700;color:#111}
-.col em{font-style:normal;font-size:11px;white-space:nowrap}
+.col em{font-style:normal;font-size:12px;white-space:nowrap}
 .hero .col i{background:rgba(255,255,255,.34)}.hero .col:last-child i{background:#fff}.hero .col,.hero .col:last-child{color:#fff}
 .track{height:8px;border-radius:9px;background:rgba(255,255,255,.85);overflow:hidden;flex:1;box-shadow:inset 0 0 0 1px #e3e3ea}
 .track i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#111218,#666977)}
-.row{margin-top:12px;font-size:13px;font-weight:600}.row .spread{margin-bottom:6px}
-.line{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:400;color:#777a86}
+.row{margin-top:12px;font-size:14px;font-weight:600}.row .spread{margin-bottom:6px}
+.line{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;color:#777a86}
 .tile{background:rgba(255,255,255,.75);border-radius:14px;padding:11px 12px;margin-top:10px}
-.stats{display:flex;margin:10px 0}.stats div{flex:1;border-left:1px solid #ddd;padding-left:9px;font-size:12px;color:#777a86}
-.stats b{display:block;font-size:19px;color:#111218}
+.stats{display:flex;margin:10px 0}.stats div{flex:1;border-left:1px solid #ddd;padding-left:9px;font-size:13px;color:#777a86}
+.stats b{display:block;font-size:22px;color:#111218}
 .tabs{display:flex;background:#fff;border-radius:40px;padding:5px}
-.tabs button{border:0;background:none;font:600 12px 'IBM Plex Sans Thai',sans-serif;padding:6px 10px;border-radius:30px;cursor:pointer}
+.tabs button{border:0;background:none;font:600 13px 'IBM Plex Sans Thai',sans-serif;padding:6px 10px;border-radius:30px;cursor:pointer}
 .tabs button.on{background:#111218;color:#fff}
 .mini{width:90px;flex:none}.mini .bars{gap:4px}.mini i{border-radius:4px!important}
-.empty{display:flex;align-items:center;justify-content:center;height:100%;font-size:13px;color:#888}
+.empty{display:flex;align-items:center;justify-content:center;height:100%;font-size:14px;color:#888}
 svg{display:block;overflow:visible}.lollipop{height:100px}
 .head-meta { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
-.head .head-date { color:#111218 !important; font-size:22px !important; font-weight:700; letter-spacing:.01em; }
-.head .head-period { color:#6c6e7a !important; font-size:13px !important; font-weight:400; }
-.am .head .head-date { font-size:21px !important; }
+.head .head-date { color:#111218 !important; font-size:24px !important; font-weight:700; letter-spacing:.01em; }
+.head .head-period { color:#6c6e7a !important; font-size:14px !important; font-weight:400; }
+.am .head .head-date { font-size:23px !important; }
 @media(max-width:800px){#d{width:760px}.grid{grid-template-columns:1fr!important}.grid>*{grid-column:auto!important;grid-row:auto!important}.head{flex-wrap:wrap}}
 /* Morning dashboard: reduce the cards further. Keep the daily Complete chart compact and left aligned on both pages. */
 .am .head { padding-bottom:8px; }
-.am .head h1 { font-size:21px; }
+.am .head h1 { font-size:23px; }
 .am .grid { gap:8px; margin-bottom:8px; }
 .am .c { padding:8px; border-radius:12px; }
-.am .big { font-size:34px !important; }
-.am .unit { font-size:12px; }
+.am .big { font-size:38px !important; }
+.am .unit { font-size:13px; }
 .am .two { gap:6px; margin:7px 0; }
-.am .two div { border-radius:10px; padding:6px 8px; font-size:11px; }
-.am .two b { font-size:17px; }
-.am .row { margin-top:8px; font-size:12px; }
-.am .line { gap:6px; font-size:11px; }
+.am .two div { border-radius:10px; padding:6px 8px; font-size:12px; }
+.am .two b { font-size:19px; }
+.am .row { margin-top:8px; font-size:13px; }
+.am .line { gap:6px; font-size:12px; }
 .am .stats { margin:7px 0; }
-.am .stats div { padding-left:6px; font-size:11px; }
-.am .stats b { font-size:16px; }
-.am .col { gap:3px; font-size:10px; }
-.am .col em { font-size:9px; }
-.am .tabs button { font-size:11px; padding:4px 8px; }
+.am .stats div { padding-left:6px; font-size:12px; }
+.am .stats b { font-size:18px; }
+.am .col { gap:3px; font-size:11px; }
+.am .col em { font-size:10px; }
+.am .tabs button { font-size:12px; padding:4px 8px; }
 .daily-card { width:100%; max-width:520px; justify-self:start; text-align:left; }
 .daily-card .stats { justify-content:flex-start; }
 .am .daily-card { padding:12px; border-radius:16px; }
 .am .daily-card .stats { margin:10px 0; }
-.am .daily-card .stats div { padding-left:9px; font-size:12px; }
-.am .daily-card .stats b { font-size:19px; }
-.am .daily-card .col { gap:7px; font-size:11px; }
-.am .daily-card .col em { font-size:11px; }
-.am .daily-card .tabs button { font-size:12px; padding:6px 10px; }
+.am .daily-card .stats div { padding-left:9px; font-size:13px; }
+.am .daily-card .stats b { font-size:22px; }
+.am .daily-card .col { gap:7px; font-size:12px; }
+.am .daily-card .col em { font-size:12px; }
+.am .daily-card .tabs button { font-size:13px; padding:6px 10px; }
 
 """
 
@@ -6359,7 +6359,7 @@ def _lollipop(series, width=820, height=160, color=None):
     known = [(i, v) for i, (_, v) in enumerate(series) if v is not None]
     step = (width - 40) / (len(series) - 1)
     base = height - 34
-    parts = [f'<text x="{20 + i * step:.0f}" y="{height}" text-anchor="middle" font-size="14" fill="#777a86">{d:%d/%m}</text>'
+    parts = [f'<text x="{20 + i * step:.0f}" y="{height}" text-anchor="middle" font-size="16" fill="#777a86">{d:%d/%m}</text>'
              for i, (d, _) in enumerate(series)]
     if known:
         low = min(v for _, v in known)
@@ -6377,7 +6377,7 @@ def _lollipop(series, width=820, height=160, color=None):
                 label = f"{_n(v)}{' วันที่เลือก' if last else ' ต่ำสุด'}"
                 cx = min(max(x, 100), width - 100)
                 parts.append(f'<rect x="{cx - 75:.0f}" y="{y - 44:.0f}" width="150" height="30" rx="15" fill="{(color or "#111218") if last else "#fff"}"/>'
-                             f'<text x="{cx:.0f}" y="{y - 24:.0f}" text-anchor="middle" font-size="14" font-weight="600" fill="{"#fff" if last else (color or "#111218")}">{label}</text>')
+                             f'<text x="{cx:.0f}" y="{y - 24:.0f}" text-anchor="middle" font-size="16" font-weight="600" fill="{"#fff" if last else (color or "#111218")}">{label}</text>')
     return f'<svg class="lollipop" viewBox="0 0 {width} {height}" width="100%">{"".join(parts)}</svg>'
 
 
@@ -6394,7 +6394,7 @@ def _main_card(icon, title, value, note, pairs, series, chip, chart_color=None):
     )
     return ('<div class="c" style="display:flex;flex-direction:column">'
             f'<div class="top"><div class="ttl">{_icon(icon)}{title}</div>{chip}</div>'
-            f'<div><span class="big" style="font-size:44px">{_n(value)}</span><span class="unit">Pallets</span></div>'
+            f'<div><span class="big" style="font-size:48px">{_n(value)}</span><span class="unit">Pallets</span></div>'
             f'<div class="mut">{note}</div><div class="two light">{boxes}</div>'
             f'<div style="margin-top:auto">{_lollipop(series, color=chart_color)}</div></div>')
 
@@ -6508,17 +6508,17 @@ def _render_night_cards(day, v, files):
             f'stroke-dasharray="{share:.2f} 100" transform="rotate(-90 150 150)"/>')
 
     def legend(color, label, value):
-        return (f'<div class="spread" style="align-items:center;margin-top:6px;font-size:13px"><span>'
+        return (f'<div class="spread" style="align-items:center;margin-top:6px;font-size:14px"><span>'
                 f'<i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:{color};margin-right:8px"></i>{label}</span>'
                 f'<b>{_n(value)} · {_ratio(value, not_received):.0f}%</b></div>')
 
     later = (
         '<div class="c"><h2>สัดส่วนยอดไม่ได้รับ</h2>'
         f'<svg viewBox="0 0 300 300" width="155" height="155" style="margin:12px auto 4px">{ring}'
-        f'<text x="150" y="160" text-anchor="middle" font-size="36" font-weight="700" fill="#111218">{_n(not_received)}</text>'
-        '<text x="150" y="196" text-anchor="middle" font-size="14" fill="#777a86">Pallets</text></svg>'
+        f'<text x="150" y="160" text-anchor="middle" font-size="40" font-weight="700" fill="#111218">{_n(not_received)}</text>'
+        '<text x="150" y="196" text-anchor="middle" font-size="15" fill="#777a86">Pallets</text></svg>'
         + legend("#d94b45", "ยังไม่ยื่นบิล", billed) + legend("#e5a832", "Reject / ไม่ครบ PO", rejected)
-        + f'<div class="tile spread" style="align-items:center;font-size:13px;border-left:3px solid #3978c8"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#3978c8;margin-right:7px"></i>เลื่อนส่ง (แยกยอด)</span><b>{_n(v["hist_delayed"])}</b></div></div>'
+        + f'<div class="tile spread" style="align-items:center;font-size:14px;border-left:3px solid #3978c8"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#3978c8;margin-right:7px"></i>เลื่อนส่ง (แยกยอด)</span><b>{_n(v["hist_delayed"])}</b></div></div>'
     )
     body = (
         f'<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">{top}</div>'
