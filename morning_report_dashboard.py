@@ -4160,22 +4160,19 @@ def _render_morning_cards(day, v, files):
     def done(r):
         return sum(r.get(f, 0) for f in ("complete_night", "complete_morning", "extra_work"))
 
-    def received_of(r):
-        return r.get("night_received", 0) + r.get("morning_received", 0)
-
     def remaining_of(r):
         return sum(r.get(f, 0) for f in ("recv_start", "in_transit", "sup_night_missing", "sup_morning_missing"))
 
     trend = _series("morning", day, done)
-    received = v["night_received"] + v["morning_received"]
-    got_series = _series("morning", day, received_of)
     left_series = _series("morning", day, remaining_of)
 
     top = (
-        _main_card("in", "ยอดรับ", received,
-                   f'ประมาณการรับ {_n(v["inv_all"])} Pallets · ตามไฟล์ RP01',
-                   [("กะดึก 17.00-05.00", v["night_received"]), ("กะเช้า 05.00-17.00", v["morning_received"])],
-                   got_series, _delta_chip(got_series))
+        _main_card("in", "Total Complete", complete, "Complete รวมกะดึก กะเช้า และนอกรอบ",
+                   [("ประมาณการรับทั้งหมด (RP01)", v["inv_all"]),
+                    ("Complete เทียบประมาณการ", f"{_ratio(complete, v['inv_all']):.2f}%"),
+                    ("กะดึก 17.00-05.00 (RP01)", v["night_received"]),
+                    ("กะเช้า 05.00-17.00 (RP01)", v["morning_received"])],
+                   trend, _delta_chip(trend))
         + _main_card("warn", "ยังไม่ได้รับ", remaining,
                      f'Supplier ค้างรับ {_n(missing)} Pallets · {_ratio(missing, v["inv_all"]):.2f}% ของประมาณการ',
                      [("กำลังลงสินค้า", v["recv_start"]), ("InTransit Check-in แล้ว", v["in_transit"]),
@@ -4184,7 +4181,7 @@ def _render_morning_cards(day, v, files):
     )
     share = _ratio(complete, v["inv_all"])
     complete_card = (
-        f'<div class="c"><div class="top"><span>งาน Complete รวม</span>{_delta_chip(trend)}</div>'
+        f'<div class="c"><div class="top"><span>แยกยอด Total Complete</span>{_delta_chip(trend)}</div>'
         f'<div><span class="big">{_n(complete)}</span><span class="unit">Pallets</span></div>'
         f'<div class="line"><div class="track"><i style="width:{min(share, 100):.1f}%"></i></div>'
         f'<span>{share:.2f}% ของประมาณการ</span></div>'
