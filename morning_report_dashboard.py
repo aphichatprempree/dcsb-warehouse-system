@@ -2430,6 +2430,9 @@ html body [data-testid="stSidebar"] .st-key-nav_menu { margin-top:.5rem; }
 </style>'''
 
 
+# พื้นหลังรอบการ์ดของหน้า Night
+NIGHT_PAGE_CSS = "<style>html body { --a:#ffffff; --b:#e8f4fd; --c:#dcecfb; }</style>"
+
 def _apply_theme():
     """รวม CSS ของหน้าที่เลือกเป็นบล็อกเดียว ลำดับมีผลต่อการทับกันของสี ห้ามสลับ"""
     page = st.session_state.get("nav_menu", NAV[0])
@@ -4222,8 +4225,6 @@ svg text[fill="#777a86"]{fill:#111218}
 .track i{background:linear-gradient(90deg,#0759c7,#08a7e5 60%,#35d6f0)}
 """
 
-# พื้นหลังรอบการ์ดของหน้า Night
-NIGHT_PAGE_CSS = "<style>html body { --a:#ffffff; --b:#e8f4fd; --c:#dcecfb; }</style>"
 
 
 def _render_night_cards(day, v, files):
