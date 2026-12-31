@@ -6464,7 +6464,7 @@ def _render_morning_cards(day, v, files):
     )
     body = (
         f'<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">{top}</div>'
-        f'<div class="grid" style="grid-template-columns:1fr 1fr">{_daily_card("morning", day, done, 1)}'
+        f'<div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">{_daily_card("morning", day, done, 1)}'
         f'{complete_card}</div>'
     )
     _show_cards("สถานการณ์งานรับกะเช้า", f'<div class="head-meta"><span class="head-date">ประจำวันที่ {day:%d/%m/%Y}</span><span class="head-period">Window Time 00.00-23.59 น.</span></div>', body, "#f7d9c4")
