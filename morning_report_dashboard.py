@@ -869,6 +869,7 @@ def _show_forced_save(period):
     )
     st.button("✏️ ยังกรอกไม่ครบ กลับไปแก้", key="force_back", on_click=_reopen_period, args=(period,))
     _save_browser_memory()
+    _apply_glass_theme()
     st.stop()
 
 
@@ -1644,6 +1645,101 @@ def _sign_in(user):
     st.session_state[_SESSION_KEY] = user
     st.session_state[_IDLE_KEY] = _time.time()
 
+# ธีมกระจกใสทั้งโปรแกรม (เรียกหลัง CSS อื่น เพื่อให้ทับสีเดิม)
+GLASS_APP_CSS = r"""<style>
+html body div[data-testid="stApp"][data-testid][data-testid][data-testid] { background:linear-gradient(150deg,var(--a),var(--b) 45%,var(--c)) !important; }
+html body { --a:#dde9f8; --b:#eef4fb; --c:#d9e8f4; }
+html body:has(.morning-theme) { --a:#e9eaf6; --b:#fbf1ee; --c:#e8e2f2; }
+html body [data-testid="stApp"] [data-testid="stAppViewContainer"], html body [data-testid="stApp"] [data-testid="stMain"], html body [data-testid="stApp"] header { background:transparent !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"][data-testid][data-testid] { background:rgba(255,255,255,.45) !important; border-right:1px solid #fff !important; box-shadow:8px 0 30px rgba(40,45,90,.06) !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head { background:transparent; border:0; box-shadow:none; justify-content:flex-start; padding:.2rem; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .logo { background:#111218; box-shadow:none; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .t1, html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .t2 { color:#111218 !important; -webkit-text-fill-color:#111218 !important; }
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] { width:100% !important; display:flex !important; flex-direction:column !important; gap:6px !important; background:rgba(255,255,255,.6); border:1px solid #fff; border-radius:26px; padding:8px !important; margin:0 !important; }
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > * { width:100% !important; }
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] label { aspect-ratio:auto !important; height:46px !important; width:100% !important; padding:0 0 0 52px !important; align-items:center !important; justify-content:flex-start !important; border:0 !important; border-radius:40px !important; box-shadow:none !important; }
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] label p, html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] label p::first-line { font-size:.88rem !important; font-weight:600 !important; color:#3d4050 !important; -webkit-text-fill-color:#3d4050 !important; }
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] label:has(input:checked) p { color:#fff !important; -webkit-text-fill-color:#fff !important; }
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > *:nth-child(1) label, html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > label:nth-child(1) { background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%233d4050%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M20%2014.5A8.5%208.5%200%200%201%209.5%204a8.5%208.5%200%201%200%2010.500%2010.500z%22/%3E%3C/svg%3E") 18px center/20px no-repeat transparent !important; }
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > *:nth-child(1) label:has(input:checked), html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > label:nth-child(1):has(input:checked) { background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M20%2014.5A8.5%208.5%200%200%201%209.5%204a8.5%208.5%200%201%200%2010.500%2010.500z%22/%3E%3C/svg%3E") 18px center/20px no-repeat #111218 !important; }
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > *:nth-child(2) label, html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > label:nth-child(2) { background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%233d4050%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%224%22/%3E%3Cpath%20d%3D%22M12%202v3M12%2019v3M2%2012h3M19%2012h3M5%205l2%202M17%2017l2%202M19%205l-2%202M7%2017l-2%202%22/%3E%3C/svg%3E") 18px center/20px no-repeat transparent !important; }
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > *:nth-child(2) label:has(input:checked), html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > label:nth-child(2):has(input:checked) { background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%224%22/%3E%3Cpath%20d%3D%22M12%202v3M12%2019v3M2%2012h3M19%2012h3M5%205l2%202M17%2017l2%202M19%205l-2%202M7%2017l-2%202%22/%3E%3C/svg%3E") 18px center/20px no-repeat #111218 !important; }
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > *:nth-child(3) label, html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > label:nth-child(3) { background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%233d4050%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M12%203v9%22/%3E%3Cpath%20d%3D%22M6.5%207a8%208%200%201%200%2011%200%22/%3E%3C/svg%3E") 18px center/20px no-repeat transparent !important; }
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > *:nth-child(3) label:has(input:checked), html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > label:nth-child(3):has(input:checked) { background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M12%203v9%22/%3E%3Cpath%20d%3D%22M6.5%207a8%208%200%201%200%2011%200%22/%3E%3C/svg%3E") 18px center/20px no-repeat #111218 !important; }
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > *:nth-child(4) label, html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > label:nth-child(4) { background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%233d4050%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M5%2020v-8M12%2020V4M19%2020v-11%22/%3E%3C/svg%3E") 18px center/20px no-repeat transparent !important; }
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > *:nth-child(4) label:has(input:checked), html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] > label:nth-child(4):has(input:checked) { background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M5%2020v-8M12%2020V4M19%2020v-11%22/%3E%3C/svg%3E") 18px center/20px no-repeat #111218 !important; }
+
+html body [data-testid="stApp"] [data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"], html body [data-testid="stApp"] [data-testid="stSidebar"] [data-baseweb="input"], html body [data-testid="stApp"] [data-testid="stSidebar"] [data-baseweb="input"] * , html body [data-testid="stApp"] [data-testid="stSidebar"] [data-testid="stExpander"] details, html body [data-testid="stMain"] [data-testid="stExpander"] details { background:rgba(255,255,255,.62) !important; border:1px solid #fff !important; box-shadow:0 8px 24px rgba(40,45,90,.08) !important; border-radius:18px !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] [data-baseweb="input"] * { box-shadow:none !important; border:0 !important; background:transparent !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] button, html body [data-testid="stApp"] [data-testid="stSidebar"] [data-testid="stFileUploader"] button { background:rgba(255,255,255,.62) !important; border:1px solid #fff !important; box-shadow:0 8px 24px rgba(40,45,90,.08) !important; color:#111218 !important; border-radius:40px !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] button * { color:#111218 !important; -webkit-text-fill-color:#111218 !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] .st-key-sys_tiles button { border-radius:18px !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] [class*="st-key-import_pick"] [role="radiogroup"] { background:rgba(255,255,255,.6); border-radius:40px; padding:5px; gap:4px !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] [class*="st-key-import_pick"] [role="radiogroup"] label { flex:1; min-height:0 !important; height:44px !important; border:0 !important; box-shadow:none !important; border-radius:36px !important; background:transparent !important; justify-content:center; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] [class*="st-key-import_pick"] label:has(input:checked) { background:#111218 !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] [class*="st-key-import_pick"] label p { white-space:nowrap; color:#3d4050 !important; -webkit-text-fill-color:#3d4050 !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] [class*="st-key-import_pick"] label p br { display:none; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] [class*="st-key-import_pick"] label:has(input:checked) p { color:#fff !important; -webkit-text-fill-color:#fff !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] .sb-chip, html body [data-testid="stApp"] [data-testid="stSidebar"] .sb-chip.on { background:rgba(255,255,255,.62) !important; border:1px solid #fff !important; box-shadow:0 8px 24px rgba(40,45,90,.08) !important; color:#555866 !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] .sb-chip.on { background:#111218 !important; color:#fff !important; }
+body:has(.close-job-theme) .hero, html body .hero { background:rgba(255,255,255,.62) !important; border:1px solid #fff !important; box-shadow:0 8px 24px rgba(40,45,90,.08) !important; border-radius:26px !important; }
+body:has(.close-job-theme) .hero *, html body .hero * { color:#111218 !important; text-shadow:none !important; }
+body:has(.close-job-theme) .hero-date { background:#fff !important; }
+html body [class*="st-key-close_job"][class*="_card"] { background:rgba(255,255,255,.62) !important; border:1px solid #fff !important; box-shadow:0 8px 24px rgba(40,45,90,.08) !important; border-radius:26px !important; }
+html body .close-sum th { background:#111218 !important; }
+html body .close-sum td, html body .close-sum tr:nth-child(even) td { background:rgba(255,255,255,.5) !important; color:#111218 !important; }
+html body .close-progress-fill { background:#111218 !important; }
+html body [data-testid="stMain"] button[kind], html body [data-testid="stMain"] [data-testid="stDownloadButton"] button { background:#111218 !important; border:0 !important; border-radius:40px !important; box-shadow:none !important; }
+html body [data-testid="stMain"] button[kind] *, html body [data-testid="stMain"] [data-testid="stDownloadButton"] button * { color:#fff !important; -webkit-text-fill-color:#fff !important; }
+
+html body [data-testid="stApp"] [data-testid="stSidebar"] [class*="st-key-import_pick"] label p, html body [data-testid="stApp"] [data-testid="stSidebar"] [class*="st-key-import_pick"] label p::first-line { font-size:.82rem !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] [class*="st-key-import_pick"] label { padding:0 !important; min-width:0 !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] [class*="st-key-import_pick"] label p { filter:none; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] [data-testid="stExpander"] details, html body [data-testid="stMain"] [data-testid="stExpander"] details { border-color:#fff !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"] .st-key-sys_tiles button p::first-line { filter:grayscale(1); }
+html body table.close-template, html body table.close-template * { border-color:#e3e5ee !important; }
+html body table.close-template th, html body table.close-template th * { background:#f1f2f7 !important; color:#111218 !important; }
+html body table.close-template th.group-head, html body table.close-template th.main-head[colspan] { background:#111218 !important; color:#fff !important; }
+html body table.close-template td, html body table.close-template td * { background:rgba(255,255,255,.65) !important; color:#111218 !important; }
+html body .tpl-wrap { border-color:#fff !important; border-radius:18px !important; box-shadow:0 8px 24px rgba(40,45,90,.08) !important; }
+html body [data-testid="stMain"] .sl-step, html body [data-testid="stMain"] [class*="st-key-sl_card"] { border-color:#fff !important; }
+html body [data-testid="stMain"] .sl-step { border-bottom-color:#111218 !important; border-image:none !important; }
+html body [data-testid="stMain"] .sl-step::after, html body [data-testid="stMain"] .sl-hero::after { background:#111218 !important; }
+html body [data-testid="stMain"] .sl-pill { background:#fff !important; color:#111218 !important; border:0 !important; box-shadow:none !important; }
+html body [data-testid="stMain"] .sl-hero img, html body [data-testid="stMain"] .sl-hero svg { filter:grayscale(1) brightness(.35); }
+
+html body [data-testid="stApp"] [data-testid="stSidebar"][data-testid][data-testid] [class*="st-key-import_pick"][class][class] [role="radiogroup"][role][role] label { background:transparent !important; box-shadow:none !important; border:0 !important; height:42px !important; min-height:42px !important; transform:none !important; }
+html body [data-testid="stApp"] [data-testid="stSidebar"][data-testid][data-testid] [class*="st-key-import_pick"][class][class] [role="radiogroup"][role][role] label:has(input:checked):has(input) { background:#111218 !important; box-shadow:none !important; }
+html body table.close-template.onepage:not(#x) th, html body table.close-template.onepage:not(#x) th * { background:#e9f5f4 !important; color:#0f5257 !important; }
+html body table.close-template.onepage:not(#x) th.group-head, html body table.close-template.onepage:not(#x) th.main-head[colspan] { background:#d5ecea !important; color:#0f5257 !important; }
+html body table.close-template.onepage:not(#x) td.total-label, html body table.close-template.onepage:not(#x) td.total-value { background:#e9f5f4 !important; color:#0f5257 !important; }
+html body table.close-template.mis:not(#x) th, html body table.close-template.mis:not(#x) th * { background:#f0eefb !important; color:#3a3270 !important; }
+html body table.close-template.mis:not(#x) th.group-head, html body table.close-template.mis:not(#x) th.main-head[colspan] { background:#e3e0f6 !important; color:#3a3270 !important; }
+html body table.close-template.mis:not(#x) td.total-label, html body table.close-template.mis:not(#x) td.total-value { background:#f0eefb !important; color:#3a3270 !important; }
+html body table.close-template.receiving:not(#x) th, html body table.close-template.receiving:not(#x) th * { background:#e9f1fc !important; color:#1f3a66 !important; }
+html body table.close-template.receiving:not(#x) th.group-head, html body table.close-template.receiving:not(#x) th.main-head[colspan] { background:#d8e6f8 !important; color:#1f3a66 !important; }
+html body table.close-template.receiving:not(#x) td.total-label, html body table.close-template.receiving:not(#x) td.total-value { background:#e9f1fc !important; color:#1f3a66 !important; }
+html body table.close-template.pma:not(#x) th, html body table.close-template.pma:not(#x) th * { background:#fbedf2 !important; color:#6e2346 !important; }
+html body table.close-template.pma:not(#x) th.group-head, html body table.close-template.pma:not(#x) th.main-head[colspan] { background:#f5dde7 !important; color:#6e2346 !important; }
+html body table.close-template.pma:not(#x) td.total-label, html body table.close-template.pma:not(#x) td.total-value { background:#fbedf2 !important; color:#6e2346 !important; }
+html body table.close-sum:not(#x) th { background:#dce3f3 !important; color:#2a3560 !important; }
+html body .close-progress-fill:not(#x) { background:#8fa6d6 !important; }
+html body [data-testid="stMain"]:not(#x) .st-key-close_job_check_card button { background:#dce3f3 !important; }
+html body [data-testid="stMain"]:not(#x) .st-key-close_job_check_card button * { color:#2a3560 !important; -webkit-text-fill-color:#2a3560 !important; }
+
+html body [data-testid="stSidebar"] .st-key-sys_tiles button p { filter:grayscale(1); }
+html body [data-testid="stSidebar"] [data-testid="stExpander"], html body [data-testid="stSidebar"] [data-testid="stExpander"] summary { border-color:#fff !important; box-shadow:none !important; outline:0 !important; }
+html body [data-testid="stApp"] [data-testid="stForm"] { background:rgba(255,255,255,.62) !important; border:1px solid #fff !important; border-radius:26px !important; box-shadow:0 12px 34px rgba(40,45,90,.09) !important; }
+html body [data-testid="stApp"] [data-testid="stForm"] [data-testid="stFormSubmitButton"] button { background:#111218 !important; border:0 !important; border-radius:40px !important; box-shadow:none !important; }
+html body [data-testid="stApp"] [data-testid="stForm"] [data-testid="stFormSubmitButton"] button * { color:#fff !important; -webkit-text-fill-color:#fff !important; }
+html body .login-logo { background:#111218 !important; box-shadow:none !important; }
+</style>"""
+
+
+def _apply_glass_theme():
+    st.markdown(GLASS_APP_CSS, unsafe_allow_html=True)
+
+
 def require_login():
     """แสดงหน้า Login จนกว่าจะเข้าสู่ระบบสำเร็จ แล้วคืนชื่อผู้ใช้ที่ล็อกอินอยู่"""
     users = load_users()
@@ -1683,6 +1779,7 @@ def require_login():
             _time.sleep(1)  # ชะลอการเดารหัสผ่าน
             st.error("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง")
     write_remember_cookie()
+    _apply_glass_theme()
     st.stop()
 
 
@@ -1854,12 +1951,14 @@ def _load_browser_memory():
     if reply is None:
         st.info("กำลังโหลดตัวเลขที่จำไว้…")
         if not st.button("ข้าม (ไม่โหลดจากเบราว์เซอร์)"):
+            _apply_glass_theme()
             st.stop()
     else:
         try:
             added = _merge_browser_copy(reply.get("text") or "")
         except OSError as exc:
             st.error(f"โหลดตัวเลขที่จำไว้ไม่สำเร็จ: {exc}")
+            _apply_glass_theme()
             st.stop()
         if added:
             st.toast(f"เติมข้อมูลที่จำไว้กลับมา {added} รายการ")
@@ -6017,6 +6116,357 @@ def _sync_page(page_id, files, date_slot):
     return chosen_date, warnings
 
 
+# =========================================================================
+# แดชบอร์ดการ์ดกระจก (หน้า Morning / Night) · วาดเป็น HTML ใน iframe แยกจากธีมเดิม
+# =========================================================================
+CARD_CSS = """
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'IBM Plex Sans Thai',sans-serif;color:#111218;background:transparent;overflow:hidden}
+#d{width:2272px;padding:30px;border-radius:56px;border:2px solid #fff;transform-origin:0 0;
+ background:radial-gradient(900px 600px at 45% 8%,var(--glow),transparent 70%),linear-gradient(150deg,#e6eaf8,#f5f2f7 45%,#e4dcf0 85%,#e2eafb)}
+#d.pm{background:radial-gradient(900px 600px at 45% 8%,var(--glow),transparent 70%),linear-gradient(150deg,#dde9f8,#eef4fb 45%,#d3e3f3 80%,#d9eef4)}
+.ico{width:66px;height:66px;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none;box-shadow:0 4px 12px rgba(40,45,90,.1);color:#111218}
+.ttl{display:flex;align-items:center;gap:20px;font-size:30px;color:#3d4050;font-weight:600}
+.head{display:flex;align-items:baseline;gap:22px;padding:6px 0 30px}
+.head h1{font-size:46px}.head span{font-size:25px;color:#6c6e7a}
+.grid{display:grid;gap:26px;margin-bottom:26px}
+.c{background:rgba(255,255,255,.55);border:2px solid #fff;border-radius:38px;padding:36px;box-shadow:0 12px 34px rgba(40,45,90,.09);min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:27px;color:#555866}
+.chip{border-radius:40px;padding:7px 20px;font-size:23px;font-weight:600;white-space:nowrap;background:#ecedf3;color:#222}
+.g{background:#dcf2e4;color:#17663a}.r{background:#fbe0dc;color:#a52316}.w{background:#fff;color:#111}
+.big{font-size:96px;font-weight:700;line-height:1.15}.num{font-size:64px;font-weight:700;line-height:1.1}
+.unit{font-size:27px;color:#555866;margin-left:8px;font-weight:400}.mut{font-size:23px;color:#777a86}
+h2{font-size:31px}
+.spread{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.hero{color:#fff;border:0}.hero .top,.hero .unit,.hero .mut{color:#fff}
+.navy{background:linear-gradient(150deg,#343b4d,#4b5874)}.wine{background:linear-gradient(150deg,#7a4a55,#99636d)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:28px 0}
+.two div{background:rgba(255,255,255,.16);border-radius:24px;padding:20px 28px;font-size:24px}.two b{display:block;font-size:50px}
+.two.light div{background:rgba(255,255,255,.75)}
+.file{display:flex;align-items:center;gap:24px;border-radius:26px;padding:22px 30px;margin-top:20px;background:rgba(255,255,255,.65);font-size:27px}
+.file.first{background:#111218;color:#fff}.file div{flex:1}.file small{display:block;font-size:22px;opacity:.65}
+.bars{display:flex;align-items:flex-end;gap:14px;height:100%}
+.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;min-width:0;font-size:22px;color:#666}
+.col i{display:block;width:100%;max-width:62px;border-radius:14px 14px 5px 5px;background:linear-gradient(#98989e,#dddde3)}
+.col:last-child i{background:#111218}.col:last-child{font-weight:700;color:#111}
+.col em{font-style:normal;font-size:20px;white-space:nowrap}
+.hero .col i{background:rgba(255,255,255,.34)}.hero .col:last-child i{background:#fff}.hero .col,.hero .col:last-child{color:#fff}
+.track{height:16px;border-radius:9px;background:rgba(255,255,255,.85);overflow:hidden;flex:1;box-shadow:inset 0 0 0 1px #e3e3ea}
+.track i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#111218,#666977)}
+.row{margin-top:32px;font-size:27px;font-weight:600}.row .spread{margin-bottom:10px}
+.line{display:flex;align-items:center;gap:20px;font-size:21px;font-weight:400;color:#777a86}
+.tile{background:rgba(255,255,255,.75);border-radius:28px;padding:26px 30px;margin-top:22px}
+.stats{display:flex;margin:24px 0}.stats div{flex:1;border-left:2px solid #ddd;padding-left:22px;font-size:23px;color:#777a86}
+.stats b{display:block;font-size:40px;color:#111218}
+.tabs{display:flex;background:#fff;border-radius:40px;padding:5px}
+.tabs button{border:0;background:none;font:600 23px 'IBM Plex Sans Thai',sans-serif;padding:11px 28px;border-radius:30px;cursor:pointer}
+.tabs button.on{background:#111218;color:#fff}
+.mini{width:130px;flex:none}.mini .bars{gap:4px}.mini i{border-radius:4px!important}
+.empty{display:flex;align-items:center;justify-content:center;height:100%;font-size:24px;color:#888}
+svg{display:block;overflow:visible}
+@media(max-width:800px){#d{width:760px}.grid{grid-template-columns:1fr!important}.grid>*{grid-column:auto!important;grid-row:auto!important}.head{flex-wrap:wrap}}
+"""
+
+CARD_JS = """
+function fit(){var d=document.getElementById('d'),w=document.documentElement.clientWidth,s=w/(w<=800?760:2272);if(!w)return;
+d.style.transform='scale('+s+')';var h=Math.ceil(d.offsetHeight*s)+4;
+try{var f=window.frameElement;f.style.height=h+'px';f.height=h}catch(e){}}
+function tab(b,id){var c=b.closest('.c');c.querySelectorAll('.tabs button').forEach(function(x){x.classList.toggle('on',x===b)});
+c.querySelectorAll('[data-view]').forEach(function(x){x.style.display=x.dataset.view===id?'block':'none'});fit()}
+window.addEventListener('resize',fit);window.addEventListener('load',fit);fit();
+if(document.fonts)document.fonts.ready.then(fit);
+"""
+
+
+def _n(value):
+    return _format_quantity(value or 0)
+
+
+def _ratio(value, base):
+    return (value / base * 100) if base else 0
+
+
+def _day_record(page, day):
+    """ยอดที่บันทึกไว้ของวันนั้น · ไม่มีข้อมูล (หรือเป็นศูนย์ทั้งหมด) คืน None"""
+    record = _get_report_record(day.strftime("%Y-%m-%d"), page=page)
+    fields = MORNING_DEFAULTS if page == "morning" else REPORT_DEFAULTS
+    if not record or not any(record.get(f) for f in fields):
+        return None
+    return record
+
+
+def _series(page, end, values_of, days=12):
+    out = []
+    for back in range(days - 1, -1, -1):
+        day = end - timedelta(days=back)
+        record = _day_record(page, day)
+        out.append((day, None if record is None else values_of(record)))
+    return out
+
+
+def _delta_chip(series, css="g", neutral=False):
+    today, before = series[-1][1], series[-2][1]
+    if today is None or not before:
+        return ""
+    change = (today - before) / before * 100
+    tone = css if neutral else ("g" if change >= 0 else "r")
+    return f'<span class="chip {tone}">{change:+.1f}% จากเมื่อวาน</span>'
+
+
+def _bars(series, height, labels=True, numbers=False):
+    top = max([v for _, v in series if v] or [1])
+    cols = []
+    for day, value in series:
+        h = 0 if not value else max(3, value / top * (78 if numbers else 88))
+        number = f"<em>{_n(value)}</em>" if numbers and value is not None else ""
+        label = f"<span>{day:%d/%m}</span>" if labels else ""
+        cols.append(f'<div class="col" title="{day:%d/%m/%Y}: {"ไม่มีข้อมูล" if value is None else _n(value)}">'
+                    f'{number}<i style="height:{h:.1f}%"></i>{label}</div>')
+    return f'<div style="height:{height}px"><div class="bars">{"".join(cols)}</div></div>'
+
+
+def _spark(series, width=300, height=90):
+    values = [v for _, v in series if v is not None]
+    if not values:
+        return ""
+    low, high = min(values), max(values)
+    points = [
+        (i * width / max(1, len(values) - 1),
+         height - 8 - ((v - low) / (high - low) if high > low else 0) * (height - 16))
+        for i, v in enumerate(values)
+    ]
+    path = " ".join(f"{x:.0f},{y:.0f}" for x, y in points)
+    x, y = points[-1]
+    return (f'<svg width="{width}" height="{height}"><polyline points="{path}" fill="none" stroke="#777a86" '
+            f'stroke-width="4"/><circle cx="{x:.0f}" cy="{y:.0f}" r="8" fill="#111218"/></svg>')
+
+
+def _daily_card(page, end, values_of, span):
+    """การ์ด Complete รายวัน: สลับ 12 วันล่าสุด / รอบ 10 วันปัจจุบัน"""
+    twelve = _series(page, end, values_of)
+    offset = timedelta(days=1 if page == "morning" else 0)
+    first = date.fromisoformat(_period(_job_date(page, end.strftime("%Y-%m-%d")))[0]) + offset
+    cycle = _series(page, end, values_of, (end - first).days + 1)
+
+    def view(key, series, shown):
+        known = [(d, v) for d, v in series if v is not None]
+        if known:
+            total = sum(v for _, v in known)
+            peak_day, peak = max(known, key=lambda x: x[1])
+            body = (f'<div class="stats"><div>สะสม {len(known)} วันที่มีข้อมูล<b>{_n(total)}</b></div>'
+                    f'<div>เฉลี่ยต่อวัน<b>{_n(round(total / len(known)))}</b></div>'
+                    f'<div>สูงสุด<b>{peak_day:%d/%m} · {_n(peak)}</b></div></div>'
+                    + _bars(series, 360, numbers=True))
+        else:
+            body = '<div style="height:470px"><div class="empty">ยังไม่มีข้อมูลที่บันทึกไว้</div></div>'
+        return f'<div data-view="{key}" style="display:{"block" if shown else "none"}">{body}</div>'
+
+    return (f'<div class="c" style="grid-column:span {span}"><div class="spread" style="align-items:center">'
+            '<div><h2>Complete รายวัน</h2><div class="mut">วันที่ไม่มีข้อมูลจะเว้นว่าง</div></div>'
+            '<div class="tabs"><button class="on" onclick="tab(this,\'d12\')">12 วัน</button>'
+            '<button onclick="tab(this,\'d10\')">รอบ 10 วัน</button></div></div>'
+            + view("d12", twelve, True) + view("d10", cycle, False) + '</div>')
+
+
+_ICONS = {
+    "in": '<path d="M12 3 20 7v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',
+    "warn": '<path d="M12 4 21 20H3z"/><path d="M12 10v4M12 17h.01"/>',
+    "check": '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+}
+
+
+def _icon(name):
+    return ('<span class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+            f'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{_ICONS[name]}</svg></span>')
+
+
+def _lollipop(series, width=820, height=210):
+    """กราฟเส้นจุดรายวัน: ป้ายดำคือวันที่เลือก ป้ายขาวคือค่าต่ำสุด"""
+    known = [(i, v) for i, (_, v) in enumerate(series) if v is not None]
+    step = (width - 40) / (len(series) - 1)
+    base = height - 34
+    parts = [f'<text x="{20 + i * step:.0f}" y="{height}" text-anchor="middle" font-size="19" fill="#777a86">{d:%d/%m}</text>'
+             for i, (d, _) in enumerate(series)]
+    if known:
+        low = min(v for _, v in known)
+        high = max(v for _, v in known)
+        low_index = min(known, key=lambda x: x[1])[0]
+        for i, v in known:
+            x = 20 + i * step
+            y = base - 60 - ((v - low) / (high - low) if high > low else 0.5) * 60
+            last = i == len(series) - 1
+            parts.append(f'<line x1="{x:.0f}" y1="{y:.0f}" x2="{x:.0f}" y2="{base}" stroke="#c9c9d2" stroke-width="3"/>'
+                         f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{11 if last else 6}" fill="#111218" stroke="#fff" stroke-width="{4 if last else 0}"/>')
+            if last or (i == low_index and high > low):
+                label = f"{_n(v)}{' วันที่เลือก' if last else ' ต่ำสุด'}"
+                cx = min(max(x, 100), width - 100)
+                parts.append(f'<rect x="{cx - 100:.0f}" y="{y - 56:.0f}" width="200" height="38" rx="19" fill="{"#111218" if last else "#fff"}"/>'
+                             f'<text x="{cx:.0f}" y="{y - 30:.0f}" text-anchor="middle" font-size="20" font-weight="600" fill="{"#fff" if last else "#111218"}">{label}</text>')
+    return f'<svg viewBox="0 0 {width} {height}" width="100%">{"".join(parts)}</svg>'
+
+
+def _main_card(icon, title, value, note, pairs, series, chip):
+    boxes = "".join(f"<div>{label}<b>{number if isinstance(number, str) else _n(number)}</b></div>" for label, number in pairs)
+    return ('<div class="c" style="display:flex;flex-direction:column">'
+            f'<div class="top"><div class="ttl">{_icon(icon)}{title}</div>{chip}</div>'
+            f'<div><span class="big" style="font-size:130px">{_n(value)}</span><span class="unit">Pallets</span></div>'
+            f'<div class="mut">{note}</div><div class="two light">{boxes}</div>'
+            f'<div style="margin-top:auto">{_lollipop(series)}</div></div>')
+
+
+def _files_card(day, items, style=""):
+    rows = []
+    for i, (name, note, upload) in enumerate(items):
+        state = "นำเข้าแล้ว" if upload is not None else "ยังไม่เลือกไฟล์"
+        first = " first" if i == 0 and upload is not None else ""
+        chip = "w" if first else ("g" if upload is not None else "")
+        rows.append(f'<div class="file{first}"><div><b>{name}</b><small>{note}</small></div>'
+                    f'<span class="chip {chip}">{state}</span></div>')
+    return (f'<div class="c" style="{style}"><div class="spread"><h2>ไฟล์วันนี้ <span class="mut">{day:%d/%m}</span></h2>'
+            f'</div>{"".join(rows)}</div>')
+
+
+def _progress(label, value, share, sub=""):
+    return (f'<div class="row"><div class="spread"><div>{label}<div class="mut">{sub}</div></div><b>{_n(value)}</b></div>'
+            f'<div class="line"><div class="track"><i style="width:{min(share, 100):.1f}%"></i></div>'
+            f'<span>{share:.0f}%</span></div></div>')
+
+
+def _show_cards(greeting, window, body, glow):
+    st.markdown(
+        "<style>html body div[data-testid='stApp']{background:" + ("#fbf5f3" if "เช้า" in greeting else "#e8f1fb") + " !important}"
+        "html body [data-testid='stMainBlockContainer']{max-width:100% !important}"
+        "html body [data-testid='stElementContainer']:has(> iframe){height:auto !important;flex:0 0 auto !important}</style>",
+        unsafe_allow_html=True,
+    )
+    components.html(
+        f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CARD_CSS}</style></head><body>'
+        f'<div id="d" class="{"am" if "เช้า" in greeting else "pm"}" style="--glow:{glow}"><div class="head"><h1>{greeting}</h1><span>{window}</span></div>{body}</div>'
+        f'<script>{CARD_JS}</script></body></html>',
+        height=1100,
+        scrolling=False,
+    )
+
+
+def _render_morning_cards(day, v, files):
+    complete = v["complete_night"] + v["complete_morning"] + v["extra_work"]
+    missing = v["sup_night_missing"] + v["sup_morning_missing"]
+    remaining = v["recv_start"] + v["in_transit"] + missing
+
+    def done(r):
+        return sum(r.get(f, 0) for f in ("complete_night", "complete_morning", "extra_work"))
+
+    def received_of(r):
+        return r.get("night_received", 0) + r.get("morning_received", 0)
+
+    def remaining_of(r):
+        return sum(r.get(f, 0) for f in ("recv_start", "in_transit", "sup_night_missing", "sup_morning_missing"))
+
+    trend = _series("morning", day, done)
+    received = v["night_received"] + v["morning_received"]
+    got_series = _series("morning", day, received_of)
+    left_series = _series("morning", day, remaining_of)
+
+    files_card = _files_card(day, [
+        ("RP01", "ยอดประมาณการและงานรับ", files["rp01_1610"]),
+        ("RP42", "สถานะ ASN", files["rp42"]),
+        ("RP03", "งานนอกรอบ", files["rp03"]),
+    ])
+    top = (
+        _main_card("in", "ยอดรับ", received,
+                   f'ประมาณการรับ {_n(v["inv_all"])} Pallets · ตามไฟล์ RP01',
+                   [("กะดึก 17.00-05.00", v["night_received"]), ("กะเช้า 05.00-17.00", v["morning_received"])],
+                   got_series, _delta_chip(got_series))
+        + _main_card("warn", "ยังไม่ได้รับ", remaining,
+                     f'Supplier ค้างรับ {_n(missing)} Pallets · {_ratio(missing, v["inv_all"]):.2f}% ของประมาณการ',
+                     [("กำลังลงสินค้า", v["recv_start"]), ("InTransit Check-in แล้ว", v["in_transit"]),
+                      ("Supplier กะดึก", v["sup_night_missing"]), ("Supplier กะเช้า", v["sup_morning_missing"])],
+                     left_series, _delta_chip(left_series, "r", True))
+        + files_card
+    )
+    share = _ratio(complete, v["inv_all"])
+    complete_card = (
+        f'<div class="c"><div class="top"><span>งาน Complete รวม</span>{_delta_chip(trend)}</div>'
+        f'<div><span class="big">{_n(complete)}</span><span class="unit">Pallets</span></div>'
+        f'<div class="line"><div class="track"><i style="width:{min(share, 100):.1f}%"></i></div>'
+        f'<span>{share:.2f}% ของประมาณการ</span></div>'
+        + _progress("กะดึก", v["complete_night"], _ratio(v["complete_night"], complete), "17.00-05.00")
+        + _progress("กะเช้า", v["complete_morning"], _ratio(v["complete_morning"], complete), "05.00-17.00")
+        + _progress("นอกรอบ (RP03)", v["extra_work"], _ratio(v["extra_work"], complete), "Schedule Date อื่น")
+        + '</div>'
+    )
+    body = (
+        f'<div class="grid" style="grid-template-columns:1fr 1fr .68fr">{top}</div>'
+        f'<div class="grid" style="grid-template-columns:1.9fr 1fr">{_daily_card("morning", day, done, 1)}'
+        f'{complete_card}</div>'
+    )
+    _show_cards("สวัสดีตอนเช้า, DCSB", "Window Time 00.00-23.59 น.", body, "#f7d9c4")
+
+
+def _render_night_cards(day, v, files):
+    total, inv = v["hist_total_recv"], v["hist_inv"]
+    not_received = v["hist_not_po"] + v["hist_not_billed"]
+    extra = v["hist_extra"]
+    regular = max(0, v["hist_complete"] - extra)
+    complete = regular + extra
+
+    received = _series("history", day, lambda r: r.get("hist_total_recv", 0))
+    missed = _series("history", day, lambda r: r.get("hist_not_po", 0) + r.get("hist_not_billed", 0))
+    delayed = _series("history", day, lambda r: r.get("hist_delayed", 0))
+
+    def done(r):
+        return max(r.get("hist_complete", 0), r.get("hist_extra", 0) or 0)
+
+    top = (
+        _main_card("in", "ยอดรับทั้งหมด", total, "ตามไฟล์ RP01",
+                   [("ประมาณการรับ (Inventory)", inv), ("รับได้ต่อประมาณการ", f"{_ratio(total, inv):.2f}%")],
+                   received, _delta_chip(received))
+        + _main_card("warn", "ยอดไม่ได้รับ", not_received, f"{_ratio(not_received, total):.2f}% ของยอดรับ",
+                     [("ยังไม่ยื่นบิล", v["hist_not_billed"]), ("Reject / ส่งไม่ครบ PO", v["hist_not_po"])],
+                     missed, _delta_chip(missed, "r", True))
+        + _files_card(day, [
+            ("RP01 16.10", "ยอดประมาณการและงานรับ", files["rp01_1610"]),
+            ("RP01 22.00", "ยอดรอบค่ำ", files["rp01_2200"]),
+            ("RP03", "งาน Complete", files["rp03"]),
+        ])
+    )
+    source = (
+        '<div class="c"><h2>ที่มายอด Complete</h2>'
+        + _progress("Complete ปกติ", regular, _ratio(regular, complete), "หักงานนอกรอบแล้ว")
+        + _progress("นอกรอบ", extra, _ratio(extra, complete), "ส่วนย่อยของ RP03")
+        + f'<div class="tile" style="margin-top:80px"><div class="spread" style="font-size:27px;margin-bottom:14px">'
+          f'<b>Complete เทียบงานรับ</b><b>{_ratio(complete, total):.2f}%</b></div><div class="line"><div class="track">'
+          f'<i style="width:{min(_ratio(complete, total), 100):.1f}%"></i></div></div></div></div>'
+    )
+    billed, rejected = v["hist_not_billed"], v["hist_not_po"]
+    share = _ratio(billed, not_received)
+    ring = ('<circle cx="150" cy="150" r="115" fill="none" stroke="#dfe1ea" stroke-width="44"/>' if not not_received else
+            '<circle cx="150" cy="150" r="115" fill="none" stroke="#9a9ca8" stroke-width="44"/>'
+            '<circle cx="150" cy="150" r="115" fill="none" stroke="#111218" stroke-width="44" pathLength="100" '
+            f'stroke-dasharray="{share:.2f} 100" transform="rotate(-90 150 150)"/>')
+
+    def legend(color, label, value):
+        return (f'<div class="spread" style="align-items:center;margin-top:16px;font-size:25px"><span>'
+                f'<i style="display:inline-block;width:18px;height:18px;border-radius:50%;background:{color};margin-right:12px"></i>{label}</span>'
+                f'<b>{_n(value)} · {_ratio(value, not_received):.0f}%</b></div>')
+
+    later = (
+        '<div class="c"><h2>สัดส่วนยอดไม่ได้รับ</h2>'
+        f'<svg viewBox="0 0 300 300" width="300" height="300" style="margin:22px auto 6px">{ring}'
+        f'<text x="150" y="160" text-anchor="middle" font-size="62" font-weight="700" fill="#111218">{_n(not_received)}</text>'
+        '<text x="150" y="196" text-anchor="middle" font-size="22" fill="#777a86">Pallets</text></svg>'
+        + legend("#111218", "ยังไม่ยื่นบิล", billed) + legend("#9a9ca8", "Reject / ไม่ครบ PO", rejected)
+        + f'<div class="tile spread" style="align-items:center;font-size:25px"><span>เลื่อนส่ง (แยกยอด)</span><b>{_n(v["hist_delayed"])}</b></div></div>'
+    )
+    body = (
+        f'<div class="grid" style="grid-template-columns:1fr 1fr .68fr">{top}</div>'
+        f'<div class="grid" style="grid-template-columns:1.72fr 1.16fr 1fr">{_daily_card("history", day, done, 1)}'
+        f'{source}{later}</div>'
+    )
+    _show_cards("สวัสดีตอนดึก, DCSB", "งานรับและงานค้างส่ง 00.00-22.00 น.", body, "#c3dcfb")
+
+
 def _chip_row(files, page_id):
     chips = [
         ("RP01 16.10", files["rp01_1610"]), ("RP01 22.00", files["rp01_2200"]),
@@ -6572,10 +7022,11 @@ uploaded_rp03 = _active_uploads["rp03"]
 uploaded_rp42 = _active_uploads["rp42"]
 if sheet_selection != NAV[3]:
     _render_page_tools({NAV[0]: "night", NAV[1]: "morning", NAV[2]: "close"}[sheet_selection], page_date)
-    st.markdown(
-        _hero_html(sheet_selection, page_date.strftime("%d/%m/%Y")),
-        unsafe_allow_html=True,
-    )
+    if sheet_selection == NAV[2]:
+        st.markdown(
+            _hero_html(sheet_selection, page_date.strftime("%d/%m/%Y")),
+            unsafe_allow_html=True,
+        )
     for warning in report_date_warnings:
         st.warning(warning)
 
@@ -6603,25 +7054,10 @@ elif sheet_selection == NAV[1]:
     st.session_state["total_remaining"] = total_remaining
     pct_remaining = ((sup_night_missing + sup_morning_missing) / inv_all * 100) if inv_all > 0 else 0
 
-    st.markdown(
-        f"""
-    <div class="focus-grid">
-        <div class="focus-card status-complete">
-        <div class="focus-label">📦 ยอดงาน Complete รวมทั้งหมด</div>
-            <div class="focus-value">{complete_all:,} <span>Pallets</span></div>
-            <div class="focus-unit">รวมกะดึก + กะเช้า + งานนอกรอบ</div>
-        </div>
-        <div class="focus-card alert">
-            <div class="focus-label">🚨 Supplier ที่ยังไม่ Check-in</div>
-            <div class="focus-value">{total_remaining:,} <span>Pallets</span></div>
-            <div class="focus-unit">แยกช่วงเวลาไว้ในตารางสรุปด้านล่าง</div>
-        </div>
-    </div>
-    """,
-        unsafe_allow_html=True,
+    _render_morning_cards(
+        morning_date, {f: st.session_state.get(f, 0) for f in MORNING_DEFAULTS}, _active_uploads
     )
 
-    st.markdown('<div class="section-title">ตารางสรุปรายงาน</div>', unsafe_allow_html=True)
     report_values = [
         ("group", "ภาพรวมยอดประมาณการและงานรับ"),
         ("ยอดงานประมาณการรับทั้งหมด", f"{inv_all:,}", False),
@@ -6640,46 +7076,19 @@ elif sheet_selection == NAV[1]:
         ("งานรับคงเหลือทั้งหมด\nSupplier ที่ยังไม่มาส่งกะเช้า (05.00-17.00)", f"{sup_morning_missing:,}", False),
         ("(%) Supplier ค้างรับรวม", f"{pct_remaining:.2f}%", True),
     ]
-    st.markdown(
-        report_table(
-            "รายงานการรับสินค้าประจำวันที่",
-            morning_date.strftime("%d/%m/%Y"),
-            "(ตาม Window Time 00.00-23.59 น.)",
-            report_values,
-            6,
-            compact=True,
-            accent_colors=["#83c89d", "#8eb7df", "#aa94d0", "#f1bd69", "#e789a9", "#efd479", "#e99c82"],
-        ),
-        unsafe_allow_html=True,
-    )
-
-    st.markdown('<div class="section-title">กราฟสรุปภาพรวม</div>', unsafe_allow_html=True)
-    c1, c2 = st.columns([1.35, 1], gap="small")
-    with c1:
-        with st.container(key="card_radial_1"):
-            chart_card_title("ประมาณการรับเทียบยอดงาน Complete", "เปรียบเทียบยอดรวม ไม่แยกกะ · Complete รวมงานนอกรอบ")
-            st.plotly_chart(
-                metric_bar_3d_chart(
-                    ["ประมาณการรับทั้งหมด", "งาน Complete รวม"],
-                    [inv_all, complete_all],
-                    palette=["#8b9399", "#45d894"],
-                    reference=inv_all,
-                    height=250,
-                ),
-                use_container_width=True,
-            )
-    with c2:
-        with st.container(key="card_radial_2"):
-            chart_card_title("สรุปงานรับคงเหลือทั้งหมด", "หน่วย Pallets แยกตามสถานะ")
-            st.plotly_chart(
-                metric_bar_3d_chart(
-                    ["กำลังลงสินค้า", "InTransit (Check-in แล้ว)", "Supplier กะดึก", "Supplier กะเช้า"],
-                    [recv_start, in_transit, sup_night_missing, sup_morning_missing],
-                    palette=["#e4a62e", "#5d9bcb", "#e63e2d", "#fa7a27"],
-                    height=240,
-                ),
-                use_container_width=True,
-            )
+    with st.expander("📄 ตารางสรุปรายงาน", expanded=False):
+        st.markdown(
+            report_table(
+                "รายงานการรับสินค้าประจำวันที่",
+                morning_date.strftime("%d/%m/%Y"),
+                "(ตาม Window Time 00.00-23.59 น.)",
+                report_values,
+                6,
+                compact=True,
+                accent_colors=["#83c89d", "#8eb7df", "#aa94d0", "#f1bd69", "#e789a9", "#efd479", "#e99c82"],
+            ),
+            unsafe_allow_html=True,
+        )
 
     with st.expander("✏️ ปรับปรุงข้อมูลรายงานประจำวัน", expanded=False):
         col_a, col_b, col_c = st.columns(3, gap="small")
@@ -6830,27 +7239,12 @@ elif sheet_selection == NAV[0]:
             unsafe_allow_html=True,
         )
 
-        st.markdown(
-            f"""
-            <div class="focus-grid">
-                <div class="focus-card status-complete">
-                    <div class="focus-label">📦 งาน Complete รวมทั้งหมด</div>
-                    <div class="focus-value">{hist_complete_all_label} <span>Pallets</span></div>
-                    <div class="focus-unit">ยอด Complete ปกติ + งานนอกรอบ จาก RP03</div>
-                </div>
-                <div class="focus-card alert">
-                    <div class="focus-label">🌙 งานไม่ได้รับทั้งหมด</div>
-                    <div class="focus-value"><span class="focus-number">{hist_not_recv:,}</span> <span>Pallets</span></div>
-                    <div class="focus-unit">รวม Reject / ส่งไม่ครบ PO และยังไม่ยื่นบิล</div>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+        _render_night_cards(
+            hist_date,
+            {f: st.session_state.get(f, 0) or 0 for f in REPORT_DEFAULTS},
+            _active_uploads,
         )
 
-        st.markdown(
-            '<div class="section-title">ตารางสรุปรายงาน</div>', unsafe_allow_html=True
-        )
         hist_report_values = [
             ("group", "ภาพรวมยอดประมาณการและงานรับ"),
             ("ประมาณการรับ (Inventory)", f"{hist_inv:,}", False),
@@ -6866,51 +7260,18 @@ elif sheet_selection == NAV[0]:
             ("ยังไม่ยื่นบิล", f"{hist_not_billed:,}", False),
             ("งานไม่ได้รับทั้งหมด", f"{hist_not_recv:,}", True),
         ]
-        st.markdown(
-            report_table(
-                "สรุปงานรับและงานค้างส่ง ประจำวันที่",
-                hist_date.strftime("%d/%m/%Y"),
-                "(00.00-22.00 น.)",
-                hist_report_values,
-                6,
-                compact=True,
-            ),
-            unsafe_allow_html=True,
-        )
-
-        st.markdown('<div class="section-title">กราฟสรุปภาพรวม</div>', unsafe_allow_html=True)
-        col_chart1, col_chart2 = st.columns([1.35, 1], gap="small")
-        with col_chart1:
-            with st.container(key="card_hist_tube"):
-                chart_card_title(
-                    "📊 เปรียบเทียบยอดรับและงาน Complete",
-                    "Complete ปกติ = RP03 Total Case Qty − งานนอกรอบ · เทียบกับ RP01 16.10",
-                )
-                st.plotly_chart(
-                    metric_bar_3d_chart(
-                        ["งานรับทั้งหมด RP01", "Complete หลังหักนอกรอบ", "งานนอกรอบ"],
-                        [hist_total_recv, hist_complete_base, hist_extra_chart],
-                        reference=hist_total_recv,
-                        height=250,
-                        palette=["#29476d", "#3d78bd", "#83a9d4"],
-                    ),
-                    use_container_width=True,
-                )
-        with col_chart2:
-            with st.container(key="card_hist_radial"):
-                chart_card_title(
-                    "🚨 งานไม่ได้รับทั้งหมด · สัดส่วน",
-                    f"เลื่อนส่ง {_format_quantity(hist_delayed)} Pallets แสดงแยกจากยอดนี้",
-                )
-                st.plotly_chart(
-                    pending_donut_chart(
-                        hist_not_billed,
-                        hist_not_po,
-                        hist_not_recv,
-                        height=250,
-                    ),
-                    use_container_width=True,
-                )
+        with st.expander("📄 ตารางสรุปรายงาน", expanded=False):
+            st.markdown(
+                report_table(
+                    "สรุปงานรับและงานค้างส่ง ประจำวันที่",
+                    hist_date.strftime("%d/%m/%Y"),
+                    "(00.00-22.00 น.)",
+                    hist_report_values,
+                    6,
+                    compact=True,
+                ),
+                unsafe_allow_html=True,
+            )
 
         with st.expander("✏️ ปรับปรุงข้อมูลสรุปงานรับและงานค้างส่ง(ย้อนหลัง)", expanded=False):
             hc1, hc2, hc3, hc4 = st.columns(4, gap="small")
@@ -6973,3 +7334,5 @@ html body [data-testid="stMain"] [class*="st-key-sl_card"] textarea { background
 """
 if sheet_selection == NAV[3]:  # ธีมกระจกใสเฉพาะหน้า Service Level
     st.markdown(f"<style>{GLASS_THEME_CSS}</style>", unsafe_allow_html=True)
+
+_apply_glass_theme()
