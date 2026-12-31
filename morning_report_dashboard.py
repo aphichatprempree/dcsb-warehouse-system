@@ -6205,10 +6205,10 @@ h2{font-size:17px}
 .mini{width:90px;flex:none}.mini .bars{gap:4px}.mini i{border-radius:4px!important}
 .empty{display:flex;align-items:center;justify-content:center;height:100%;font-size:13px;color:#888}
 svg{display:block;overflow:visible}
-.head-meta {{ display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }}
-.head .head-date {{ color:#111218 !important; font-size:22px !important; font-weight:700; letter-spacing:.01em; }}
-.head .head-period {{ color:#6c6e7a !important; font-size:13px !important; font-weight:400; }}
-.am .head .head-date {{ font-size:21px !important; }}
+.head-meta { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+.head .head-date { color:#111218 !important; font-size:22px !important; font-weight:700; letter-spacing:.01em; }
+.head .head-period { color:#6c6e7a !important; font-size:13px !important; font-weight:400; }
+.am .head .head-date { font-size:21px !important; }
 @media(max-width:800px){#d{width:760px}.grid{grid-template-columns:1fr!important}.grid>*{grid-column:auto!important;grid-row:auto!important}.head{flex-wrap:wrap}}
 /* Morning dashboard: reduce the cards further. Keep the daily Complete chart compact and left aligned on both pages. */
 .am .head {{ padding-bottom:8px; }}
