@@ -6224,8 +6224,15 @@ svg{display:block;overflow:visible}
 .am .col {{ gap:3px; font-size:10px; }}
 .am .col em {{ font-size:9px; }}
 .am .tabs button {{ font-size:11px; padding:4px 8px; }}
-.daily-card {{ width:100%; max-width:640px; justify-self:start; text-align:left; }}
+.daily-card {{ width:100%; max-width:520px; justify-self:start; text-align:left; }}
 .daily-card .stats {{ justify-content:flex-start; }}
+.am .daily-card {{ padding:12px; border-radius:16px; }}
+.am .daily-card .stats {{ margin:10px 0; }}
+.am .daily-card .stats div {{ padding-left:9px; font-size:12px; }}
+.am .daily-card .stats b {{ font-size:19px; }}
+.am .daily-card .col {{ gap:7px; font-size:11px; }}
+.am .daily-card .col em {{ font-size:11px; }}
+.am .daily-card .tabs button {{ font-size:12px; padding:6px 10px; }}
 
 """
 
