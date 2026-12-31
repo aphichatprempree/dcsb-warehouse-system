@@ -6163,7 +6163,7 @@ CARD_CSS = """
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'IBM Plex Sans Thai',sans-serif;color:#111218;background:transparent;overflow:hidden}
-#d{width:1600px;padding:18px;border-radius:28px;border:2px solid #fff;transform-origin:0 0;
+#d{width:1600px;padding:12px;border-radius:22px;border:2px solid #fff;transform-origin:0 0;
  background:radial-gradient(900px 600px at 45% 8%,var(--glow),transparent 70%),linear-gradient(150deg,#e6eaf8,#f5f2f7 45%,#e4dcf0 85%,#e2eafb)}
 #d.pm{background:radial-gradient(900px 600px at 45% 8%,var(--glow),transparent 70%),linear-gradient(150deg,#dde9f8,#eef4fb 45%,#d3e3f3 80%,#d9eef4)}
 .ico{width:34px;height:34px;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none;box-shadow:0 4px 12px rgba(40,45,90,.1);color:#111218}
@@ -6171,7 +6171,7 @@ body{font-family:'IBM Plex Sans Thai',sans-serif;color:#111218;background:transp
 .head{display:flex;align-items:baseline;gap:10px;padding:0 0 10px}
 .head h1{font-size:23px}.head span{font-size:13px;color:#6c6e7a}
 .grid{display:grid;gap:10px;margin-bottom:10px}
-.c{background:rgba(255,255,255,.55);border:1px solid #fff;border-radius:16px;padding:12px;box-shadow:0 8px 20px rgba(40,45,90,.09);min-width:0}
+.c{background:rgba(255,255,255,.55);border:1px solid #fff;border-radius:14px;padding:9px;box-shadow:0 8px 20px rgba(40,45,90,.09);min-width:0}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:#555866}
 .chip{border-radius:40px;padding:4px 11px;font-size:14px;font-weight:600;white-space:nowrap;background:#ecedf3;color:#222}
 .g{background:#dcf2e4;color:#17663a}.r{background:#fbe0dc;color:#a52316}.w{background:#fff;color:#111}
@@ -6209,39 +6209,39 @@ h2{font-size:17px}
 .tabs button.on{background:#111218;color:#fff}
 .mini{width:90px;flex:none}.mini .bars{gap:4px}.mini i{border-radius:4px!important}
 .empty{display:flex;align-items:center;justify-content:center;height:100%;font-size:13px;color:#888}
-svg{display:block;overflow:visible}
+svg{display:block;overflow:visible}.lollipop{height:100px}
 .head-meta { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
 .head .head-date { color:#111218 !important; font-size:22px !important; font-weight:700; letter-spacing:.01em; }
 .head .head-period { color:#6c6e7a !important; font-size:13px !important; font-weight:400; }
 .am .head .head-date { font-size:21px !important; }
 @media(max-width:800px){#d{width:760px}.grid{grid-template-columns:1fr!important}.grid>*{grid-column:auto!important;grid-row:auto!important}.head{flex-wrap:wrap}}
 /* Morning dashboard: reduce the cards further. Keep the daily Complete chart compact and left aligned on both pages. */
-.am .head {{ padding-bottom:8px; }}
-.am .head h1 {{ font-size:21px; }}
-.am .grid {{ gap:8px; margin-bottom:8px; }}
-.am .c {{ padding:10px; border-radius:14px; }}
-.am .big {{ font-size:34px !important; }}
-.am .unit {{ font-size:12px; }}
-.am .two {{ gap:6px; margin:7px 0; }}
-.am .two div {{ border-radius:10px; padding:6px 8px; font-size:11px; }}
-.am .two b {{ font-size:17px; }}
-.am .row {{ margin-top:8px; font-size:12px; }}
-.am .line {{ gap:6px; font-size:11px; }}
-.am .stats {{ margin:7px 0; }}
-.am .stats div {{ padding-left:6px; font-size:11px; }}
-.am .stats b {{ font-size:16px; }}
-.am .col {{ gap:3px; font-size:10px; }}
-.am .col em {{ font-size:9px; }}
-.am .tabs button {{ font-size:11px; padding:4px 8px; }}
-.daily-card {{ width:100%; max-width:520px; justify-self:start; text-align:left; }}
-.daily-card .stats {{ justify-content:flex-start; }}
-.am .daily-card {{ padding:12px; border-radius:16px; }}
-.am .daily-card .stats {{ margin:10px 0; }}
-.am .daily-card .stats div {{ padding-left:9px; font-size:12px; }}
-.am .daily-card .stats b {{ font-size:19px; }}
-.am .daily-card .col {{ gap:7px; font-size:11px; }}
-.am .daily-card .col em {{ font-size:11px; }}
-.am .daily-card .tabs button {{ font-size:12px; padding:6px 10px; }}
+.am .head { padding-bottom:8px; }
+.am .head h1 { font-size:21px; }
+.am .grid { gap:8px; margin-bottom:8px; }
+.am .c { padding:8px; border-radius:12px; }
+.am .big { font-size:34px !important; }
+.am .unit { font-size:12px; }
+.am .two { gap:6px; margin:7px 0; }
+.am .two div { border-radius:10px; padding:6px 8px; font-size:11px; }
+.am .two b { font-size:17px; }
+.am .row { margin-top:8px; font-size:12px; }
+.am .line { gap:6px; font-size:11px; }
+.am .stats { margin:7px 0; }
+.am .stats div { padding-left:6px; font-size:11px; }
+.am .stats b { font-size:16px; }
+.am .col { gap:3px; font-size:10px; }
+.am .col em { font-size:9px; }
+.am .tabs button { font-size:11px; padding:4px 8px; }
+.daily-card { width:100%; max-width:520px; justify-self:start; text-align:left; }
+.daily-card .stats { justify-content:flex-start; }
+.am .daily-card { padding:12px; border-radius:16px; }
+.am .daily-card .stats { margin:10px 0; }
+.am .daily-card .stats div { padding-left:9px; font-size:12px; }
+.am .daily-card .stats b { font-size:19px; }
+.am .daily-card .col { gap:7px; font-size:11px; }
+.am .daily-card .col em { font-size:11px; }
+.am .daily-card .tabs button { font-size:12px; padding:6px 10px; }
 
 """
 
@@ -6330,9 +6330,9 @@ def _daily_card(page, end, values_of, span):
             body = (f'<div class="stats"><div>สะสม {len(known)} วันที่มีข้อมูล<b>{_n(total)}</b></div>'
                     f'<div>เฉลี่ยต่อวัน<b>{_n(round(total / len(known)))}</b></div>'
                     f'<div>สูงสุด<b>{peak_day:%d/%m} · {_n(peak)}</b></div></div>'
-                    + _bars(series, 120, numbers=True))
+                    + _bars(series, 80, numbers=True))
         else:
-            body = '<div style="height:160px"><div class="empty">ยังไม่มีข้อมูลที่บันทึกไว้</div></div>'
+            body = '<div style="height:120px"><div class="empty">ยังไม่มีข้อมูลที่บันทึกไว้</div></div>'
         return f'<div data-view="{key}" style="display:{"block" if shown else "none"}">{body}</div>'
 
     return (f'<div class="c daily-card" style="grid-column:span {span}"><div class="spread" style="align-items:center">'
@@ -6378,7 +6378,7 @@ def _lollipop(series, width=820, height=160, color=None):
                 cx = min(max(x, 100), width - 100)
                 parts.append(f'<rect x="{cx - 75:.0f}" y="{y - 44:.0f}" width="150" height="30" rx="15" fill="{(color or "#111218") if last else "#fff"}"/>'
                              f'<text x="{cx:.0f}" y="{y - 24:.0f}" text-anchor="middle" font-size="14" font-weight="600" fill="{"#fff" if last else (color or "#111218")}">{label}</text>')
-    return f'<svg viewBox="0 0 {width} {height}" width="100%">{"".join(parts)}</svg>'
+    return f'<svg class="lollipop" viewBox="0 0 {width} {height}" width="100%">{"".join(parts)}</svg>'
 
 
 def _main_card(icon, title, value, note, pairs, series, chip, chart_color=None):
@@ -6503,8 +6503,8 @@ def _render_night_cards(day, v, files):
     billed, rejected = v["hist_not_billed"], v["hist_not_po"]
     share = _ratio(billed, not_received)
     ring = ('<circle cx="150" cy="150" r="115" fill="none" stroke="#dfe1ea" stroke-width="44"/>' if not not_received else
-            '<circle cx="150" cy="150" r="115" fill="none" stroke="#9a9ca8" stroke-width="44"/>'
-            '<circle cx="150" cy="150" r="115" fill="none" stroke="#111218" stroke-width="44" pathLength="100" '
+            '<circle cx="150" cy="150" r="115" fill="none" stroke="#e5a832" stroke-width="44"/>'
+            '<circle cx="150" cy="150" r="115" fill="none" stroke="#d94b45" stroke-width="44" pathLength="100" '
             f'stroke-dasharray="{share:.2f} 100" transform="rotate(-90 150 150)"/>')
 
     def legend(color, label, value):
@@ -6517,8 +6517,8 @@ def _render_night_cards(day, v, files):
         f'<svg viewBox="0 0 300 300" width="155" height="155" style="margin:12px auto 4px">{ring}'
         f'<text x="150" y="160" text-anchor="middle" font-size="36" font-weight="700" fill="#111218">{_n(not_received)}</text>'
         '<text x="150" y="196" text-anchor="middle" font-size="14" fill="#777a86">Pallets</text></svg>'
-        + legend("#111218", "ยังไม่ยื่นบิล", billed) + legend("#9a9ca8", "Reject / ไม่ครบ PO", rejected)
-        + f'<div class="tile spread" style="align-items:center;font-size:13px"><span>เลื่อนส่ง (แยกยอด)</span><b>{_n(v["hist_delayed"])}</b></div></div>'
+        + legend("#d94b45", "ยังไม่ยื่นบิล", billed) + legend("#e5a832", "Reject / ไม่ครบ PO", rejected)
+        + f'<div class="tile spread" style="align-items:center;font-size:13px;border-left:3px solid #3978c8"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#3978c8;margin-right:7px"></i>เลื่อนส่ง (แยกยอด)</span><b>{_n(v["hist_delayed"])}</b></div></div>'
     )
     body = (
         f'<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">{top}</div>'
