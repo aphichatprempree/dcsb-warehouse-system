@@ -6205,6 +6205,10 @@ h2{font-size:17px}
 .mini{width:90px;flex:none}.mini .bars{gap:4px}.mini i{border-radius:4px!important}
 .empty{display:flex;align-items:center;justify-content:center;height:100%;font-size:13px;color:#888}
 svg{display:block;overflow:visible}
+.head-meta {{ display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }}
+.head .head-date {{ color:#111218 !important; font-size:22px !important; font-weight:700; letter-spacing:.01em; }}
+.head .head-period {{ color:#6c6e7a !important; font-size:13px !important; font-weight:400; }}
+.am .head .head-date {{ font-size:21px !important; }}
 @media(max-width:800px){#d{width:760px}.grid{grid-template-columns:1fr!important}.grid>*{grid-column:auto!important;grid-row:auto!important}.head{flex-wrap:wrap}}
 /* Morning dashboard: reduce the cards further. Keep the daily Complete chart compact and left aligned on both pages. */
 .am .head {{ padding-bottom:8px; }}
@@ -6398,7 +6402,7 @@ def _show_cards(greeting, window, body, glow):
     )
     components.html(
         f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CARD_CSS}</style></head><body>'
-        f'<div id="d" class="{"am" if "Window Time" in window else "pm"}" style="--glow:{glow}"><div class="head"><h1>{greeting}</h1><span>{window}</span></div>{body}</div>'
+        f'<div id="d" class="{"am" if "Window Time" in window else "pm"}" style="--glow:{glow}"><div class="head"><h1>{greeting}</h1>{window}</div>{body}</div>'
         f'<script>{CARD_JS}</script></body></html>',
         height=760,
         scrolling=False,
@@ -6451,7 +6455,7 @@ def _render_morning_cards(day, v, files):
         f'<div class="grid" style="grid-template-columns:1fr 1fr">{_daily_card("morning", day, done, 1)}'
         f'{complete_card}</div>'
     )
-    _show_cards("สถานการณ์งานรับกะเช้า", f"ประจำวันที่ {day:%d/%m/%Y} · Window Time 00.00-23.59 น.", body, "#f7d9c4")
+    _show_cards("สถานการณ์งานรับกะเช้า", f'<div class="head-meta"><span class="head-date">ประจำวันที่ {day:%d/%m/%Y}</span><span class="head-period">Window Time 00.00-23.59 น.</span></div>', body, "#f7d9c4")
 
 
 def _render_night_cards(day, v, files):
@@ -6509,7 +6513,7 @@ def _render_night_cards(day, v, files):
         f'<div class="grid" style="grid-template-columns:1fr 1fr 1fr">{_daily_card("history", day, done, 1)}'
         f'{source}{later}</div>'
     )
-    _show_cards("สถานการณ์งานรับกะเช้า", f"ประจำวันที่ {day:%d/%m/%Y} · งานรับและงานค้างส่ง 00.00-22.00 น.", body, "#c3dcfb")
+    _show_cards("สถานการณ์งานรับกะเช้า", f'<div class="head-meta"><span class="head-date">ประจำวันที่ {day:%d/%m/%Y}</span><span class="head-period">งานรับและงานค้างส่ง 00.00-22.00 น.</span></div>', body, "#c3dcfb")
 
 
 def _chip_row(files, page_id):
