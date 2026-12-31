@@ -4243,7 +4243,7 @@ def _render_night_cards(day, v, files):
 
     received_card = (
         _main_card("in", "Complete + นอกรอบ", complete, "ยอดรวมจากไฟล์ RP03",
-                   [("ประมาณการรับทั้งหมด (RP01)", inv), ("Complete ต่อประมาณการ", f"{_ratio(complete, inv):.2f}%")],
+                   [("ประมาณการรับทั้งหมด (RP01)", total), ("ประมาณการรับ (Inventory)", inv)],
                    complete_series, _delta_chip(complete_series), chart_color="#5b7ea8")
     )
     missed_card = _main_card(
