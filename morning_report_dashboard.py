@@ -6206,6 +6206,27 @@ h2{font-size:17px}
 .empty{display:flex;align-items:center;justify-content:center;height:100%;font-size:13px;color:#888}
 svg{display:block;overflow:visible}
 @media(max-width:800px){#d{width:760px}.grid{grid-template-columns:1fr!important}.grid>*{grid-column:auto!important;grid-row:auto!important}.head{flex-wrap:wrap}}
+/* Morning dashboard: reduce the cards further. Keep the daily Complete chart compact and left aligned on both pages. */
+.am .head {{ padding-bottom:8px; }}
+.am .head h1 {{ font-size:21px; }}
+.am .grid {{ gap:8px; margin-bottom:8px; }}
+.am .c {{ padding:10px; border-radius:14px; }}
+.am .big {{ font-size:34px !important; }}
+.am .unit {{ font-size:12px; }}
+.am .two {{ gap:6px; margin:7px 0; }}
+.am .two div {{ border-radius:10px; padding:6px 8px; font-size:11px; }}
+.am .two b {{ font-size:17px; }}
+.am .row {{ margin-top:8px; font-size:12px; }}
+.am .line {{ gap:6px; font-size:11px; }}
+.am .stats {{ margin:7px 0; }}
+.am .stats div {{ padding-left:6px; font-size:11px; }}
+.am .stats b {{ font-size:16px; }}
+.am .col {{ gap:3px; font-size:10px; }}
+.am .col em {{ font-size:9px; }}
+.am .tabs button {{ font-size:11px; padding:4px 8px; }}
+.daily-card {{ width:100%; max-width:640px; justify-self:start; text-align:left; }}
+.daily-card .stats {{ justify-content:flex-start; }}
+
 """
 
 CARD_JS = """
@@ -6297,12 +6318,12 @@ def _daily_card(page, end, values_of, span):
             body = (f'<div class="stats"><div>สะสม {len(known)} วันที่มีข้อมูล<b>{_n(total)}</b></div>'
                     f'<div>เฉลี่ยต่อวัน<b>{_n(round(total / len(known)))}</b></div>'
                     f'<div>สูงสุด<b>{peak_day:%d/%m} · {_n(peak)}</b></div></div>'
-                    + _bars(series, 150, numbers=True))
+                    + _bars(series, 120, numbers=True))
         else:
-            body = '<div style="height:200px"><div class="empty">ยังไม่มีข้อมูลที่บันทึกไว้</div></div>'
+            body = '<div style="height:160px"><div class="empty">ยังไม่มีข้อมูลที่บันทึกไว้</div></div>'
         return f'<div data-view="{key}" style="display:{"block" if shown else "none"}">{body}</div>'
 
-    return (f'<div class="c" style="grid-column:span {span}"><div class="spread" style="align-items:center">'
+    return (f'<div class="c daily-card" style="grid-column:span {span}"><div class="spread" style="align-items:center">'
             '<div><h2>Complete รายวัน</h2><div class="mut">วันที่ไม่มีข้อมูลจะเว้นว่าง</div></div>'
             '<div class="tabs"><button class="on" onclick="tab(this,\'d12\')">12 วัน</button>'
             '<button onclick="tab(this,\'d10\')">รอบ 10 วัน</button></div></div>'
@@ -6363,14 +6384,14 @@ def _progress(label, value, share, sub=""):
 
 def _show_cards(greeting, window, body, glow):
     st.markdown(
-        "<style>html body div[data-testid='stApp']{background:" + ("#fbf5f3" if "เช้า" in greeting else "#e8f1fb") + " !important}"
+        "<style>html body div[data-testid='stApp']{background:" + ("#fbf5f3" if "Window Time" in window else "#e8f1fb") + " !important}"
         "html body [data-testid='stMainBlockContainer']{max-width:100% !important}"
         "html body [data-testid='stElementContainer']:has(> iframe){height:auto !important;flex:0 0 auto !important}</style>",
         unsafe_allow_html=True,
     )
     components.html(
         f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CARD_CSS}</style></head><body>'
-        f'<div id="d" class="{"am" if "เช้า" in greeting else "pm"}" style="--glow:{glow}"><div class="head"><h1>{greeting}</h1><span>{window}</span></div>{body}</div>'
+        f'<div id="d" class="{"am" if "Window Time" in window else "pm"}" style="--glow:{glow}"><div class="head"><h1>{greeting}</h1><span>{window}</span></div>{body}</div>'
         f'<script>{CARD_JS}</script></body></html>',
         height=760,
         scrolling=False,
@@ -6420,7 +6441,7 @@ def _render_morning_cards(day, v, files):
     )
     body = (
         f'<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">{top}</div>'
-        f'<div class="grid" style="grid-template-columns:1.65fr 1fr">{_daily_card("morning", day, done, 1)}'
+        f'<div class="grid" style="grid-template-columns:1fr 1fr">{_daily_card("morning", day, done, 1)}'
         f'{complete_card}</div>'
     )
     _show_cards("สถานการณ์งานรับกะเช้า", "Window Time 00.00-23.59 น.", body, "#f7d9c4")
@@ -6478,10 +6499,10 @@ def _render_night_cards(day, v, files):
     )
     body = (
         f'<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">{top}</div>'
-        f'<div class="grid" style="grid-template-columns:1.45fr 1fr 1fr">{_daily_card("history", day, done, 1)}'
+        f'<div class="grid" style="grid-template-columns:1fr 1fr 1fr">{_daily_card("history", day, done, 1)}'
         f'{source}{later}</div>'
     )
-    _show_cards("สถานการณ์งานรับกะดึก", "งานรับและงานค้างส่ง 00.00-22.00 น.", body, "#c3dcfb")
+    _show_cards("สถานการณ์งานรับกะเช้า", "งานรับและงานค้างส่ง 00.00-22.00 น.", body, "#c3dcfb")
 
 
 def _chip_row(files, page_id):
