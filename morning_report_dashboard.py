@@ -2447,6 +2447,8 @@ def _apply_theme():
     elif page == NAV[3]:
         parts.append(SERVICE_LEVEL_CSS)
     parts += [GLASS_APP_CSS, IMPORT_FIELD_CSS]
+    if page == NAV[0]:
+        parts.append(NIGHT_PAGE_CSS)
     st.markdown("\n".join(parts), unsafe_allow_html=True)
 
 
@@ -4196,6 +4198,34 @@ def _render_morning_cards(day, v, files):
     _show_cards("สถานการณ์งานรับกะเช้า", f'<div class="head-meta"><span class="head-date">ประจำวันที่ {day:%d/%m/%Y}</span><span class="head-period">Window Time 00.00-23.59 น.</span></div>', body, "#f7d9c4")
 
 
+# โทนฟ้าน้ำเงิน (ชุดเดียวกับปุ่มโหมดการทำงาน) ใช้เฉพาะหน้า Night
+NIGHT_CARD_CSS = """
+#d.pm{background:radial-gradient(900px 600px at 45% 8%,var(--glow),transparent 70%),linear-gradient(180deg,#ffffff,#e8f4fd 60%,#dcecfb)}
+.c{background:linear-gradient(180deg,#ffffff,#eef7fe);border:1px solid #a9d8f2;box-shadow:0 8px 18px rgba(7,89,199,.16),inset 0 2px 0 #fff}
+.tile,.two.light div:not([class]),.two.light div[class=""]{background:#fff;border:1px solid #cde8f8}
+.ttl,.top,h2,.big,.num,.stats b,.head h1,.head .head-date{color:#111218 !important}
+.big{color:#111218 !important}
+.mut,.unit,.head .head-period,.stats div,.col,.col:last-child,.line{color:#111218 !important}
+svg text[fill="#777a86"]{fill:#111218}
+.ico{background:#d6eefb;color:#111218;box-shadow:0 4px 10px rgba(7,89,199,.18)}
+.tabs{background:#e8f4fd;border:1px solid #a9d8f2}.tabs button{color:#111218}
+.tabs button.on{color:#fff;background:linear-gradient(135deg,#0759c7,#08a7e5 60%,#35d6f0);box-shadow:0 4px 10px rgba(8,167,229,.45)}
+.col i{background:linear-gradient(#9fdcf6,#d6eefb)}
+.col:last-child i{background:linear-gradient(180deg,#35d6f0,#08a7e5 40%,#0759c7)}
+.c.miss{background:linear-gradient(180deg,#fff1f0,#fffafa);border:1px solid #efb4b0;border-top:6px solid #d9645e;box-shadow:0 8px 18px rgba(185,60,55,.16),inset 0 1px 0 #fff}
+.c.miss .ico{background:#fbdedc}.c.miss .chip{background:#f8d0cd;color:#111218}
+.c.miss .two div:nth-child(1){background:#fdeceb;border:1px solid #f2c4c1;border-left:5px solid #d94b45}
+.c.miss .two div:nth-child(2){background:#fdf4e2;border:1px solid #f0d9a8;border-left:5px solid #e5a832}
+.c.clear{background:linear-gradient(180deg,#eef9f1,#fbfefc);border:1px solid #b5dfc2;border-top:6px solid #4f9a6b}
+.c.clear .ico{background:#d9f0e0}.c.clear .chip{background:#cdebd6;color:#111218}
+.track{background:#e8f4fd;box-shadow:inset 0 0 0 1px #cde8f8}
+.track i{background:linear-gradient(90deg,#0759c7,#08a7e5 60%,#35d6f0)}
+"""
+
+# พื้นหลังรอบการ์ดของหน้า Night
+NIGHT_PAGE_CSS = "<style>html body { --a:#ffffff; --b:#e8f4fd; --c:#dcecfb; }</style>"
+
+
 def _render_night_cards(day, v, files):
     total, inv = v["hist_total_recv"], v["hist_inv"]
     not_received = v["hist_not_po"] + v["hist_not_billed"]
@@ -4210,14 +4240,19 @@ def _render_night_cards(day, v, files):
     def done(r):
         return max(r.get("hist_complete", 0), r.get("hist_extra", 0) or 0)
 
-    top = (
+    received_card = (
         _main_card("in", "ยอดรับทั้งหมด", total, "ตามไฟล์ RP01",
                    [("ประมาณการรับ (Inventory)", inv), ("รับได้ต่อประมาณการ", f"{_ratio(total, inv):.2f}%")],
-                   received, _delta_chip(received))
-        + _main_card("warn", "ยอดไม่ได้รับ", not_received, f"{_ratio(not_received, total):.2f}% ของยอดรับ",
-                     [("ยังไม่ยื่นบิล", v["hist_not_billed"]), ("Reject / ส่งไม่ครบ PO", v["hist_not_po"])],
-                     missed, _delta_chip(missed, "r", True), chart_color="#d94b45")
+                   received, _delta_chip(received), chart_color="#5b7ea8")
     )
+    missed_card = _main_card(
+        "warn" if not_received else "check", "ยอดไม่ได้รับ", not_received,
+        f"{_ratio(not_received, total):.2f}% ของยอดรับ",
+        [("ยังไม่ยื่นบิล", v["hist_not_billed"]), ("Reject / ส่งไม่ครบ PO", v["hist_not_po"])],
+        missed, '<span class="chip">ต้องติดตาม</span>' if not_received else f'<span class="chip">{"รับครบ" if total else "ยังไม่มีข้อมูล"}</span>',
+        chart_color="#c4605a" if not_received else ("#4f9a6b" if total else "#8a8f98"))
+    state = "miss" if not_received else ("clear" if total else "")
+    top = received_card + missed_card.replace('<div class="c" ', f'<div class="c {state}" ', 1)
     source = (
         '<div class="c"><h2>ที่มายอด Complete</h2>'
         + _progress("Complete ปกติ", regular, _ratio(regular, complete), "หักงานนอกรอบแล้ว")
@@ -4247,6 +4282,7 @@ def _render_night_cards(day, v, files):
         + f'<div class="tile spread" style="align-items:center;font-size:14px;border-left:3px solid #3978c8"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#3978c8;margin-right:7px"></i>เลื่อนส่ง (แยกยอด)</span><b>{_n(v["hist_delayed"])}</b></div></div>'
     )
     body = (
+        f'<style>{NIGHT_CARD_CSS}</style>'
         f'<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">{top}</div>'
         f'<div class="grid" style="grid-template-columns:1fr 1fr 1fr">{_daily_card("history", day, done, 1)}'
         f'{source}{later}</div>'
