@@ -6451,7 +6451,7 @@ def _render_morning_cards(day, v, files):
         f'<div class="grid" style="grid-template-columns:1fr 1fr">{_daily_card("morning", day, done, 1)}'
         f'{complete_card}</div>'
     )
-    _show_cards("สถานการณ์งานรับกะเช้า", "Window Time 00.00-23.59 น.", body, "#f7d9c4")
+    _show_cards("สถานการณ์งานรับกะเช้า", f"ประจำวันที่ {day:%d/%m/%Y} · Window Time 00.00-23.59 น.", body, "#f7d9c4")
 
 
 def _render_night_cards(day, v, files):
@@ -6509,7 +6509,7 @@ def _render_night_cards(day, v, files):
         f'<div class="grid" style="grid-template-columns:1fr 1fr 1fr">{_daily_card("history", day, done, 1)}'
         f'{source}{later}</div>'
     )
-    _show_cards("สถานการณ์งานรับกะเช้า", "งานรับและงานค้างส่ง 00.00-22.00 น.", body, "#c3dcfb")
+    _show_cards("สถานการณ์งานรับกะเช้า", f"ประจำวันที่ {day:%d/%m/%Y} · งานรับและงานค้างส่ง 00.00-22.00 น.", body, "#c3dcfb")
 
 
 def _chip_row(files, page_id):
