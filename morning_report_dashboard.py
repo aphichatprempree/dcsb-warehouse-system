@@ -5687,11 +5687,7 @@ SERVICE_LEVEL_NAV_CSS = "<style>" + f"""
   text-align:center; white-space:nowrap; text-shadow:none !important;
   -webkit-text-fill-color:#17224d !important; }}
 {_TILE} label p::first-line {{ font-size:.9rem !important; }}
-""" + "".join(
-    f'{_TILE} > *:nth-child({number}) label, {_TILE} > label:nth-child({number}) '
-    f'{{ background:url("data:image/png;base64,{image}") center 18%/auto 62% no-repeat, #fff !important; }}\n'
-    for number, image in enumerate((NIGHT_ICON, MORNING_ICON, CLOSE_JOB_ICON, SERVICE_LEVEL_TILE), start=1)
-) + "</style>"
+""" + "</style>"
 
 # ปรับเมนูและปุ่มระบบในแถบข้างให้กระชับและเรียงเป็นหมวด
 _SYS = 'html body [data-testid="stSidebar"] .st-key-sys_tiles'
@@ -5711,16 +5707,12 @@ SMALL_TILE_CSS = "<style>" + f"""
 
 {_TILE} {{ width:100% !important; margin:0 auto .25rem !important; display:flex !important; flex-direction:column !important; gap:4px !important; background:rgba(255,255,255,.62); border:1px solid #fff; border-radius:16px; padding:6px !important; }}
 {_TILE} > * {{ width:100% !important; }}
-{_TILE} label {{ position:relative; width:100% !important; min-height:40px !important; height:40px !important; aspect-ratio:auto !important; padding:0 10px 0 42px !important; overflow:hidden; display:flex !important; align-items:center !important; justify-content:flex-start !important; border-radius:11px !important; border:1px solid transparent !important; background:transparent !important; background-image:none !important; box-shadow:none !important; }}
+{_TILE} label {{ position:relative; width:100% !important; min-height:40px !important; height:40px !important; aspect-ratio:auto !important; padding:0 12px !important; overflow:hidden; display:flex !important; align-items:center !important; justify-content:flex-start !important; border-radius:11px !important; border:1px solid transparent !important; background:transparent !important; background-image:none !important; box-shadow:none !important; }}
 {_TILE} > *:nth-child(1) label, {_TILE} > label:nth-child(1) {{ background:none !important; }}
 {_TILE} > *:nth-child(2) label, {_TILE} > label:nth-child(2) {{ background:none !important; }}
 {_TILE} > *:nth-child(3) label, {_TILE} > label:nth-child(3) {{ background:none !important; }}
 {_TILE} > *:nth-child(4) label, {_TILE} > label:nth-child(4) {{ background:none !important; }}
-{_TILE} label::before {{ position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:17px; line-height:1; }}
-{_TILE} > *:nth-child(1) label::before, {_TILE} > label:nth-child(1)::before {{ content:"🌙"; }}
-{_TILE} > *:nth-child(2) label::before, {_TILE} > label:nth-child(2)::before {{ content:"☀️"; }}
-{_TILE} > *:nth-child(3) label::before, {_TILE} > label:nth-child(3)::before {{ content:"⏻"; }}
-{_TILE} > *:nth-child(4) label::before, {_TILE} > label:nth-child(4)::before {{ content:"📋"; }}
+{_TILE} label::before {{ content:none !important; display:none !important; }}
 {_TILE} label p {{ color:#30384c !important; font-size:.78rem !important; font-weight:600 !important; line-height:1.2; text-align:left; white-space:nowrap; text-shadow:none !important; -webkit-text-fill-color:#30384c !important; }}
 {_TILE} label:has(input:checked) {{ background:#20243a !important; border-color:#20243a !important; box-shadow:0 3px 8px rgba(25,35,70,.16) !important; }}
 {_TILE} label:has(input:checked) p {{ color:#fff !important; -webkit-text-fill-color:#fff !important; }}
@@ -5738,6 +5730,9 @@ SMALL_TILE_CSS = "<style>" + f"""
 {_TILE} > *:nth-child(4) label, {_TILE} > *:nth-child(4) label:has(input:checked), {_TILE} > label:nth-child(4), {_TILE} > label:nth-child(4):has(input:checked) {{ background-image:none !important; }}
 html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] label:hover {{ transform:none !important; background-image:none !important; }}
 html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] label {{ transition:none !important; }}
+{_TILE} label::before {{ content:none !important; display:none !important; }}
+{_TILE} label, {_TILE} label:hover, {_TILE} label:has(input:checked), {_TILE} label:has(input:checked):hover {{ background-image:none !important; }}
+{_TILE} label {{ padding-left:12px !important; }}
 html body [data-testid="stApp"] [data-testid="stSidebarContent"] {{ padding:.65rem .75rem .9rem !important; }}
 html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head {{ gap:.55rem; margin:0 0 .2rem; padding:.15rem .2rem; }}
 html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .logo {{ flex-basis:38px; height:38px; border-radius:11px; }}
@@ -6428,7 +6423,7 @@ def _render_morning_cards(day, v, files):
         f'<div class="grid" style="grid-template-columns:1.65fr 1fr">{_daily_card("morning", day, done, 1)}'
         f'{complete_card}</div>'
     )
-    _show_cards("สวัสดีตอนเช้า, DCSB", "Window Time 00.00-23.59 น.", body, "#f7d9c4")
+    _show_cards("สถานการณ์งานรับกะเช้า", "Window Time 00.00-23.59 น.", body, "#f7d9c4")
 
 
 def _render_night_cards(day, v, files):
@@ -6486,7 +6481,7 @@ def _render_night_cards(day, v, files):
         f'<div class="grid" style="grid-template-columns:1.45fr 1fr 1fr">{_daily_card("history", day, done, 1)}'
         f'{source}{later}</div>'
     )
-    _show_cards("สวัสดีตอนดึก, DCSB", "งานรับและงานค้างส่ง 00.00-22.00 น.", body, "#c3dcfb")
+    _show_cards("สถานการณ์งานรับกะดึก", "งานรับและงานค้างส่ง 00.00-22.00 น.", body, "#c3dcfb")
 
 
 def _chip_row(files, page_id):
