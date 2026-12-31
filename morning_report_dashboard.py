@@ -5731,6 +5731,13 @@ SMALL_TILE_CSS = "<style>" + f"""
 {_SYS} button p {{ font-size:.64rem !important; line-height:1.2 !important; }}
 {_SYS} button p::first-line {{ font-size:.95rem !important; }}
 {_SYS} button p, {_SYS} button p * {{ white-space:pre-wrap !important; overflow:visible !important; text-overflow:clip !important; }}
+
+{_TILE} > *:nth-child(1) label, {_TILE} > *:nth-child(1) label:has(input:checked), {_TILE} > label:nth-child(1), {_TILE} > label:nth-child(1):has(input:checked),
+{_TILE} > *:nth-child(2) label, {_TILE} > *:nth-child(2) label:has(input:checked), {_TILE} > label:nth-child(2), {_TILE} > label:nth-child(2):has(input:checked),
+{_TILE} > *:nth-child(3) label, {_TILE} > *:nth-child(3) label:has(input:checked), {_TILE} > label:nth-child(3), {_TILE} > label:nth-child(3):has(input:checked),
+{_TILE} > *:nth-child(4) label, {_TILE} > *:nth-child(4) label:has(input:checked), {_TILE} > label:nth-child(4), {_TILE} > label:nth-child(4):has(input:checked) {{ background-image:none !important; }}
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] label:hover {{ transform:none !important; background-image:none !important; }}
+html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"] label {{ transition:none !important; }}
 html body [data-testid="stApp"] [data-testid="stSidebarContent"] {{ padding:.65rem .75rem .9rem !important; }}
 html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head {{ gap:.55rem; margin:0 0 .2rem; padding:.15rem .2rem; }}
 html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .logo {{ flex-basis:38px; height:38px; border-radius:11px; }}
@@ -6164,44 +6171,44 @@ body{font-family:'IBM Plex Sans Thai',sans-serif;color:#111218;background:transp
 #d{width:1600px;padding:18px;border-radius:28px;border:2px solid #fff;transform-origin:0 0;
  background:radial-gradient(900px 600px at 45% 8%,var(--glow),transparent 70%),linear-gradient(150deg,#e6eaf8,#f5f2f7 45%,#e4dcf0 85%,#e2eafb)}
 #d.pm{background:radial-gradient(900px 600px at 45% 8%,var(--glow),transparent 70%),linear-gradient(150deg,#dde9f8,#eef4fb 45%,#d3e3f3 80%,#d9eef4)}
-.ico{width:42px;height:42px;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none;box-shadow:0 4px 12px rgba(40,45,90,.1);color:#111218}
-.ttl{display:flex;align-items:center;gap:12px;font-size:21px;color:#3d4050;font-weight:600}
-.head{display:flex;align-items:baseline;gap:14px;padding:2px 0 16px}
-.head h1{font-size:30px}.head span{font-size:16px;color:#6c6e7a}
-.grid{display:grid;gap:14px;margin-bottom:14px}
-.c{background:rgba(255,255,255,.55);border:1px solid #fff;border-radius:22px;padding:18px;box-shadow:0 12px 34px rgba(40,45,90,.09);min-width:0}
-.top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:17px;color:#555866}
+.ico{width:34px;height:34px;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none;box-shadow:0 4px 12px rgba(40,45,90,.1);color:#111218}
+.ttl{display:flex;align-items:center;gap:8px;font-size:17px;color:#3d4050;font-weight:600}
+.head{display:flex;align-items:baseline;gap:10px;padding:0 0 10px}
+.head h1{font-size:23px}.head span{font-size:13px;color:#6c6e7a}
+.grid{display:grid;gap:10px;margin-bottom:10px}
+.c{background:rgba(255,255,255,.55);border:1px solid #fff;border-radius:16px;padding:12px;box-shadow:0 8px 20px rgba(40,45,90,.09);min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:#555866}
 .chip{border-radius:40px;padding:4px 11px;font-size:14px;font-weight:600;white-space:nowrap;background:#ecedf3;color:#222}
 .g{background:#dcf2e4;color:#17663a}.r{background:#fbe0dc;color:#a52316}.w{background:#fff;color:#111}
-.big{font-size:58px;font-weight:700;line-height:1.15}.num{font-size:40px;font-weight:700;line-height:1.1}
-.unit{font-size:17px;color:#555866;margin-left:8px;font-weight:400}.mut{font-size:14px;color:#777a86}
-h2{font-size:21px}
+.big{font-size:42px;font-weight:700;line-height:1.15}.num{font-size:40px;font-weight:700;line-height:1.1}
+.unit{font-size:13px;color:#555866;margin-left:8px;font-weight:400}.mut{font-size:12px;color:#777a86}
+h2{font-size:17px}
 .spread{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
 .hero{color:#fff;border:0}.hero .top,.hero .unit,.hero .mut{color:#fff}
 .navy{background:linear-gradient(150deg,#343b4d,#4b5874)}.wine{background:linear-gradient(150deg,#7a4a55,#99636d)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
-.two div{background:rgba(255,255,255,.16);border-radius:16px;padding:11px 14px;font-size:15px}.two b{display:block;font-size:30px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.two div{background:rgba(255,255,255,.16);border-radius:12px;padding:8px 10px;font-size:12px}.two b{display:block;font-size:22px}
 .two.light div{background:rgba(255,255,255,.75)}
 .file{display:flex;align-items:center;gap:12px;border-radius:16px;padding:12px 16px;margin-top:10px;background:rgba(255,255,255,.65);font-size:16px}
 .file.first{background:#111218;color:#fff}.file div{flex:1}.file small{display:block;font-size:13px;opacity:.65}
-.bars{display:flex;align-items:flex-end;gap:10px;height:100%}
-.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;min-width:0;font-size:14px;color:#666}
-.col i{display:block;width:100%;max-width:44px;border-radius:10px 14px 5px 5px;background:linear-gradient(#98989e,#dddde3)}
+.bars{display:flex;align-items:flex-end;gap:7px;height:100%}
+.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;min-width:0;font-size:11px;color:#666}
+.col i{display:block;width:100%;max-width:34px;border-radius:8px 8px 4px 4px;background:linear-gradient(#98989e,#dddde3)}
 .col:last-child i{background:#111218}.col:last-child{font-weight:700;color:#111}
-.col em{font-style:normal;font-size:13px;white-space:nowrap}
+.col em{font-style:normal;font-size:11px;white-space:nowrap}
 .hero .col i{background:rgba(255,255,255,.34)}.hero .col:last-child i{background:#fff}.hero .col,.hero .col:last-child{color:#fff}
-.track{height:10px;border-radius:9px;background:rgba(255,255,255,.85);overflow:hidden;flex:1;box-shadow:inset 0 0 0 1px #e3e3ea}
+.track{height:8px;border-radius:9px;background:rgba(255,255,255,.85);overflow:hidden;flex:1;box-shadow:inset 0 0 0 1px #e3e3ea}
 .track i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#111218,#666977)}
-.row{margin-top:18px;font-size:17px;font-weight:600}.row .spread{margin-bottom:6px}
-.line{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:400;color:#777a86}
-.tile{background:rgba(255,255,255,.75);border-radius:18px;padding:16px 18px;margin-top:14px}
-.stats{display:flex;margin:14px 0}.stats div{flex:1;border-left:1px solid #ddd;padding-left:12px;font-size:14px;color:#777a86}
-.stats b{display:block;font-size:25px;color:#111218}
+.row{margin-top:12px;font-size:13px;font-weight:600}.row .spread{margin-bottom:6px}
+.line{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:400;color:#777a86}
+.tile{background:rgba(255,255,255,.75);border-radius:14px;padding:11px 12px;margin-top:10px}
+.stats{display:flex;margin:10px 0}.stats div{flex:1;border-left:1px solid #ddd;padding-left:9px;font-size:12px;color:#777a86}
+.stats b{display:block;font-size:19px;color:#111218}
 .tabs{display:flex;background:#fff;border-radius:40px;padding:5px}
-.tabs button{border:0;background:none;font:600 14px 'IBM Plex Sans Thai',sans-serif;padding:7px 14px;border-radius:30px;cursor:pointer}
+.tabs button{border:0;background:none;font:600 12px 'IBM Plex Sans Thai',sans-serif;padding:6px 10px;border-radius:30px;cursor:pointer}
 .tabs button.on{background:#111218;color:#fff}
 .mini{width:90px;flex:none}.mini .bars{gap:4px}.mini i{border-radius:4px!important}
-.empty{display:flex;align-items:center;justify-content:center;height:100%;font-size:16px;color:#888}
+.empty{display:flex;align-items:center;justify-content:center;height:100%;font-size:13px;color:#888}
 svg{display:block;overflow:visible}
 @media(max-width:800px){#d{width:760px}.grid{grid-template-columns:1fr!important}.grid>*{grid-column:auto!important;grid-row:auto!important}.head{flex-wrap:wrap}}
 """
@@ -6295,9 +6302,9 @@ def _daily_card(page, end, values_of, span):
             body = (f'<div class="stats"><div>สะสม {len(known)} วันที่มีข้อมูล<b>{_n(total)}</b></div>'
                     f'<div>เฉลี่ยต่อวัน<b>{_n(round(total / len(known)))}</b></div>'
                     f'<div>สูงสุด<b>{peak_day:%d/%m} · {_n(peak)}</b></div></div>'
-                    + _bars(series, 220, numbers=True))
+                    + _bars(series, 150, numbers=True))
         else:
-            body = '<div style="height:280px"><div class="empty">ยังไม่มีข้อมูลที่บันทึกไว้</div></div>'
+            body = '<div style="height:200px"><div class="empty">ยังไม่มีข้อมูลที่บันทึกไว้</div></div>'
         return f'<div data-view="{key}" style="display:{"block" if shown else "none"}">{body}</div>'
 
     return (f'<div class="c" style="grid-column:span {span}"><div class="spread" style="align-items:center">'
@@ -6319,12 +6326,12 @@ def _icon(name):
             f'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{_ICONS[name]}</svg></span>')
 
 
-def _lollipop(series, width=820, height=210):
+def _lollipop(series, width=820, height=160):
     """กราฟเส้นจุดรายวัน: ป้ายดำคือวันที่เลือก ป้ายขาวคือค่าต่ำสุด"""
     known = [(i, v) for i, (_, v) in enumerate(series) if v is not None]
     step = (width - 40) / (len(series) - 1)
     base = height - 34
-    parts = [f'<text x="{20 + i * step:.0f}" y="{height}" text-anchor="middle" font-size="19" fill="#777a86">{d:%d/%m}</text>'
+    parts = [f'<text x="{20 + i * step:.0f}" y="{height}" text-anchor="middle" font-size="14" fill="#777a86">{d:%d/%m}</text>'
              for i, (d, _) in enumerate(series)]
     if known:
         low = min(v for _, v in known)
@@ -6334,13 +6341,13 @@ def _lollipop(series, width=820, height=210):
             x = 20 + i * step
             y = base - 60 - ((v - low) / (high - low) if high > low else 0.5) * 60
             last = i == len(series) - 1
-            parts.append(f'<line x1="{x:.0f}" y1="{y:.0f}" x2="{x:.0f}" y2="{base}" stroke="#c9c9d2" stroke-width="3"/>'
-                         f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{11 if last else 6}" fill="#111218" stroke="#fff" stroke-width="{4 if last else 0}"/>')
+            parts.append(f'<line x1="{x:.0f}" y1="{y:.0f}" x2="{x:.0f}" y2="{base}" stroke="#c9c9d2" stroke-width="2"/>'
+                         f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{8 if last else 5}" fill="#111218" stroke="#fff" stroke-width="{4 if last else 0}"/>')
             if last or (i == low_index and high > low):
                 label = f"{_n(v)}{' วันที่เลือก' if last else ' ต่ำสุด'}"
                 cx = min(max(x, 100), width - 100)
-                parts.append(f'<rect x="{cx - 100:.0f}" y="{y - 56:.0f}" width="200" height="38" rx="19" fill="{"#111218" if last else "#fff"}"/>'
-                             f'<text x="{cx:.0f}" y="{y - 30:.0f}" text-anchor="middle" font-size="20" font-weight="600" fill="{"#fff" if last else "#111218"}">{label}</text>')
+                parts.append(f'<rect x="{cx - 75:.0f}" y="{y - 44:.0f}" width="150" height="30" rx="15" fill="{"#111218" if last else "#fff"}"/>'
+                             f'<text x="{cx:.0f}" y="{y - 24:.0f}" text-anchor="middle" font-size="14" font-weight="600" fill="{"#fff" if last else "#111218"}">{label}</text>')
     return f'<svg viewBox="0 0 {width} {height}" width="100%">{"".join(parts)}</svg>'
 
 
@@ -6348,7 +6355,7 @@ def _main_card(icon, title, value, note, pairs, series, chip):
     boxes = "".join(f"<div>{label}<b>{number if isinstance(number, str) else _n(number)}</b></div>" for label, number in pairs)
     return ('<div class="c" style="display:flex;flex-direction:column">'
             f'<div class="top"><div class="ttl">{_icon(icon)}{title}</div>{chip}</div>'
-            f'<div><span class="big" style="font-size:64px">{_n(value)}</span><span class="unit">Pallets</span></div>'
+            f'<div><span class="big" style="font-size:44px">{_n(value)}</span><span class="unit">Pallets</span></div>'
             f'<div class="mut">{note}</div><div class="two light">{boxes}</div>'
             f'<div style="margin-top:auto">{_lollipop(series)}</div></div>')
 
@@ -6450,7 +6457,7 @@ def _render_night_cards(day, v, files):
         '<div class="c"><h2>ที่มายอด Complete</h2>'
         + _progress("Complete ปกติ", regular, _ratio(regular, complete), "หักงานนอกรอบแล้ว")
         + _progress("นอกรอบ", extra, _ratio(extra, complete), "ส่วนย่อยของ RP03")
-        + f'<div class="tile" style="margin-top:32px"><div class="spread" style="font-size:18px;margin-bottom:8px">'
+        + f'<div class="tile" style="margin-top:16px"><div class="spread" style="font-size:18px;margin-bottom:8px">'
           f'<b>Complete เทียบงานรับ</b><b>{_ratio(complete, total):.2f}%</b></div><div class="line"><div class="track">'
           f'<i style="width:{min(_ratio(complete, total), 100):.1f}%"></i></div></div></div></div>'
     )
@@ -6462,17 +6469,17 @@ def _render_night_cards(day, v, files):
             f'stroke-dasharray="{share:.2f} 100" transform="rotate(-90 150 150)"/>')
 
     def legend(color, label, value):
-        return (f'<div class="spread" style="align-items:center;margin-top:9px;font-size:16px"><span>'
+        return (f'<div class="spread" style="align-items:center;margin-top:6px;font-size:13px"><span>'
                 f'<i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:{color};margin-right:8px"></i>{label}</span>'
                 f'<b>{_n(value)} · {_ratio(value, not_received):.0f}%</b></div>')
 
     later = (
         '<div class="c"><h2>สัดส่วนยอดไม่ได้รับ</h2>'
-        f'<svg viewBox="0 0 300 300" width="210" height="210" style="margin:12px auto 4px">{ring}'
-        f'<text x="150" y="160" text-anchor="middle" font-size="48" font-weight="700" fill="#111218">{_n(not_received)}</text>'
-        '<text x="150" y="196" text-anchor="middle" font-size="18" fill="#777a86">Pallets</text></svg>'
+        f'<svg viewBox="0 0 300 300" width="155" height="155" style="margin:12px auto 4px">{ring}'
+        f'<text x="150" y="160" text-anchor="middle" font-size="36" font-weight="700" fill="#111218">{_n(not_received)}</text>'
+        '<text x="150" y="196" text-anchor="middle" font-size="14" fill="#777a86">Pallets</text></svg>'
         + legend("#111218", "ยังไม่ยื่นบิล", billed) + legend("#9a9ca8", "Reject / ไม่ครบ PO", rejected)
-        + f'<div class="tile spread" style="align-items:center;font-size:16px"><span>เลื่อนส่ง (แยกยอด)</span><b>{_n(v["hist_delayed"])}</b></div></div>'
+        + f'<div class="tile spread" style="align-items:center;font-size:13px"><span>เลื่อนส่ง (แยกยอด)</span><b>{_n(v["hist_delayed"])}</b></div></div>'
     )
     body = (
         f'<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">{top}</div>'
