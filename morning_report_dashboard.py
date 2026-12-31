@@ -7390,3 +7390,44 @@ if sheet_selection == NAV[3]:  # ธีมกระจกใสเฉพาะ�
     st.markdown(f"<style>{GLASS_THEME_CSS}</style>", unsafe_allow_html=True)
 
 _apply_glass_theme()
+
+IMPORT_FIELD_CSS = """<style>
+html body [data-testid="stSidebar"] [data-testid="stFileUploader"] [data-testid="stWidgetLabel"] p,
+html body [data-testid="stSidebar"] [data-testid="stFileUploader"] > label p,
+html body [data-testid="stSidebar"] [data-testid="stFileUploader"] label p {
+    color:#111218 !important;
+    -webkit-text-fill-color:#111218 !important;
+    font-size:.82rem !important;
+    font-weight:700 !important;
+    line-height:1.25 !important;
+}
+html body [data-testid="stSidebar"] [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"] {
+    border:1.5px solid #667085 !important;
+    border-radius:14px !important;
+    background:rgba(255,255,255,.96) !important;
+    box-shadow:0 2px 7px rgba(28,38,62,.10), inset 0 1px 0 rgba(255,255,255,.98) !important;
+}
+html body [data-testid="stSidebar"] [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"],
+html body [data-testid="stSidebar"] [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"] span,
+html body [data-testid="stSidebar"] [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"] small {
+    color:#303744 !important;
+    -webkit-text-fill-color:#303744 !important;
+}
+html body [data-testid="stSidebar"] [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"] button {
+    border:1px solid #667085 !important;
+    background:#fff !important;
+    color:#111218 !important;
+    box-shadow:0 1px 3px rgba(28,38,62,.12) !important;
+}
+html body [data-testid="stSidebar"] [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"] button * {
+    color:#111218 !important;
+    -webkit-text-fill-color:#111218 !important;
+}
+html body [data-testid="stSidebar"] [data-testid="stFileUploader"] [data-testid="stFileUploaderFile"] {
+    border:1.5px solid #667085 !important;
+    border-radius:11px !important;
+    background:#fff !important;
+    box-shadow:0 2px 7px rgba(28,38,62,.08) !important;
+}
+</style>"""
+st.markdown(IMPORT_FIELD_CSS, unsafe_allow_html=True)
