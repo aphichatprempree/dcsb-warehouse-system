@@ -5999,18 +5999,11 @@ def _render_upload_section(page_id, visible):
 # populated after reading the uploads, but remains visually above the importers.
 report_date_slot = st.sidebar.empty()
 IMPORT_NAMES = {"history": "🕘  \nNight", "morning": "🌅  \nMorning"}
-# key แยกตามหน้า: เปลี่ยนหน้ารายงานแล้วปุ่ม Import จะเลือกหน้านั้นให้
 if sheet_selection != NAV[3]:
     st.sidebar.markdown('<div class="sb-label">Import ไฟล์</div>', unsafe_allow_html=True)
     st.sidebar.caption("① เลือกวันที่รายงานให้ถูกก่อน ② แล้วจึง Import")
-    import_pick = st.sidebar.radio(
-        "Import ของหน้า", list(IMPORT_NAMES), index=list(IMPORT_NAMES).index(_page_id),
-        format_func=IMPORT_NAMES.get, label_visibility="collapsed", key=f"import_pick_{_page_id}",
-    )
-else:
-    import_pick = _page_id
 _page_uploads = {
-    page: _render_upload_section(page, page == import_pick and sheet_selection in (NAV[0], NAV[1]))
+    page: _render_upload_section(page, page == _page_id and sheet_selection in (NAV[0], NAV[1]))
     for page in IMPORT_NAMES
 }
 close_job_uploads = {"close_rp01_new_day": None, "close_rp42": None}
