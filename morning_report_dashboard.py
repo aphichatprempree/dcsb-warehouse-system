@@ -990,7 +990,7 @@ def _cycle_excel(store):
             v = {key: num(record, key) for key in REPORT_DEFAULTS}
             v["base"] = max(0, v["hist_complete"] - v["hist_extra"])
             v["all"] = v["base"] + v["hist_extra"]
-            v["not_recv"] = v["hist_not_po"] + v["hist_not_billed"]
+            v["not_recv"] = v["hist_not_po"] + v["hist_not_billed"] + v["hist_delayed"]
             v["pct"] = v["not_recv"] / v["hist_total_recv"] if v["hist_total_recv"] > 0 else 0
             v["po"] = str(record.get("hist_delayed_po_input") or "")
             v["item"] = str(record.get("hist_reject_item_input") or "")
@@ -2270,7 +2270,6 @@ html body [data-testid="stMain"] .sl-hero, html body [data-testid="stMain"] [cla
   box-shadow:0 8px 24px rgba(40,45,90,.08) !important; }
 html body [data-testid="stMain"] .sl-hero { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;
   padding:1.2rem 1.5rem; margin-bottom:1.2rem; }
-html body [data-testid="stMain"] .sl-hero img { filter:grayscale(1) brightness(.35); }
 html body [data-testid="stMain"] .sl-hero-title { font-size:1.7rem; font-weight:800; color:#111218; line-height:1.25; }
 html body [data-testid="stMain"] .sl-hero-sub { font-size:.9rem; color:#6b7080; }
 html body [data-testid="stMain"] .sl-pills { display:flex; gap:.5rem; flex-wrap:wrap; }
@@ -2433,6 +2432,36 @@ html body [data-testid="stSidebar"] .st-key-nav_menu { margin-top:.5rem; }
 # พื้นหลังรอบการ์ดของหน้า Night
 NIGHT_PAGE_CSS = "<style>html body { --a:#ffffff; --b:#e8f4fd; --c:#dcecfb; }</style>"
 
+CLOSE_JOB_LOOK_CSS = """<style>
+html body [data-testid="stApp"][data-testid][data-testid][data-testid][data-testid] { background:#eef2f7 !important; }
+html body .hero[class] { background:linear-gradient(120deg,#13233f,#1f3a60) !important; border:0 !important; border-bottom:5px solid #7b8fd4 !important; }
+html body .hero[class] * { color:#fff !important; }
+html body .hero[class] .hero-date, html body .hero[class] .hero-date * { background:#fff !important; color:#13233f !important; }
+html body .hero[class] .hero-bar { display:none; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_report_card[class] { background:#fff !important; border:1px solid #dde4ee !important; box-shadow:0 14px 28px rgba(20,35,65,.10) !important; }
+html body .close-sum:not(#x):not(#y) th { background:#13233f !important; color:#fff !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card[class] { background:#fff !important; border:1px solid #dde4ee !important; border-top:6px solid #2e9e68 !important; box-shadow:0 14px 28px rgba(20,35,65,.10) !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stElementContainer"], html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stCheckbox"] { width:100% !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stCheckbox"] label { width:100% !important; box-sizing:border-box; display:flex !important; flex-direction:row-reverse; justify-content:space-between; align-items:center; min-height:42px; padding:8px 12px !important; border-radius:12px !important; border:1px solid #e1e7f0 !important; border-left:5px solid #c3cede !important; background:#f8fafc !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stCheckbox"] label:has(input:checked) { background:#e6f6ed !important; border-color:#bfe5cf !important; border-left-color:#2e9e68 !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stCheckbox"] label:has(input:checked) p { color:#17663f !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stCheckbox"], html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stElementContainer"]:has([data-testid="stCheckbox"]), html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [class*="st-key-"]:has(> [data-testid="stElementContainer"] [data-testid="stCheckbox"]) { background:transparent !important; border:0 !important; box-shadow:none !important; padding:0 !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stCheckbox"] label:has(input:checked) > span:first-of-type, html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stCheckbox"] label:has(input:checked) > div:first-of-type:empty { background-color:#2e9e68 !important; border-color:#2e9e68 !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stCheckbox"] label:not(#x):not(#y) { min-height:27px !important; height:27px !important; padding:0 10px !important; border-radius:9px !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stCheckbox"] label p { font-size:.78rem !important; line-height:1.1 !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card[class][class], html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card[class][class] [data-testid="stVerticalBlock"] { gap:4px !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card[class][class] { padding:8px 12px !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card .close-job-subtitle { display:none !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stMarkdownContainer"] { margin-bottom:0 !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card .close-job-title { padding-bottom:6px !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stElementContainer"]:has(.close-job-head), html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card [data-testid="stMarkdownContainer"]:has(.close-job-head) { margin:0 0 8px !important; min-height:34px !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card button { min-height:34px !important; height:34px !important; }
+html body .close-progress-fill:not(#x):not(#y) { background:linear-gradient(90deg,#2e9e68,#5cc995) !important; }
+html body [data-testid="stMain"]:not(#x):not(#y) .st-key-close_job_check_card button { background:#13233f !important; width:100%; }
+html body [data-testid="stMain"]:not(#x):not(#y) .st-key-close_job_check_card button * { color:#fff !important; -webkit-text-fill-color:#fff !important; }
+</style>"""
+
+
 def _apply_theme():
     """รวม CSS ของหน้าที่เลือกเป็นบล็อกเดียว ลำดับมีผลต่อการทับกันของสี ห้ามสลับ"""
     page = st.session_state.get("nav_menu", NAV[0])
@@ -2452,6 +2481,8 @@ def _apply_theme():
     parts += [GLASS_APP_CSS, IMPORT_FIELD_CSS]
     if page == NAV[0]:
         parts.append(NIGHT_PAGE_CSS)
+    if page == NAV[2]:
+        parts.append(CLOSE_JOB_LOOK_CSS)
     st.markdown("\n".join(parts), unsafe_allow_html=True)
 
 
@@ -3617,11 +3648,14 @@ def _sl_step(number, title, hint):
     )
 
 
+SERVICE_LEVEL_LOGO = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3MiA3MiI+PHJlY3Qgd2lkdGg9IjcyIiBoZWlnaHQ9IjcyIiByeD0iMjAiIGZpbGw9IiMxMTEyMTgiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy42IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xOSA1NFY0Mk0zMSA1NFYzNE00MyA1NFYzOSIvPjxwYXRoIGQ9Ik0xOSAzMGwxMi0xMCAxMCA2IDEzLTEyIi8+PHBhdGggZD0iTTQ1IDE0aDl2OSIvPjwvZz48L3N2Zz4="
+
+
 def _render_service_level():
     st.markdown(
         '<div class="sl-hero"><div style="display:flex;align-items:center;gap:1rem">'
-        f'<img src="data:image/png;base64,{SERVICE_LEVEL_ICON}" width="72" height="72" alt="" '
-        'style="border-radius:18px;box-shadow:0 6px 0 #9aa8c4,0 12px 18px rgba(10,18,36,.35)"><div>'
+        f'<img src="{SERVICE_LEVEL_LOGO}" width="72" height="72" alt="" '
+        'style="border-radius:20px;box-shadow:0 8px 18px rgba(17,18,24,.18)"><div>'
         '<div class="sl-hero-title">Service Level</div>'
         '<div class="sl-hero-sub">วางข้อมูล · Import RP42 · ดาวน์โหลดไฟล์ Excel</div></div></div>'
         '<div class="sl-pills"><span class="sl-pill">SERVICE LEVEL</span><span class="sl-pill fill">DCSB</span></div></div>',
@@ -3969,12 +4003,12 @@ svg{display:block;overflow:visible}.lollipop{height:100px}
 .am .stats b { font-size:18px; }
 .am .col { gap:3px; font-size:11px; }
 .am .col em { font-size:10px; }
-/* Morning graph palette only: dark / navy / purple 5%, flame / amber 95%. */
-.am .col i { background:linear-gradient(0deg,#17151f 0%,#1a2441 1.5%,#20366f 3.2%,#582b7a 5%,#f34d21 40%,#ff851d 75%,#ffd02e 100%) !important; }
-.am .col:last-child i { background:linear-gradient(0deg,#17151f 0%,#1a2441 1.5%,#20366f 3.2%,#582b7a 5%,#f34d21 40%,#ff851d 75%,#ffd02e 100%) !important; }
-.am .track i { background:linear-gradient(90deg,#17151f 0%,#1a2441 1.5%,#20366f 3.2%,#582b7a 5%,#f34d21 40%,#ff851d 75%,#ffd02e 100%) !important; }
+/* Morning graph palette only: flame / amber. */
+.am .col i { background:linear-gradient(0deg,#f34d21 0%,#ff851d 55%,#ffd02e 100%) !important; }
+.am .col:last-child i { background:linear-gradient(0deg,#f34d21 0%,#ff851d 55%,#ffd02e 100%) !important; }
+.am .track i { background:linear-gradient(90deg,#f34d21 0%,#ff851d 55%,#ffd02e 100%) !important; }
 .am .tabs button { font-size:12px; padding:4px 8px; }
-.am .tabs button.on { background:linear-gradient(90deg,#17151f 0%,#1a2441 1.5%,#20366f 3.2%,#582b7a 5%,#f34d21 40%,#ff851d 75%,#ffd02e 100%); color:#fff; }
+.am .tabs button.on { background:linear-gradient(90deg,#f34d21 0%,#ff851d 100%); color:#fff; }
 .daily-card { width:100%; max-width:520px; justify-self:start; text-align:left; }
 .daily-card .stats { justify-content:flex-start; }
 .am .daily-card { padding:12px; border-radius:16px; }
@@ -4231,7 +4265,7 @@ svg text[fill="#777a86"]{fill:#111218}
 
 def _render_night_cards(day, v, files):
     total, inv = v["hist_total_recv"], v["hist_inv"]
-    not_received = v["hist_not_po"] + v["hist_not_billed"]
+    not_received = v["hist_not_po"] + v["hist_not_billed"] + v["hist_delayed"]
     extra = v["hist_extra"]
     regular = max(0, v["hist_complete"] - extra)
     complete = regular + extra
@@ -4240,7 +4274,7 @@ def _render_night_cards(day, v, files):
         return max(r.get("hist_complete", 0), r.get("hist_extra", 0) or 0)
 
     complete_series = _series("history", day, done)
-    missed = _series("history", day, lambda r: r.get("hist_not_po", 0) + r.get("hist_not_billed", 0))
+    missed = _series("history", day, lambda r: r.get("hist_not_po", 0) + r.get("hist_not_billed", 0) + r.get("hist_delayed", 0))
     delayed = _series("history", day, lambda r: r.get("hist_delayed", 0))
 
     received_card = (
@@ -4251,7 +4285,8 @@ def _render_night_cards(day, v, files):
     missed_card = _main_card(
         "warn" if not_received else "check", "ยอดไม่ได้รับ", not_received,
         f"{_ratio(not_received, total):.2f}% ของยอดรับ",
-        [("ยังไม่ยื่นบิล", v["hist_not_billed"]), ("Reject / ส่งไม่ครบ PO", v["hist_not_po"])],
+        [("ยังไม่ยื่นบิล", v["hist_not_billed"]), ("Reject / ส่งไม่ครบ PO", v["hist_not_po"]),
+         ("เลื่อนส่ง", v["hist_delayed"])],
         missed, '<span class="chip">ต้องติดตาม</span>' if not_received else f'<span class="chip">{"รับครบ" if total else "ยังไม่มีข้อมูล"}</span>',
         chart_color="#c4605a" if not_received else ("#4f9a6b" if total else "#8a8f98"))
     state = "miss" if not_received else ("clear" if total else "")
@@ -4264,25 +4299,44 @@ def _render_night_cards(day, v, files):
           f'<b>Complete เทียบงานรับ</b><b>{_ratio(complete, total):.2f}%</b></div><div class="line"><div class="track">'
           f'<i style="width:{min(_ratio(complete, total), 100):.1f}%"></i></div></div></div></div>'
     )
-    billed, rejected = v["hist_not_billed"], v["hist_not_po"]
-    share = _ratio(billed, not_received)
-    ring = ('<circle cx="150" cy="150" r="115" fill="none" stroke="#dfe1ea" stroke-width="44"/>' if not not_received else
-            '<circle cx="150" cy="150" r="115" fill="none" stroke="#e5a832" stroke-width="44"/>'
-            '<circle cx="150" cy="150" r="115" fill="none" stroke="#d94b45" stroke-width="44" pathLength="100" '
-            f'stroke-dasharray="{share:.2f} 100" transform="rotate(-90 150 150)"/>')
-
-    def legend(color, label, value):
-        return (f'<div class="spread" style="align-items:center;margin-top:6px;font-size:14px"><span>'
-                f'<i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:{color};margin-right:8px"></i>{label}</span>'
-                f'<b>{_n(value)} · {_ratio(value, not_received):.0f}%</b></div>')
-
+    parts = [  # (ชื่อ, ยอด, สีอ่อน, สีเข้ม)
+        ("ยังไม่ยื่นบิล", v["hist_not_billed"], "#FFD895", "#F58A07"),
+        ("Reject / ไม่ครบ PO", v["hist_not_po"], "#5EEAD4", "#115E59"),
+        ("เลื่อนส่ง", v["hist_delayed"], "#C4606C", "#5B0F1F"),
+    ]
+    gap = 0.9 if sum(1 for _, q, _, _ in parts if q > 0) > 1 else 0
+    arcs, rows, start = "", "", 0.0
+    for i, (label, qty, light, dark) in enumerate(parts):
+        pct = _ratio(qty, not_received)
+        if qty > 0:  # ไล่เฉดตามแนวโค้งของส่วนนั้น จากอ่อนไปเข้ม
+            length = max(pct - gap, 0.6)
+            steps = max(2, int(length * 2))
+            for n in range(steps):
+                t = n / (steps - 1)
+                color = "#" + "".join(
+                    f"{round(int(light[j:j + 2], 16) * (1 - t) + int(dark[j:j + 2], 16) * t):02x}" for j in (1, 3, 5))
+                size = length / steps
+                arcs += (f'<circle cx="150" cy="150" r="112" fill="none" stroke="{color}" stroke-width="40" pathLength="100" '
+                         f'stroke-dasharray="{size + (0.08 if n < steps - 1 else 0):.3f} 100" '
+                         f'stroke-dashoffset="-{start + n * size:.3f}" transform="rotate(-90 150 150)"/>')
+        start += pct
+        rows += (f'<div style="background:#F8FAFF;border:1px solid #DBEAFE;border-radius:12px;padding:8px 11px;'
+                 f'box-shadow:0 3px 8px rgba(35,45,75,.07)">'
+                 f'<div class="spread" style="align-items:center;font-size:14px;gap:8px"><span>'
+                 f'<i style="display:inline-block;width:10px;height:10px;border-radius:4px;background:{dark};margin-right:8px"></i>{label}</span>'
+                 f'<span style="white-space:nowrap"><b style="font-size:19px">{_n(qty)}</b>'
+                 f'<span style="color:#777a86;margin-left:8px">{pct:.0f}%</span></span></div>'
+                 f'<div style="height:5px;border-radius:5px;background:#DBEAFE;margin-top:6px;overflow:hidden">'
+                 f'<div style="height:5px;border-radius:5px;width:{min(pct, 100):.1f}%;background:linear-gradient(90deg,{light},{dark})"></div></div></div>')
     later = (
         '<div class="c"><h2>สัดส่วนยอดไม่ได้รับ</h2>'
-        f'<svg viewBox="0 0 300 300" width="155" height="155" style="margin:12px auto 4px">{ring}'
-        f'<text x="150" y="160" text-anchor="middle" font-size="40" font-weight="700" fill="#111218">{_n(not_received)}</text>'
-        '<text x="150" y="196" text-anchor="middle" font-size="15" fill="#777a86">Pallets</text></svg>'
-        + legend("#d94b45", "ยังไม่ยื่นบิล", billed) + legend("#e5a832", "Reject / ไม่ครบ PO", rejected)
-        + f'<div class="tile spread" style="align-items:center;font-size:14px;border-left:3px solid #3978c8"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#3978c8;margin-right:7px"></i>เลื่อนส่ง (แยกยอด)</span><b>{_n(v["hist_delayed"])}</b></div></div>'
+        '<div style="display:flex;align-items:center;gap:16px;margin-top:14px">'
+        '<svg viewBox="0 0 300 300" width="200" height="200" style="flex:none;filter:drop-shadow(0 8px 12px rgba(35,45,90,.20))">'
+        f'<circle cx="150" cy="150" r="112" fill="none" stroke="#e9edf5" stroke-width="40"/>{arcs}'
+        '<circle cx="150" cy="150" r="80" fill="#F8FAFF"/>'
+        f'<text x="150" y="155" text-anchor="middle" font-size="52" font-weight="700" fill="#0F172A">{_n(not_received)}</text>'
+        '<text x="150" y="188" text-anchor="middle" font-size="18" fill="#777a86">Pallets</text></svg>'
+        f'<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px">{rows}</div></div></div>'
     )
     body = (
         f'<style>{NIGHT_CARD_CSS}</style>'
@@ -4941,7 +4995,7 @@ elif sheet_selection == NAV[0]:
         hist_not_po = st.session_state.get("hist_not_po", 73)
         hist_not_billed = st.session_state.get("hist_not_billed", 250)
 
-        hist_not_recv = hist_not_po + hist_not_billed
+        hist_not_recv = hist_not_po + hist_not_billed + (hist_delayed or 0)
         hist_pct_not_recv = (
             (hist_not_recv / hist_total_recv * 100) if hist_total_recv > 0 else 0
         )
