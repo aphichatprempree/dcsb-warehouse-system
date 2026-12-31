@@ -3969,12 +3969,12 @@ svg{display:block;overflow:visible}.lollipop{height:100px}
 .am .stats b { font-size:18px; }
 .am .col { gap:3px; font-size:11px; }
 .am .col em { font-size:10px; }
-/* Morning graph palette only: dark / navy / purple 30%, flame / amber 70%. */
-.am .col i { background:linear-gradient(0deg,#17151f 0%,#1a2441 10%,#20366f 21%,#582b7a 30%,#f34d21 58%,#ff851d 82%,#ffd02e 100%) !important; }
-.am .col:last-child i { background:linear-gradient(0deg,#17151f 0%,#1a2441 10%,#20366f 21%,#582b7a 30%,#f34d21 58%,#ff851d 82%,#ffd02e 100%) !important; }
-.am .track i { background:linear-gradient(90deg,#17151f 0%,#1a2441 10%,#20366f 21%,#582b7a 30%,#f34d21 58%,#ff851d 82%,#ffd02e 100%) !important; }
+/* Morning graph palette only: dark / navy / purple 5%, flame / amber 95%. */
+.am .col i { background:linear-gradient(0deg,#17151f 0%,#1a2441 1.5%,#20366f 3.2%,#582b7a 5%,#f34d21 40%,#ff851d 75%,#ffd02e 100%) !important; }
+.am .col:last-child i { background:linear-gradient(0deg,#17151f 0%,#1a2441 1.5%,#20366f 3.2%,#582b7a 5%,#f34d21 40%,#ff851d 75%,#ffd02e 100%) !important; }
+.am .track i { background:linear-gradient(90deg,#17151f 0%,#1a2441 1.5%,#20366f 3.2%,#582b7a 5%,#f34d21 40%,#ff851d 75%,#ffd02e 100%) !important; }
 .am .tabs button { font-size:12px; padding:4px 8px; }
-.am .tabs button.on { background:linear-gradient(90deg,#17151f 0%,#1a2441 10%,#20366f 21%,#582b7a 30%,#f34d21 58%,#ff851d 82%,#ffd02e 100%); color:#fff; }
+.am .tabs button.on { background:linear-gradient(90deg,#17151f 0%,#1a2441 1.5%,#20366f 3.2%,#582b7a 5%,#f34d21 40%,#ff851d 75%,#ffd02e 100%); color:#fff; }
 .daily-card { width:100%; max-width:520px; justify-self:start; text-align:left; }
 .daily-card .stats { justify-content:flex-start; }
 .am .daily-card { padding:12px; border-radius:16px; }
