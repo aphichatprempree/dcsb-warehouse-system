@@ -4242,7 +4242,7 @@ def _render_night_cards(day, v, files):
     delayed = _series("history", day, lambda r: r.get("hist_delayed", 0))
 
     received_card = (
-        _main_card("in", "Complete + นอกรอบ", complete, "ยอดรวมจากไฟล์ RP03",
+        _main_card("in", "Total Complete", complete, "ยอดรวมจากไฟล์ RP03",
                    [("ประมาณการรับทั้งหมด (RP01)", total), ("ประมาณการรับ (Inventory)", inv)],
                    complete_series, _delta_chip(complete_series), chart_color="#5b7ea8")
     )
