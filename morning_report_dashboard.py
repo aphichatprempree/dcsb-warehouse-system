@@ -6525,7 +6525,7 @@ def _render_night_cards(day, v, files):
         f'<div class="grid" style="grid-template-columns:1fr 1fr 1fr">{_daily_card("history", day, done, 1)}'
         f'{source}{later}</div>'
     )
-    _show_cards("สถานการณ์งานรับกะเช้า", f'<div class="head-meta"><span class="head-date">ประจำวันที่ {day:%d/%m/%Y}</span><span class="head-period">งานรับและงานค้างส่ง 00.00-22.00 น.</span></div>', body, "#c3dcfb")
+    _show_cards("สถานการณ์งานรับกะดึก", f'<div class="head-meta"><span class="head-date">ประจำวันที่ {day:%d/%m/%Y}</span><span class="head-period">งานรับและงานค้างส่ง 00.00-22.00 น.</span></div>', body, "#c3dcfb")
 
 
 def _chip_row(files, page_id):
