@@ -6184,6 +6184,11 @@ h2{font-size:17px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .two div{background:rgba(255,255,255,.16);border-radius:12px;padding:8px 10px;font-size:12px}.two b{display:block;font-size:22px}
 .two.light div{background:rgba(255,255,255,.75)}
+.two.light .status-active { background:#e4efff; border-left:3px solid #3978c8; padding-left:7px; }
+.two.light .status-waiting { background:#fff2d4; border-left:3px solid #d39a20; padding-left:7px; }
+.two.light .status-missing-night { background:#ffe4e2; border-left:3px solid #d94b45; padding-left:7px; }
+.two.light .status-missing-morning { background:#ffede6; border-left:3px solid #e77a50; padding-left:7px; }
+
 .file{display:flex;align-items:center;gap:12px;border-radius:16px;padding:12px 16px;margin-top:10px;background:rgba(255,255,255,.65);font-size:16px}
 .file.first{background:#111218;color:#fff}.file div{flex:1}.file small{display:block;font-size:13px;opacity:.65}
 .bars{display:flex;align-items:flex-end;gap:7px;height:100%}
@@ -6278,12 +6283,8 @@ def _series(page, end, values_of, days=12):
 
 
 def _delta_chip(series, css="g", neutral=False):
-    today, before = series[-1][1], series[-2][1]
-    if today is None or not before:
-        return ""
-    change = (today - before) / before * 100
-    tone = css if neutral else ("g" if change >= 0 else "r")
-    return f'<span class="chip {tone}">{change:+.1f}% จากเมื่อวาน</span>'
+    """ปิดป้ายเปอร์เซ็นต์เปรียบเทียบเมื่อวานบนหัวการ์ด"""
+    return ""
 
 
 def _bars(series, height, labels=True, numbers=False):
@@ -6353,7 +6354,7 @@ def _icon(name):
             f'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{_ICONS[name]}</svg></span>')
 
 
-def _lollipop(series, width=820, height=160):
+def _lollipop(series, width=820, height=160, color=None):
     """กราฟเส้นจุดรายวัน: ป้ายดำคือวันที่เลือก ป้ายขาวคือค่าต่ำสุด"""
     known = [(i, v) for i, (_, v) in enumerate(series) if v is not None]
     step = (width - 40) / (len(series) - 1)
@@ -6368,23 +6369,34 @@ def _lollipop(series, width=820, height=160):
             x = 20 + i * step
             y = base - 60 - ((v - low) / (high - low) if high > low else 0.5) * 60
             last = i == len(series) - 1
-            parts.append(f'<line x1="{x:.0f}" y1="{y:.0f}" x2="{x:.0f}" y2="{base}" stroke="#c9c9d2" stroke-width="2"/>'
-                         f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{8 if last else 5}" fill="#111218" stroke="#fff" stroke-width="{4 if last else 0}"/>')
+            line_color = color or "#c9c9d2"
+            point_color = color or "#111218"
+            parts.append(f'<line x1="{x:.0f}" y1="{y:.0f}" x2="{x:.0f}" y2="{base}" stroke="{line_color}" stroke-opacity="{0.3 if color else 1}" stroke-width="2"/>'
+                         f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{8 if last else 5}" fill="{point_color}" stroke="#fff" stroke-width="{4 if last else 0}"/>')
             if last or (i == low_index and high > low):
                 label = f"{_n(v)}{' วันที่เลือก' if last else ' ต่ำสุด'}"
                 cx = min(max(x, 100), width - 100)
-                parts.append(f'<rect x="{cx - 75:.0f}" y="{y - 44:.0f}" width="150" height="30" rx="15" fill="{"#111218" if last else "#fff"}"/>'
-                             f'<text x="{cx:.0f}" y="{y - 24:.0f}" text-anchor="middle" font-size="14" font-weight="600" fill="{"#fff" if last else "#111218"}">{label}</text>')
+                parts.append(f'<rect x="{cx - 75:.0f}" y="{y - 44:.0f}" width="150" height="30" rx="15" fill="{(color or "#111218") if last else "#fff"}"/>'
+                             f'<text x="{cx:.0f}" y="{y - 24:.0f}" text-anchor="middle" font-size="14" font-weight="600" fill="{"#fff" if last else (color or "#111218")}">{label}</text>')
     return f'<svg viewBox="0 0 {width} {height}" width="100%">{"".join(parts)}</svg>'
 
 
-def _main_card(icon, title, value, note, pairs, series, chip):
-    boxes = "".join(f"<div>{label}<b>{number if isinstance(number, str) else _n(number)}</b></div>" for label, number in pairs)
+def _main_card(icon, title, value, note, pairs, series, chip, chart_color=None):
+    status_classes = {
+        "กำลังลงสินค้า": "status-active",
+        "InTransit Check-in แล้ว": "status-waiting",
+        "Supplier กะดึก": "status-missing-night",
+        "Supplier กะเช้า": "status-missing-morning",
+    }
+    boxes = "".join(
+        f'<div class="{status_classes.get(label, "")}">{label}<b>{number if isinstance(number, str) else _n(number)}</b></div>'
+        for label, number in pairs
+    )
     return ('<div class="c" style="display:flex;flex-direction:column">'
             f'<div class="top"><div class="ttl">{_icon(icon)}{title}</div>{chip}</div>'
             f'<div><span class="big" style="font-size:44px">{_n(value)}</span><span class="unit">Pallets</span></div>'
             f'<div class="mut">{note}</div><div class="two light">{boxes}</div>'
-            f'<div style="margin-top:auto">{_lollipop(series)}</div></div>')
+            f'<div style="margin-top:auto">{_lollipop(series, color=chart_color)}</div></div>')
 
 
 def _progress(label, value, share, sub=""):
@@ -6437,7 +6449,7 @@ def _render_morning_cards(day, v, files):
                      f'Supplier ค้างรับ {_n(missing)} Pallets · {_ratio(missing, v["inv_all"]):.2f}% ของประมาณการ',
                      [("กำลังลงสินค้า", v["recv_start"]), ("InTransit Check-in แล้ว", v["in_transit"]),
                       ("Supplier กะดึก", v["sup_night_missing"]), ("Supplier กะเช้า", v["sup_morning_missing"])],
-                     left_series, _delta_chip(left_series, "r", True))
+                     left_series, _delta_chip(left_series, "r", True), chart_color="#d94b45")
     )
     share = _ratio(complete, v["inv_all"])
     complete_card = (
@@ -6478,7 +6490,7 @@ def _render_night_cards(day, v, files):
                    received, _delta_chip(received))
         + _main_card("warn", "ยอดไม่ได้รับ", not_received, f"{_ratio(not_received, total):.2f}% ของยอดรับ",
                      [("ยังไม่ยื่นบิล", v["hist_not_billed"]), ("Reject / ส่งไม่ครบ PO", v["hist_not_po"])],
-                     missed, _delta_chip(missed, "r", True))
+                     missed, _delta_chip(missed, "r", True), chart_color="#d94b45")
     )
     source = (
         '<div class="c"><h2>ที่มายอด Complete</h2>'
