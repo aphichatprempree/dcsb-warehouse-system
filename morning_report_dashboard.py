@@ -5673,7 +5673,7 @@ SERVICE_LEVEL_TILE = (
 
 # ลำดับต้องตรงกับ NAV: Night, Morning, Close JOB, Service Level
 # นำหน้าให้เฉพาะเจาะจงกว่ากฎเมนูเดิม (ซึ่งใช้ !important)
-_TILE = ('html body:has(.st-key-nav_menu):has(.st-key-nav_menu) '
+_TILE = ('html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) '
          '[data-testid="stSidebar"] .st-key-nav_menu [role="radiogroup"]')
 SERVICE_LEVEL_NAV_CSS = "<style>" + f"""
 {_TILE} > * {{ width:100%; }}
@@ -5693,7 +5693,7 @@ SERVICE_LEVEL_NAV_CSS = "<style>" + f"""
     for number, image in enumerate((NIGHT_ICON, MORNING_ICON, CLOSE_JOB_ICON, SERVICE_LEVEL_TILE), start=1)
 ) + "</style>"
 
-# ปุ่มเมนูและปุ่มระบบในแถบข้างขนาดกลาง ประมาณ 70% ของเดิม (ต่อท้ายเพื่อทับขนาดเดิม)
+# ปรับเมนูและปุ่มระบบในแถบข้างให้กระชับและเรียงเป็นหมวด
 _SYS = 'html body [data-testid="stSidebar"] .st-key-sys_tiles'
 SMALL_TILE_CSS = "<style>" + f"""
 {_TILE} {{ width:70% !important; margin:0 auto .3rem !important; gap:.75rem !important; }}
@@ -5708,6 +5708,44 @@ SMALL_TILE_CSS = "<style>" + f"""
 {_SYS} button p {{ font-size:.6rem !important; line-height:1.35 !important; }}
 {_SYS} button p::first-line {{ font-size:1.05rem !important; }}
 {_SYS} button p, {_SYS} button p * {{ white-space:pre-wrap !important; overflow:visible !important; text-overflow:clip !important; }}
+
+{_TILE} {{ width:100% !important; margin:0 auto .25rem !important; display:flex !important; flex-direction:column !important; gap:4px !important; background:rgba(255,255,255,.62); border:1px solid #fff; border-radius:16px; padding:6px !important; }}
+{_TILE} > * {{ width:100% !important; }}
+{_TILE} label {{ position:relative; width:100% !important; min-height:40px !important; height:40px !important; aspect-ratio:auto !important; padding:0 10px 0 42px !important; overflow:hidden; display:flex !important; align-items:center !important; justify-content:flex-start !important; border-radius:11px !important; border:1px solid transparent !important; background:transparent !important; background-image:none !important; box-shadow:none !important; }}
+{_TILE} > *:nth-child(1) label, {_TILE} > label:nth-child(1) {{ background:none !important; }}
+{_TILE} > *:nth-child(2) label, {_TILE} > label:nth-child(2) {{ background:none !important; }}
+{_TILE} > *:nth-child(3) label, {_TILE} > label:nth-child(3) {{ background:none !important; }}
+{_TILE} > *:nth-child(4) label, {_TILE} > label:nth-child(4) {{ background:none !important; }}
+{_TILE} label::before {{ position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:17px; line-height:1; }}
+{_TILE} > *:nth-child(1) label::before, {_TILE} > label:nth-child(1)::before {{ content:"🌙"; }}
+{_TILE} > *:nth-child(2) label::before, {_TILE} > label:nth-child(2)::before {{ content:"☀️"; }}
+{_TILE} > *:nth-child(3) label::before, {_TILE} > label:nth-child(3)::before {{ content:"⏻"; }}
+{_TILE} > *:nth-child(4) label::before, {_TILE} > label:nth-child(4)::before {{ content:"📋"; }}
+{_TILE} label p {{ color:#30384c !important; font-size:.78rem !important; font-weight:600 !important; line-height:1.2; text-align:left; white-space:nowrap; text-shadow:none !important; -webkit-text-fill-color:#30384c !important; }}
+{_TILE} label:has(input:checked) {{ background:#20243a !important; border-color:#20243a !important; box-shadow:0 3px 8px rgba(25,35,70,.16) !important; }}
+{_TILE} label:has(input:checked) p {{ color:#fff !important; -webkit-text-fill-color:#fff !important; }}
+{_TILE} label:hover:not(:has(input:checked)) {{ background:rgba(232,237,247,.9) !important; }}
+{_SYS} {{ width:100% !important; margin:4px auto 0 !important; }}
+{_SYS} [data-testid="stHorizontalBlock"] {{ gap:.45rem !important; }}
+{_SYS} button {{ min-height:44px !important; height:44px; padding:.2rem .1rem !important; border-radius:11px !important; }}
+{_SYS} button p {{ font-size:.64rem !important; line-height:1.2 !important; }}
+{_SYS} button p::first-line {{ font-size:.95rem !important; }}
+{_SYS} button p, {_SYS} button p * {{ white-space:pre-wrap !important; overflow:visible !important; text-overflow:clip !important; }}
+html body [data-testid="stApp"] [data-testid="stSidebarContent"] {{ padding:.65rem .75rem .9rem !important; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head {{ gap:.55rem; margin:0 0 .2rem; padding:.15rem .2rem; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .logo {{ flex-basis:38px; height:38px; border-radius:11px; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .logo svg {{ width:23px; height:23px; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .t1 {{ font-size:1.1rem; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .t2 {{ font-size:.7rem; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .t3 {{ font-size:.52rem; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] .sb-label {{ margin:9px 3px 3px; padding:0; font-size:.64rem; letter-spacing:.07em; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] [class*="st-key-imp_show_"] {{ padding:.45rem .5rem .15rem; border:1px solid rgba(255,255,255,.9); border-radius:13px; background:rgba(255,255,255,.32); }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] {{ padding:.35rem .45rem; gap:.2rem; border-radius:11px; min-height:54px; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] [data-testid="stFileUploaderDropzoneInstructions"] {{ gap:.15rem; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button {{ padding:.16rem .55rem; font-size:.7rem; }}
+html body [data-testid="stApp"] [data-testid="stDateInput"] {{ margin-bottom:.15rem; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{ gap:.34rem !important; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] .sb-foot {{ margin-top:.25rem; padding:.45rem; border-radius:12px; background:rgba(255,255,255,.42); }}
 """ + "</style>"
 
 SERVICE_LEVEL_CSS = """<style>
@@ -6123,53 +6161,53 @@ CARD_CSS = """
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'IBM Plex Sans Thai',sans-serif;color:#111218;background:transparent;overflow:hidden}
-#d{width:2272px;padding:30px;border-radius:56px;border:2px solid #fff;transform-origin:0 0;
+#d{width:1600px;padding:18px;border-radius:28px;border:2px solid #fff;transform-origin:0 0;
  background:radial-gradient(900px 600px at 45% 8%,var(--glow),transparent 70%),linear-gradient(150deg,#e6eaf8,#f5f2f7 45%,#e4dcf0 85%,#e2eafb)}
 #d.pm{background:radial-gradient(900px 600px at 45% 8%,var(--glow),transparent 70%),linear-gradient(150deg,#dde9f8,#eef4fb 45%,#d3e3f3 80%,#d9eef4)}
-.ico{width:66px;height:66px;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none;box-shadow:0 4px 12px rgba(40,45,90,.1);color:#111218}
-.ttl{display:flex;align-items:center;gap:20px;font-size:30px;color:#3d4050;font-weight:600}
-.head{display:flex;align-items:baseline;gap:22px;padding:6px 0 30px}
-.head h1{font-size:46px}.head span{font-size:25px;color:#6c6e7a}
-.grid{display:grid;gap:26px;margin-bottom:26px}
-.c{background:rgba(255,255,255,.55);border:2px solid #fff;border-radius:38px;padding:36px;box-shadow:0 12px 34px rgba(40,45,90,.09);min-width:0}
-.top{display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:27px;color:#555866}
-.chip{border-radius:40px;padding:7px 20px;font-size:23px;font-weight:600;white-space:nowrap;background:#ecedf3;color:#222}
+.ico{width:42px;height:42px;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none;box-shadow:0 4px 12px rgba(40,45,90,.1);color:#111218}
+.ttl{display:flex;align-items:center;gap:12px;font-size:21px;color:#3d4050;font-weight:600}
+.head{display:flex;align-items:baseline;gap:14px;padding:2px 0 16px}
+.head h1{font-size:30px}.head span{font-size:16px;color:#6c6e7a}
+.grid{display:grid;gap:14px;margin-bottom:14px}
+.c{background:rgba(255,255,255,.55);border:1px solid #fff;border-radius:22px;padding:18px;box-shadow:0 12px 34px rgba(40,45,90,.09);min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:17px;color:#555866}
+.chip{border-radius:40px;padding:4px 11px;font-size:14px;font-weight:600;white-space:nowrap;background:#ecedf3;color:#222}
 .g{background:#dcf2e4;color:#17663a}.r{background:#fbe0dc;color:#a52316}.w{background:#fff;color:#111}
-.big{font-size:96px;font-weight:700;line-height:1.15}.num{font-size:64px;font-weight:700;line-height:1.1}
-.unit{font-size:27px;color:#555866;margin-left:8px;font-weight:400}.mut{font-size:23px;color:#777a86}
-h2{font-size:31px}
+.big{font-size:58px;font-weight:700;line-height:1.15}.num{font-size:40px;font-weight:700;line-height:1.1}
+.unit{font-size:17px;color:#555866;margin-left:8px;font-weight:400}.mut{font-size:14px;color:#777a86}
+h2{font-size:21px}
 .spread{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
 .hero{color:#fff;border:0}.hero .top,.hero .unit,.hero .mut{color:#fff}
 .navy{background:linear-gradient(150deg,#343b4d,#4b5874)}.wine{background:linear-gradient(150deg,#7a4a55,#99636d)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:28px 0}
-.two div{background:rgba(255,255,255,.16);border-radius:24px;padding:20px 28px;font-size:24px}.two b{display:block;font-size:50px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.two div{background:rgba(255,255,255,.16);border-radius:16px;padding:11px 14px;font-size:15px}.two b{display:block;font-size:30px}
 .two.light div{background:rgba(255,255,255,.75)}
-.file{display:flex;align-items:center;gap:24px;border-radius:26px;padding:22px 30px;margin-top:20px;background:rgba(255,255,255,.65);font-size:27px}
-.file.first{background:#111218;color:#fff}.file div{flex:1}.file small{display:block;font-size:22px;opacity:.65}
-.bars{display:flex;align-items:flex-end;gap:14px;height:100%}
-.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;min-width:0;font-size:22px;color:#666}
-.col i{display:block;width:100%;max-width:62px;border-radius:14px 14px 5px 5px;background:linear-gradient(#98989e,#dddde3)}
+.file{display:flex;align-items:center;gap:12px;border-radius:16px;padding:12px 16px;margin-top:10px;background:rgba(255,255,255,.65);font-size:16px}
+.file.first{background:#111218;color:#fff}.file div{flex:1}.file small{display:block;font-size:13px;opacity:.65}
+.bars{display:flex;align-items:flex-end;gap:10px;height:100%}
+.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;min-width:0;font-size:14px;color:#666}
+.col i{display:block;width:100%;max-width:44px;border-radius:10px 14px 5px 5px;background:linear-gradient(#98989e,#dddde3)}
 .col:last-child i{background:#111218}.col:last-child{font-weight:700;color:#111}
-.col em{font-style:normal;font-size:20px;white-space:nowrap}
+.col em{font-style:normal;font-size:13px;white-space:nowrap}
 .hero .col i{background:rgba(255,255,255,.34)}.hero .col:last-child i{background:#fff}.hero .col,.hero .col:last-child{color:#fff}
-.track{height:16px;border-radius:9px;background:rgba(255,255,255,.85);overflow:hidden;flex:1;box-shadow:inset 0 0 0 1px #e3e3ea}
+.track{height:10px;border-radius:9px;background:rgba(255,255,255,.85);overflow:hidden;flex:1;box-shadow:inset 0 0 0 1px #e3e3ea}
 .track i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#111218,#666977)}
-.row{margin-top:32px;font-size:27px;font-weight:600}.row .spread{margin-bottom:10px}
-.line{display:flex;align-items:center;gap:20px;font-size:21px;font-weight:400;color:#777a86}
-.tile{background:rgba(255,255,255,.75);border-radius:28px;padding:26px 30px;margin-top:22px}
-.stats{display:flex;margin:24px 0}.stats div{flex:1;border-left:2px solid #ddd;padding-left:22px;font-size:23px;color:#777a86}
-.stats b{display:block;font-size:40px;color:#111218}
+.row{margin-top:18px;font-size:17px;font-weight:600}.row .spread{margin-bottom:6px}
+.line{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:400;color:#777a86}
+.tile{background:rgba(255,255,255,.75);border-radius:18px;padding:16px 18px;margin-top:14px}
+.stats{display:flex;margin:14px 0}.stats div{flex:1;border-left:1px solid #ddd;padding-left:12px;font-size:14px;color:#777a86}
+.stats b{display:block;font-size:25px;color:#111218}
 .tabs{display:flex;background:#fff;border-radius:40px;padding:5px}
-.tabs button{border:0;background:none;font:600 23px 'IBM Plex Sans Thai',sans-serif;padding:11px 28px;border-radius:30px;cursor:pointer}
+.tabs button{border:0;background:none;font:600 14px 'IBM Plex Sans Thai',sans-serif;padding:7px 14px;border-radius:30px;cursor:pointer}
 .tabs button.on{background:#111218;color:#fff}
-.mini{width:130px;flex:none}.mini .bars{gap:4px}.mini i{border-radius:4px!important}
-.empty{display:flex;align-items:center;justify-content:center;height:100%;font-size:24px;color:#888}
+.mini{width:90px;flex:none}.mini .bars{gap:4px}.mini i{border-radius:4px!important}
+.empty{display:flex;align-items:center;justify-content:center;height:100%;font-size:16px;color:#888}
 svg{display:block;overflow:visible}
 @media(max-width:800px){#d{width:760px}.grid{grid-template-columns:1fr!important}.grid>*{grid-column:auto!important;grid-row:auto!important}.head{flex-wrap:wrap}}
 """
 
 CARD_JS = """
-function fit(){var d=document.getElementById('d'),w=document.documentElement.clientWidth,s=w/(w<=800?760:2272);if(!w)return;
+function fit(){var d=document.getElementById('d'),w=document.documentElement.clientWidth,s=Math.min(1,w/(w<=800?760:1600));if(!w)return;
 d.style.transform='scale('+s+')';var h=Math.ceil(d.offsetHeight*s)+4;
 try{var f=window.frameElement;f.style.height=h+'px';f.height=h}catch(e){}}
 function tab(b,id){var c=b.closest('.c');c.querySelectorAll('.tabs button').forEach(function(x){x.classList.toggle('on',x===b)});
@@ -6257,9 +6295,9 @@ def _daily_card(page, end, values_of, span):
             body = (f'<div class="stats"><div>สะสม {len(known)} วันที่มีข้อมูล<b>{_n(total)}</b></div>'
                     f'<div>เฉลี่ยต่อวัน<b>{_n(round(total / len(known)))}</b></div>'
                     f'<div>สูงสุด<b>{peak_day:%d/%m} · {_n(peak)}</b></div></div>'
-                    + _bars(series, 360, numbers=True))
+                    + _bars(series, 220, numbers=True))
         else:
-            body = '<div style="height:470px"><div class="empty">ยังไม่มีข้อมูลที่บันทึกไว้</div></div>'
+            body = '<div style="height:280px"><div class="empty">ยังไม่มีข้อมูลที่บันทึกไว้</div></div>'
         return f'<div data-view="{key}" style="display:{"block" if shown else "none"}">{body}</div>'
 
     return (f'<div class="c" style="grid-column:span {span}"><div class="spread" style="align-items:center">'
@@ -6310,21 +6348,9 @@ def _main_card(icon, title, value, note, pairs, series, chip):
     boxes = "".join(f"<div>{label}<b>{number if isinstance(number, str) else _n(number)}</b></div>" for label, number in pairs)
     return ('<div class="c" style="display:flex;flex-direction:column">'
             f'<div class="top"><div class="ttl">{_icon(icon)}{title}</div>{chip}</div>'
-            f'<div><span class="big" style="font-size:130px">{_n(value)}</span><span class="unit">Pallets</span></div>'
+            f'<div><span class="big" style="font-size:64px">{_n(value)}</span><span class="unit">Pallets</span></div>'
             f'<div class="mut">{note}</div><div class="two light">{boxes}</div>'
             f'<div style="margin-top:auto">{_lollipop(series)}</div></div>')
-
-
-def _files_card(day, items, style=""):
-    rows = []
-    for i, (name, note, upload) in enumerate(items):
-        state = "นำเข้าแล้ว" if upload is not None else "ยังไม่เลือกไฟล์"
-        first = " first" if i == 0 and upload is not None else ""
-        chip = "w" if first else ("g" if upload is not None else "")
-        rows.append(f'<div class="file{first}"><div><b>{name}</b><small>{note}</small></div>'
-                    f'<span class="chip {chip}">{state}</span></div>')
-    return (f'<div class="c" style="{style}"><div class="spread"><h2>ไฟล์วันนี้ <span class="mut">{day:%d/%m}</span></h2>'
-            f'</div>{"".join(rows)}</div>')
 
 
 def _progress(label, value, share, sub=""):
@@ -6344,7 +6370,7 @@ def _show_cards(greeting, window, body, glow):
         f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CARD_CSS}</style></head><body>'
         f'<div id="d" class="{"am" if "เช้า" in greeting else "pm"}" style="--glow:{glow}"><div class="head"><h1>{greeting}</h1><span>{window}</span></div>{body}</div>'
         f'<script>{CARD_JS}</script></body></html>',
-        height=1100,
+        height=760,
         scrolling=False,
     )
 
@@ -6368,11 +6394,6 @@ def _render_morning_cards(day, v, files):
     got_series = _series("morning", day, received_of)
     left_series = _series("morning", day, remaining_of)
 
-    files_card = _files_card(day, [
-        ("RP01", "ยอดประมาณการและงานรับ", files["rp01_1610"]),
-        ("RP42", "สถานะ ASN", files["rp42"]),
-        ("RP03", "งานนอกรอบ", files["rp03"]),
-    ])
     top = (
         _main_card("in", "ยอดรับ", received,
                    f'ประมาณการรับ {_n(v["inv_all"])} Pallets · ตามไฟล์ RP01',
@@ -6383,7 +6404,6 @@ def _render_morning_cards(day, v, files):
                      [("กำลังลงสินค้า", v["recv_start"]), ("InTransit Check-in แล้ว", v["in_transit"]),
                       ("Supplier กะดึก", v["sup_night_missing"]), ("Supplier กะเช้า", v["sup_morning_missing"])],
                      left_series, _delta_chip(left_series, "r", True))
-        + files_card
     )
     share = _ratio(complete, v["inv_all"])
     complete_card = (
@@ -6397,8 +6417,8 @@ def _render_morning_cards(day, v, files):
         + '</div>'
     )
     body = (
-        f'<div class="grid" style="grid-template-columns:1fr 1fr .68fr">{top}</div>'
-        f'<div class="grid" style="grid-template-columns:1.9fr 1fr">{_daily_card("morning", day, done, 1)}'
+        f'<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">{top}</div>'
+        f'<div class="grid" style="grid-template-columns:1.65fr 1fr">{_daily_card("morning", day, done, 1)}'
         f'{complete_card}</div>'
     )
     _show_cards("สวัสดีตอนเช้า, DCSB", "Window Time 00.00-23.59 น.", body, "#f7d9c4")
@@ -6425,17 +6445,12 @@ def _render_night_cards(day, v, files):
         + _main_card("warn", "ยอดไม่ได้รับ", not_received, f"{_ratio(not_received, total):.2f}% ของยอดรับ",
                      [("ยังไม่ยื่นบิล", v["hist_not_billed"]), ("Reject / ส่งไม่ครบ PO", v["hist_not_po"])],
                      missed, _delta_chip(missed, "r", True))
-        + _files_card(day, [
-            ("RP01 16.10", "ยอดประมาณการและงานรับ", files["rp01_1610"]),
-            ("RP01 22.00", "ยอดรอบค่ำ", files["rp01_2200"]),
-            ("RP03", "งาน Complete", files["rp03"]),
-        ])
     )
     source = (
         '<div class="c"><h2>ที่มายอด Complete</h2>'
         + _progress("Complete ปกติ", regular, _ratio(regular, complete), "หักงานนอกรอบแล้ว")
         + _progress("นอกรอบ", extra, _ratio(extra, complete), "ส่วนย่อยของ RP03")
-        + f'<div class="tile" style="margin-top:80px"><div class="spread" style="font-size:27px;margin-bottom:14px">'
+        + f'<div class="tile" style="margin-top:32px"><div class="spread" style="font-size:18px;margin-bottom:8px">'
           f'<b>Complete เทียบงานรับ</b><b>{_ratio(complete, total):.2f}%</b></div><div class="line"><div class="track">'
           f'<i style="width:{min(_ratio(complete, total), 100):.1f}%"></i></div></div></div></div>'
     )
@@ -6447,21 +6462,21 @@ def _render_night_cards(day, v, files):
             f'stroke-dasharray="{share:.2f} 100" transform="rotate(-90 150 150)"/>')
 
     def legend(color, label, value):
-        return (f'<div class="spread" style="align-items:center;margin-top:16px;font-size:25px"><span>'
-                f'<i style="display:inline-block;width:18px;height:18px;border-radius:50%;background:{color};margin-right:12px"></i>{label}</span>'
+        return (f'<div class="spread" style="align-items:center;margin-top:9px;font-size:16px"><span>'
+                f'<i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:{color};margin-right:8px"></i>{label}</span>'
                 f'<b>{_n(value)} · {_ratio(value, not_received):.0f}%</b></div>')
 
     later = (
         '<div class="c"><h2>สัดส่วนยอดไม่ได้รับ</h2>'
-        f'<svg viewBox="0 0 300 300" width="300" height="300" style="margin:22px auto 6px">{ring}'
-        f'<text x="150" y="160" text-anchor="middle" font-size="62" font-weight="700" fill="#111218">{_n(not_received)}</text>'
-        '<text x="150" y="196" text-anchor="middle" font-size="22" fill="#777a86">Pallets</text></svg>'
+        f'<svg viewBox="0 0 300 300" width="210" height="210" style="margin:12px auto 4px">{ring}'
+        f'<text x="150" y="160" text-anchor="middle" font-size="48" font-weight="700" fill="#111218">{_n(not_received)}</text>'
+        '<text x="150" y="196" text-anchor="middle" font-size="18" fill="#777a86">Pallets</text></svg>'
         + legend("#111218", "ยังไม่ยื่นบิล", billed) + legend("#9a9ca8", "Reject / ไม่ครบ PO", rejected)
-        + f'<div class="tile spread" style="align-items:center;font-size:25px"><span>เลื่อนส่ง (แยกยอด)</span><b>{_n(v["hist_delayed"])}</b></div></div>'
+        + f'<div class="tile spread" style="align-items:center;font-size:16px"><span>เลื่อนส่ง (แยกยอด)</span><b>{_n(v["hist_delayed"])}</b></div></div>'
     )
     body = (
-        f'<div class="grid" style="grid-template-columns:1fr 1fr .68fr">{top}</div>'
-        f'<div class="grid" style="grid-template-columns:1.72fr 1.16fr 1fr">{_daily_card("history", day, done, 1)}'
+        f'<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">{top}</div>'
+        f'<div class="grid" style="grid-template-columns:1.45fr 1fr 1fr">{_daily_card("history", day, done, 1)}'
         f'{source}{later}</div>'
     )
     _show_cards("สวัสดีตอนดึก, DCSB", "งานรับและงานค้างส่ง 00.00-22.00 น.", body, "#c3dcfb")
