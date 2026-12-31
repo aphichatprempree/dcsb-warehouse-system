@@ -3974,6 +3974,7 @@ svg{display:block;overflow:visible}.lollipop{height:100px}
 .am .col:last-child i { background:linear-gradient(0deg,#17151f 0%,#1a2441 10%,#20366f 21%,#582b7a 30%,#f34d21 58%,#ff851d 82%,#ffd02e 100%) !important; }
 .am .track i { background:linear-gradient(90deg,#17151f 0%,#1a2441 10%,#20366f 21%,#582b7a 30%,#f34d21 58%,#ff851d 82%,#ffd02e 100%) !important; }
 .am .tabs button { font-size:12px; padding:4px 8px; }
+.am .tabs button.on { background:linear-gradient(90deg,#17151f 0%,#1a2441 10%,#20366f 21%,#582b7a 30%,#f34d21 58%,#ff851d 82%,#ffd02e 100%); color:#fff; }
 .daily-card { width:100%; max-width:520px; justify-self:start; text-align:left; }
 .daily-card .stats { justify-content:flex-start; }
 .am .daily-card { padding:12px; border-radius:16px; }
