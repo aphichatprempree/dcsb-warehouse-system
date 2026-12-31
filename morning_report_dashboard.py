@@ -4234,17 +4234,17 @@ def _render_night_cards(day, v, files):
     regular = max(0, v["hist_complete"] - extra)
     complete = regular + extra
 
-    received = _series("history", day, lambda r: r.get("hist_total_recv", 0))
-    missed = _series("history", day, lambda r: r.get("hist_not_po", 0) + r.get("hist_not_billed", 0))
-    delayed = _series("history", day, lambda r: r.get("hist_delayed", 0))
-
     def done(r):
         return max(r.get("hist_complete", 0), r.get("hist_extra", 0) or 0)
 
+    complete_series = _series("history", day, done)
+    missed = _series("history", day, lambda r: r.get("hist_not_po", 0) + r.get("hist_not_billed", 0))
+    delayed = _series("history", day, lambda r: r.get("hist_delayed", 0))
+
     received_card = (
-        _main_card("in", "ยอดรับทั้งหมด", total, "ตามไฟล์ RP01",
-                   [("ประมาณการรับ (Inventory)", inv), ("Complete + นอกรอบ", complete), ("รับได้ต่อประมาณการ", f"{_ratio(total, inv):.2f}%")],
-                   received, _delta_chip(received), chart_color="#5b7ea8")
+        _main_card("in", "Complete + นอกรอบ", complete, "ยอดรวมจากไฟล์ RP03",
+                   [("ประมาณการรับทั้งหมด (RP01)", inv), ("Complete ต่อประมาณการ", f"{_ratio(complete, inv):.2f}%")],
+                   complete_series, _delta_chip(complete_series), chart_color="#5b7ea8")
     )
     missed_card = _main_card(
         "warn" if not_received else "check", "ยอดไม่ได้รับ", not_received,
