@@ -2459,6 +2459,12 @@ html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_c
 html body .close-progress-fill:not(#x):not(#y) { background:linear-gradient(90deg,#2e9e68,#5cc995) !important; }
 html body [data-testid="stMain"]:not(#x):not(#y) .st-key-close_job_check_card button { background:#13233f !important; width:100%; }
 html body [data-testid="stMain"]:not(#x):not(#y) .st-key-close_job_check_card button * { color:#fff !important; -webkit-text-fill-color:#fff !important; }
+/* Check list: ตัวอักษรสีดำ */
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card[class][class]:not(#x):not(#y) .close-job-title,
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card[class][class]:not(#x):not(#y) [data-testid="stCheckbox"] label p,
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card[class][class]:not(#x):not(#y) [data-testid="stCheckbox"] label:has(input:checked) p,
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card[class][class]:not(#x):not(#y) .close-progress-text,
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-close_job_check_card[class][class]:not(#x):not(#y) .close-caption { color:#000 !important; -webkit-text-fill-color:#000 !important; }
 </style>"""
 
 
@@ -4300,9 +4306,9 @@ def _render_night_cards(day, v, files):
           f'<i style="width:{min(_ratio(complete, total), 100):.1f}%"></i></div></div></div></div>'
     )
     parts = [  # (ชื่อ, ยอด, สีอ่อน, สีเข้ม)
-        ("ยังไม่ยื่นบิล", v["hist_not_billed"], "#FFD895", "#F58A07"),
-        ("Reject / ไม่ครบ PO", v["hist_not_po"], "#5EEAD4", "#115E59"),
-        ("เลื่อนส่ง", v["hist_delayed"], "#C4606C", "#5B0F1F"),
+        ("ยังไม่ยื่นบิล", v["hist_not_billed"], "#C4606C", "#5B0F1F"),
+        ("Reject / ไม่ครบ PO", v["hist_not_po"], "#FFD895", "#F58A07"),
+        ("เลื่อนส่ง", v["hist_delayed"], "#5EEAD4", "#115E59"),
     ]
     gap = 0.9 if sum(1 for _, q, _, _ in parts if q > 0) > 1 else 0
     arcs, rows, start = "", "", 0.0
