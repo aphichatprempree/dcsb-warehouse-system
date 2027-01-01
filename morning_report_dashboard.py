@@ -473,37 +473,70 @@ HISTORY_TABS = (
 )
 
 
-def _select_history_tab(key):
-    st.session_state["_history_tab"] = key
+# โทนส้มของหน้า Morning (ชุดเดียวกับกราฟและปุ่ม "12 วัน" ในการ์ดด้านบน)
+_M = 'html body [data-testid="stMain"] '
+MORNING_THEME_CSS = (
+    f'{_M}[class*="st-key-morning_tab_"] button {{ background:linear-gradient(180deg,#FFFFFF,#FFF5EC) !important;'
+    ' border-top-color:#FFC796 !important; }'
+    f'{_M}[class*="st-key-morning_panel_"][class*="st-key-morning_panel_"]:not([class*="_head"])'
+    f' {{ background:linear-gradient(180deg,#FFFFFF,#FFF3E8) !important; border-color:#FBD9BD !important; }}'
+    f'{_M}.st-key-morning_panel_table .report-wrap {{ background:linear-gradient(180deg,#FFFFFF,#FFF1E5) !important;'
+    ' border:1px solid #F9C9A3 !important; box-shadow:0 3px 8px rgba(180,80,20,.12),inset 0 1px 0 #fff !important; }'
+    f'{_M}.st-key-morning_panel_table .report-head, {_M}.st-key-morning_panel_table .report-group {{ border-bottom-color:#F9C9A3 !important; }}'
+    f'{_M}.st-key-morning_panel_edit [data-testid="stNumberInput"] button,'
+    f'{_M}.st-key-morning_panel_edit [data-testid="stNumberInput"] button * {{ color:#E8541C !important; -webkit-text-fill-color:#E8541C !important; }}'
+)
 
 
-def _render_history_tabs():
+MORNING_TABS = (
+    ("table", "📄 ตารางสรุป", "ดูรายงานการรับสินค้าประจำวัน"),
+    ("edit", "✏️ แก้ไขข้อมูล", "ปรับปรุงข้อมูลรายงานประจำวัน"),
+)
+
+
+def _select_history_tab(state, key):
+    st.session_state[state] = key
+
+
+def _render_history_tabs(tabs=HISTORY_TABS, prefix="hist", accent=("#0B6BD3", "#9CC2F5", "#CFE3FF")):
     """ปุ่มการ์ด 3 ใบ · เนื้อหาทุกส่วนยังถูกสร้างตามเดิม แค่ซ่อนส่วนที่ไม่ได้เลือก (ค่าที่กรอกไว้ไม่หาย)"""
-    selected = st.session_state.get("_history_tab", "po")
+    state = f"_{prefix}_tab"
+    selected = st.session_state.get(state, tabs[0][0])
     hidden = ",".join(
-        f'html body [data-testid="stMain"] .st-key-hist_panel_{key}' for key, _, _ in HISTORY_TABS if key != selected
+        f'html body [data-testid="stMain"] .st-key-{prefix}_panel_{key}' for key, _, _ in tabs if key != selected
     )
-    card = 'html body [data-testid="stMain"] [class*="st-key-hist_tab_"] button'
-    active = f'html body [data-testid="stMain"] .st-key-hist_tab_{selected} button'
+    card = f'html body [data-testid="stMain"] [class*="st-key-{prefix}_tab_"] button'
+    active = f'html body [data-testid="stMain"] .st-key-{prefix}_tab_{selected} button'
     ink = "color:#111218 !important; -webkit-text-fill-color:#111218 !important;"
     st.markdown(
         "<style>"
         f"{hidden} {{ display:none !important; }}"
+        f'html body [data-testid="stMain"] [class*="st-key-{prefix}_panel_"]:not([class*="_head"]) {{ background:{GLASS_BG} !important;'
+        f" border:1px solid rgba(255,255,255,.95) !important; border-radius:14px !important; box-shadow:{GLASS_SHADOW} !important; }}"
         f"{card} {{ width:100%; min-height:86px; background:{GLASS_BG} !important;"
         " border:1px solid rgba(255,255,255,.95) !important; border-top:5px solid #C5D6EE !important;"
         f" border-radius:14px !important; box-shadow:{GLASS_SHADOW} !important; }}"
         f"{card}:hover {{ transform:translateY(-2px); }}"
         f"{card} p {{ {ink} font-size:14px; }}"
         f"{card} p strong {{ font-size:19px; {ink} }}"
-        f"{active} {{ background:linear-gradient(145deg,#FFFFFF,#CFE3FF) !important;"
-        " border-color:#9CC2F5 !important; border-top-color:#0B6BD3 !important; }"
+        f"{active} {{ background:linear-gradient(145deg,#FFFFFF,{accent[2]}) !important;"
+        f" border-color:{accent[1]} !important; border-top-color:{accent[0]} !important; }}"
         "</style>",
         unsafe_allow_html=True,
     )
-    for column, (key, title, hint) in zip(st.columns(3, gap="small"), HISTORY_TABS):
+    if prefix == "morning":
+        # ใส่ท้ายสุดเพื่อทับโทนฟ้าของชุดพื้นฐาน · ปุ่มที่เลือกไล่สีส้มเหมือนปุ่ม "12 วัน"
+        st.markdown(
+            f"<style>{MORNING_THEME_CSS}"
+            f"{active} {{ background:linear-gradient(90deg,#F34D21,#FF851D) !important;"
+            " border-color:#F34D21 !important; border-top-color:#FFD02E !important; }"
+            f"{active} p, {active} p strong {{ color:#fff !important; -webkit-text-fill-color:#fff !important; }}</style>",
+            unsafe_allow_html=True,
+        )
+    for column, (key, title, hint) in zip(st.columns(len(tabs), gap="small"), tabs):
         with column:
             st.button(
-                f"**{title}**  \n{hint}", key=f"hist_tab_{key}", on_click=_select_history_tab, args=(key,),
+                f"**{title}**  \n{hint}", key=f"{prefix}_tab_{key}", on_click=_select_history_tab, args=(state, key),
                 use_container_width=True,
             )
 
@@ -5188,7 +5221,8 @@ elif sheet_selection == NAV[1]:
         ("งานรับคงเหลือทั้งหมด\nSupplier ที่ยังไม่มาส่งกะเช้า (05.00-17.00)", f"{sup_morning_missing:,}", False),
         ("(%) Supplier ค้างรับรวม", f"{pct_remaining:.2f}%", True),
     ]
-    with st.expander("📄 ตารางสรุปรายงาน", expanded=False):
+    _render_history_tabs(MORNING_TABS, "morning", ("#F26A21", "#F7B98F", "#FFE3CF"))
+    with st.container(border=True, key="morning_panel_table"):
         st.markdown(
             report_table(
                 "รายงานการรับสินค้าประจำวันที่",
@@ -5202,7 +5236,7 @@ elif sheet_selection == NAV[1]:
             unsafe_allow_html=True,
         )
 
-    with st.expander("✏️ ปรับปรุงข้อมูลรายงานประจำวัน", expanded=False):
+    with st.container(border=True, key="morning_panel_edit"):
         col_a, col_b, col_c = st.columns(3, gap="small")
         with col_a:
             inv_all = st.number_input(
