@@ -4461,7 +4461,7 @@ def _render_night_cards(day, v, files):
         ("เลื่อนส่ง", v["hist_delayed"], "#5EEAD4", "#115E59"),
     ]
     gap = 0.9 if sum(1 for _, q, _, _ in parts if q > 0) > 1 else 0
-    arcs, rows, start = "", "", 0.0
+    arcs, start = "", 0.0
     for i, (label, qty, light, dark) in enumerate(parts):
         pct = _ratio(qty, not_received)
         if qty > 0:  # ไล่เฉดตามแนวโค้งของส่วนนั้น จากอ่อนไปเข้ม
@@ -4476,21 +4476,38 @@ def _render_night_cards(day, v, files):
                          f'stroke-dasharray="{size + (0.08 if n < steps - 1 else 0):.3f} 100" '
                          f'stroke-dashoffset="-{start + n * size:.3f}" transform="rotate(-90 150 150)"/>')
         start += pct
-        tint = ("#FBEBED", "#FFF4DF", "#E3F8F3")[i]
-        rows += (f'<div class="spread" style="align-items:center;gap:8px;font-size:14px;color:#000;background:{tint};'
-                 f'border:1px solid {dark};border-radius:12px;padding:12px">'
-                 f'<span><i style="display:inline-block;width:10px;height:10px;border-radius:4px;background:{dark};margin-right:8px"></i>{label}</span>'
-                 f'<span style="white-space:nowrap"><b style="font-size:21px;color:#000">{_n(qty)}</b>'
-                 f'<span style="margin-left:10px">{pct:.0f}%</span></span></div>')
+    # ป้ายชื่อ ยอด และ % ชี้ที่ชิ้นของกราฟ (ไม่มีกล่องรายการ เพราะรายละเอียดอยู่ในการ์ดด้านบนแล้ว)
+    labels, start = {1: [], -1: []}, 0.0
+    for label, qty, _, dark in parts:
+        pct = _ratio(qty, not_received)
+        if qty > 0:
+            angle = math.radians((start + pct / 2) * 3.6 - 90)
+            side = 1 if math.cos(angle) >= 0 else -1
+            labels[side].append([150 + 148 * math.sin(angle), angle, label, qty, pct, dark])
+        start += pct
+    callouts = ""
+    for side, group in labels.items():
+        group.sort()
+        previous = -100
+        for item in group:  # กันป้ายฝั่งเดียวกันซ้อนกัน
+            item[0] = previous = max(item[0], previous + 56, 28)
+        for y, angle, label, qty, pct, dark in group:
+            y = min(y, 270)
+            x1, y1 = 300 + 132 * math.cos(angle), 150 + 132 * math.sin(angle)
+            x2, anchor = 300 + side * 154, "start" if side > 0 else "end"
+            tx = x2 + side * 6
+            callouts += (f'<polyline points="{x1:.0f},{y1:.0f} {x2 - side * 10:.0f},{y:.0f} {x2:.0f},{y:.0f}" fill="none" stroke="{dark}" stroke-width="2"/>'
+                         f'<text x="{tx}" y="{y - 4:.0f}" text-anchor="{anchor}" font-size="16" fill="#333">{label}</text>'
+                         f'<text x="{tx}" y="{y + 22:.0f}" text-anchor="{anchor}" font-size="24" font-weight="700" fill="#111218">'
+                         f'{_n(qty)} <tspan font-size="16" font-weight="600" fill="{dark}">{pct:.0f}%</tspan></text>')
     later = (
         '<div class="c"><h2>Not Received Breakdown</h2>'
-        '<div style="display:flex;align-items:center;gap:16px;margin-top:14px">'
-        '<svg viewBox="0 0 300 300" width="200" height="200" style="flex:none;filter:drop-shadow(0 8px 12px rgba(35,45,90,.20))">'
-        f'<circle cx="150" cy="150" r="112" fill="none" stroke="#e9edf5" stroke-width="40"/>{arcs}'
+        '<svg viewBox="0 0 600 310" width="100%" style="margin-top:8px">'
+        f'<g transform="translate(150 0)"><circle cx="150" cy="150" r="112" fill="none" stroke="#e9edf5" stroke-width="40"/>{arcs}'
         '<circle cx="150" cy="150" r="80" fill="#F8FAFF"/>'
         f'<text x="150" y="155" text-anchor="middle" font-size="52" font-weight="700" fill="#0F172A">{_n(not_received)}</text>'
-        '<text x="150" y="188" text-anchor="middle" font-size="18" fill="#777a86">Pallets</text></svg>'
-        f'<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px">{rows}</div></div></div>'
+        '<text x="150" y="188" text-anchor="middle" font-size="18" fill="#777a86">Pallets</text></g>'
+        f'{callouts}</svg></div>'
     )
     body = (
         f'<style>{NIGHT_CARD_CSS}</style>'
