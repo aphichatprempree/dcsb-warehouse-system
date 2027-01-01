@@ -442,14 +442,46 @@ def _reject_paste_dialog(problem):
 
 
 REJECT_COLUMN_STRIP = (
-    '<div style="display:grid;grid-template-columns:1.2fr .8fr 1.4fr .5fr 1.6fr;border:1px solid #F5B969;'
-    'border-radius:8px;overflow:hidden;background:#FFF4DF;color:#5A3300;font-size:12px;text-align:center;margin-bottom:.4rem">'
+    '<div style="display:grid;grid-template-columns:1.3fr .8fr 1.3fr .4fr 1.7fr;gap:3px;'
+    'font-size:15px;text-align:center;margin:0 0 .5rem">'
     + "".join(
-        f'<div style="padding:5px 4px;white-space:nowrap;overflow:hidden;border-right:1px solid #F5B969">{label}</div>'
-        for label in ("<b>P/O</b> ▸ เริ่ม", "Item", "ชื่อสินค้า", "...", "จบ ◂ <b>Reason Desc.</b>")
+        f'<div style="padding:8px 4px;border-radius:6px;white-space:nowrap;overflow:hidden;font-weight:700;'
+        f'background:{background};color:{color}">{label}</div>'
+        for label, background, color in (
+            ("① เริ่มที่ P/O", "#B45309", "#fff"),
+            ("Item", "#FFE7C2", "#4A2A00"),
+            ("ชื่อสินค้า", "#FFE7C2", "#4A2A00"),
+            ("...", "#FFE7C2", "#4A2A00"),
+            ("② จบที่ Reason Desc.", "#B45309", "#fff"),
+        )
     )
     + "</div>"
 )
+
+
+def _po_input_head(number, title, hint, color):
+    return (
+        f'<div style="background:{color};border-radius:10px;padding:10px 14px;margin-bottom:.5rem;color:#fff">'
+        f'<div style="font-size:20px;font-weight:800;color:#fff">{number}. {title}</div>'
+        f'<div style="font-size:15px;font-weight:600;color:#fff">{hint}</div></div>'
+    )
+
+
+PO_INPUT_CSS = """<style>
+html body [data-testid="stMain"] [class*="st-key-po_card_"] { border-width:2px !important; border-style:solid !important;
+    border-radius:14px !important; padding:12px !important; background:#fff !important; }
+html body [data-testid="stMain"] .st-key-po_card_delay { border-color:#115E59 !important; }
+html body [data-testid="stMain"] .st-key-po_card_reject { border-color:#B45309 !important; }
+html body [data-testid="stMain"] [class*="st-key-po_card_"] [data-baseweb="textarea"], html body [data-testid="stMain"] [class*="st-key-po_card_"] [data-testid="stTextAreaRootElement"] { background:#fff !important;
+    border:2px dashed #6B7280 !important; border-radius:10px !important; }
+html body [data-testid="stMain"] [class*="st-key-po_card_"] [data-baseweb="textarea"]:focus-within,
+html body [data-testid="stMain"] [class*="st-key-po_card_"] [data-testid="stTextAreaRootElement"]:focus-within {
+    border:2px solid #111218 !important; }
+html body [data-testid="stMain"] [class*="st-key-po_card_"] textarea { background:#fff !important;
+    color:#111218 !important; -webkit-text-fill-color:#111218 !important; font-size:15px !important; }
+html body [data-testid="stMain"] [class*="st-key-po_card_"] textarea::placeholder {
+    color:#4B5563 !important; -webkit-text-fill-color:#4B5563 !important; opacity:1 !important; }
+</style>"""
 
 
 def _reject_reasons_from_rp03(rp03_file, item_text):
@@ -5174,27 +5206,29 @@ elif sheet_selection == NAV[0]:
                 key="hist_po_rp01_source",
                 on_change=_autosave_current_report,
             )
+            st.markdown(PO_INPUT_CSS, unsafe_allow_html=True)
             po_col1, po_col2 = st.columns([1, 2.6], gap="medium")
-            with po_col1:
-                st.markdown("**PO เลื่อนส่ง**")
-                st.caption("หนึ่ง PO ต่อบรรทัด")
+            with po_col1, st.container(border=True, key="po_card_delay"):
+                st.markdown(_po_input_head(1, "PO เลื่อนส่ง", "หนึ่ง PO ต่อบรรทัด", "#115E59"), unsafe_allow_html=True)
                 st.text_area(
                     "PO เลื่อนส่ง",
                     key="hist_delayed_po_input",
-                    height=190,
+                    height=186,
                     placeholder="ตัวอย่าง:\n5011110177\n5011110673",
                     on_change=_autosave_current_report,
                     label_visibility="collapsed",
                 )
-            with po_col2:
-                st.markdown("**Reject**")
-                st.caption("Copy Excel Reject ตั้งแต่ P/O ถึง Reason Desc.")
+            with po_col2, st.container(border=True, key="po_card_reject"):
+                st.markdown(
+                    _po_input_head(2, "Reject", "Copy Excel Reject ตั้งแต่ P/O ถึง Reason Desc.", "#9A4A06"),
+                    unsafe_allow_html=True,
+                )
                 st.markdown(REJECT_COLUMN_STRIP, unsafe_allow_html=True)
                 st.text_area(
                     "Reject",
                     key="hist_reject_item_input",
                     height=145,
-                    placeholder="วางข้อมูลที่นี่ (Ctrl+V)",
+                    placeholder="คลิกตรงนี้ แล้วกด Ctrl+V เพื่อวางข้อมูลจาก Excel",
                     on_change=_mark_reject_pasted,
                     label_visibility="collapsed",
                 )
