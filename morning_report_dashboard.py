@@ -2514,7 +2514,8 @@ html body [data-testid="stSidebar"] .st-key-nav_menu { margin-top:.5rem; }
 
 
 # พื้นหลังรอบการ์ดของหน้า Night
-NIGHT_PAGE_CSS = "<style>html body { --a:#ffffff; --b:#e8f4fd; --c:#dcecfb; }</style>"
+NIGHT_PAGE_CSS = ("<style>html body { --a:#ffffff; --b:#e8f4fd; --c:#dcecfb; }"
+                  "html, [data-testid='stMain'] { scrollbar-gutter:stable; }</style>")
 
 CLOSE_JOB_LOOK_CSS = """<style>
 html body [data-testid="stApp"][data-testid][data-testid][data-testid][data-testid] { background:#eef2f7 !important; }
@@ -4113,7 +4114,10 @@ svg{display:block;overflow:visible}.lollipop{height:100px}
 """
 
 CARD_JS = """
-function fit(){var d=document.getElementById('d'),w=document.documentElement.clientWidth,s=Math.min(1,w/(w<=800?760:1600));if(!w)return;
+var lastW=0;
+function fit(){var d=document.getElementById('d'),w=document.documentElement.clientWidth;if(!w)return;
+// กันจอสั่น: กว้างขึ้นเพียงเล็กน้อย (แถบเลื่อนหาย) ไม่ต้องย่อขยายใหม่
+if(lastW&&w>lastW&&w-lastW<=24)w=lastW;lastW=w;var s=Math.min(1,w/(w<=800?760:1600));
 d.style.transform='scale('+s+')';var h=Math.ceil(d.offsetHeight*s)+4;
 try{var f=window.frameElement;f.style.height=h+'px';f.height=h}catch(e){}}
 function tab(b,id){var c=b.closest('.c');c.querySelectorAll('.tabs button').forEach(function(x){x.classList.toggle('on',x===b)});
