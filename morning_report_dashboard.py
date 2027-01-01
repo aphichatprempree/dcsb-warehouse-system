@@ -5258,4 +5258,7 @@ if sheet_selection != NAV[3]:
 
     # ต้องอยู่ท้ายสุด เพื่อให้ไฟล์ดาวน์โหลดมีข้อมูลที่เพิ่งบันทึกในรอบนี้ด้วย
     _render_cycle_tools()
+# เว้นที่ท้ายหน้า ไม่ให้ปุ่ม Manage app ของ Streamlit Cloud บังขอบล่างของการ์ด
+st.markdown('<div style="height:90px"></div>', unsafe_allow_html=True)
+
 _save_browser_memory()
