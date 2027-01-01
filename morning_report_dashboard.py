@@ -378,20 +378,29 @@ def _parse_reject_input(text):
         raise ValueError("กรุณา copy ตั้งแต่คอลัมน์ P/O ถึง Reason Desc.")
     rows = [
         (_norm_key(row[0]).casefold(), _norm_key(row[1]).casefold(), row[-1] if len(row) == width else "")
-        for row in table if len(row) > 1 and _norm_key(row[1])
+        for row in table if len(row) > 1 and _is_po_item(row[0], row[1])
     ]
     return list(dict.fromkeys(item for _, item, _ in rows)), rows
 
 
-def _reject_paste_problem(text):
-    """ตรวจว่าวาง Reject ครบตั้งแต่ P/O ถึง Reason Desc. · คืนข้อความปัญหา หรือ "" ถ้าครบ/ยังว่าง"""
+def _is_po_item(po, item):
+    return bool(re.fullmatch(r"\d{10}(\.0)?", po) and re.fullmatch(r"\d{4,10}(\.0)?", item))
+
+
+def _reject_paste_check(text):
+    """ตรวจข้อมูล Reject ที่วาง · คืน (ปัญหา, แถวที่ข้าม)
+
+    ปัญหา = ใช้ไม่ได้ทั้งชุด (วางไม่ครบคอลัมน์) · แถวที่ข้าม = บางแถวผิดรูปแบบ แถวอื่นยังใช้ได้
+    """
     text = str(text or "")
     if not text.strip():
-        return ""
+        return "", []
     if "\t" not in text:
-        return "ข้อมูลมีคอลัมน์เดียว ต้อง copy จาก Excel หลายคอลัมน์"
+        return "ข้อมูลมีคอลัมน์เดียว ต้อง copy จาก Excel หลายคอลัมน์", []
     table = _paste_table(text)
     cell = lambda r, i: r[i] if i < len(r) else ""
+    number_like = re.compile(r"-?[\d,]+(\.\d+)?")
+    describe = lambda n, r: f"แถวที่ {n}: " + " | ".join(value for value in r if value)[:90]
 
     for index, row in enumerate(table[:10]):
         labels = [_clean_header(value).rstrip(". ") for value in row]
@@ -402,34 +411,30 @@ def _reject_paste_problem(text):
             continue
         missing = [name for name, col in (("P/O", po_col), ("Item", item_col), ("Reason Desc.", reason_col)) if col is None]
         if missing:
-            return "หัวตารางไม่มีคอลัมน์ " + ", ".join(missing)
-        data = [r for r in table[index + 1:] if cell(r, po_col) or cell(r, item_col)]
-        if not data:
-            return "มีแต่หัวตาราง ไม่มีแถวข้อมูล"
-        if not any(cell(r, reason_col) for r in data):
-            return "ไม่มีข้อมูลในคอลัมน์ Reason Desc."
-        # บางแถวไม่ได้กรอกสาเหตุได้ (ไม่ถูกนับในสาเหตุ) แต่ต้องมี P/O และ Item ทุกแถว
-        for number, r in enumerate(data, 1):
-            for name, col in (("P/O", po_col), ("Item", item_col)):
-                if not cell(r, col):
-                    return f"แถวที่ {number}: ไม่มีข้อมูล {name}"
-        return ""
+            return "หัวตารางไม่มีคอลัมน์ " + ", ".join(missing), []
+        data = table[index + 1:]
+        good = [r for r in data if cell(r, po_col) and cell(r, item_col)]
+        if not good:
+            return "ไม่มีแถวที่มีทั้ง P/O และ Item", []
+        if not any(cell(r, reason_col) for r in good):
+            return "ไม่มีข้อมูลในคอลัมน์ Reason Desc.", []
+        return "", [describe(n, r) for n, r in enumerate(data, 1) if not (cell(r, po_col) and cell(r, item_col))]
 
     # ไม่มีหัวตาราง: P/O, Item, ..., ตัวเลขจำนวน, ..., Reason Desc.
-    number_like = re.compile(r"-?[\d,]+(\.\d+)?")
     def is_reason(value):
         return bool(value) and not number_like.fullmatch(value) and not re.fullmatch(r"[mM]\d+", value)
 
+    po_rows = [r for r in table if _is_po_item(r[0], cell(r, 1))]
+    if not po_rows:
+        return "ไม่พบแถวที่เริ่มจาก P/O แล้วตามด้วย Item", []
     # ต้องมีอย่างน้อยหนึ่งแถวที่ไปถึง Reason Desc. จึงถือว่าลากครอบครบคอลัมน์
-    reached = any(is_reason(r[-1]) and any(number_like.fullmatch(v) for v in r[2:-1]) for r in table)
-    for number, r in enumerate(table, 1):
-        if not re.fullmatch(r"\d{10}(\.0)?", r[0]):
-            return f"แถวที่ {number}: ไม่ได้เริ่มจากคอลัมน์ P/O"
-        if not re.fullmatch(r"\d{4,10}(\.0)?", cell(r, 1)):
-            return f"แถวที่ {number}: ไม่พบคอลัมน์ Item ต่อจาก P/O"
-        if not reached or (r[-1] and not is_reason(r[-1])):
-            return f"แถวที่ {number}: ข้อมูลไปไม่ถึงคอลัมน์ Reason Desc."
-    return ""
+    if not any(is_reason(r[-1]) and any(number_like.fullmatch(v) for v in r[2:-1]) for r in po_rows):
+        return "ข้อมูลไปไม่ถึงคอลัมน์ Reason Desc.", []
+    return "", [describe(n, r) for n, r in enumerate(table, 1) if not _is_po_item(r[0], cell(r, 1))]
+
+
+def _reject_paste_problem(text):
+    return _reject_paste_check(text)[0]
 
 
 def _mark_reject_pasted():
@@ -456,6 +461,7 @@ def _reject_paste_dialog(problem):
         "5. กด **Ctrl+Enter** หรือคลิกนอกช่อง"
     )
     st.markdown(REJECT_COLUMN_STRIP, unsafe_allow_html=True)
+    st.markdown('<div style="height:.6rem"></div>', unsafe_allow_html=True)
     if st.button("เข้าใจแล้ว วางใหม่", key="reject_paste_retry", on_click=_clear_reject_input, use_container_width=True):
         st.rerun()
 
@@ -5351,12 +5357,18 @@ elif sheet_selection == NAV[0]:
             if saved_input != reject_items and st.session_state.get("hist_reject_breakdown"):
                 st.session_state["hist_reject_breakdown"] = ""  # ข้อความที่วางเปลี่ยนแล้ว
                 lookup_changed = True
-            reject_problem = _reject_paste_problem(reject_items)
+            reject_problem, reject_skipped = _reject_paste_check(reject_items)
             show_popup = st.session_state.pop("_reject_check_popup", False)
             if reject_problem:
                 st.error(f"ข้อมูล Reject ไม่ครบ ยังไม่นำไปคำนวณ · {reject_problem}")
                 if show_popup:
                     _reject_paste_dialog(reject_problem)
+            elif reject_skipped:
+                st.warning(
+                    f"อ่านข้อมูล Reject แล้ว แต่ข้าม {len(reject_skipped)} แถวที่ไม่มี P/O หรือ Item ครบ\n\n"
+                    + "\n".join(f"- {line}" for line in reject_skipped[:10])
+                    + ("\n- ..." if len(reject_skipped) > 10 else "")
+                )
             if uploaded_rp03 is not None and not reject_problem:
                 try:
                     breakdown, po_missing = _reject_reasons_from_rp03(uploaded_rp03, reject_items)
