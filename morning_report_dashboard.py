@@ -394,22 +394,26 @@ def _reject_reasons_from_rp03(rp03_file, item_text):
 
 
 def _reject_reason_panel(text):
-    """กล่องสาเหตุ Reject ในการ์ด Not Received · แสดงเฉพาะวลีสาเหตุและจำนวน Item."""
+    """กล่องสาเหตุ Reject ในการ์ด Not Received · เรียง 3 คอลัมน์ให้กระชับ."""
     try:
         data = json.loads(text or "{}")
     except (TypeError, ValueError):
         data = {}
     if "input" not in data:
         return ""
-    body = "".join(
-        f'<div style="display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid #f3ddb5;font-size:14px">'
-        f'<span style="flex:1;min-width:0;overflow-wrap:anywhere">{html.escape(str(reason))}</span>'
-        f'<span style="white-space:nowrap"><b style="font-size:17px;color:#000">{count}</b> Item</span></div>'
+    chips = "".join(
+        f'<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;'
+        f'background:#fff;border:1px solid #f3ddb5;border-radius:8px;padding:2px 8px;font-size:12px;line-height:1.35">'
+        f'<span style="min-width:0;overflow-wrap:anywhere">{html.escape(str(reason))}</span>'
+        f'<b style="font-size:14px;color:#000">{count}</b></div>'
         for reason, count in data["rows"]
-    ) or '<div style="font-size:13px">ไม่พบ P/O ที่ตรงกับ RP03</div>'
-    return (f'<div style="margin-bottom:26px;padding:9px 12px;border-radius:12px;background:#FFF4DF;'
-            f'border-left:6px solid #F58A07;color:#000">'
-            f'<div style="font-weight:700;font-size:15px;margin-bottom:3px">Reject Reasons</div>{body}</div>')
+    )
+    body = (f'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px">{chips}</div>'
+            if chips else '<div style="font-size:13px">ไม่พบ P/O ที่ตรงกับ RP03</div>')
+    return (f'<div style="margin-bottom:22px;padding:6px 8px 8px;border-radius:10px;background:#FFF4DF;'
+            f'border-left:5px solid #F58A07;color:#000">'
+            f'<div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px;margin-bottom:4px">'
+            f'<span>Reject Reasons</span><span style="font-weight:400;font-size:12px">จำนวน Item</span></div>{body}</div>')
 
 
 def _lookup_reject_pallets(rp01_file, rp03_file, item_text):
