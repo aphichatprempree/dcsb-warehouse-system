@@ -4300,6 +4300,30 @@ def _show_cards(greeting, window, body, glow):
     )
 
 
+def _status_groups(v):
+    """กล่องสถานะของการ์ด Not Received (Morning): แยก 2 กลุ่ม พร้อมยอดรวมกลุ่ม"""
+    def group(title, color, tint, rows):
+        boxes = "".join(
+            f'<div style="flex:1;min-width:0;background:#fff;border-radius:9px;padding:5px 9px;border-left:4px solid {edge}">'
+            f'<div style="font-size:12px;line-height:1.25;overflow-wrap:anywhere">{label}</div>'
+            f'<b style="font-size:22px">{_n(qty)}</b></div>'
+            for label, qty, edge in rows
+        )
+        return (f'<div style="flex:1;min-width:0;background:{tint};border:1px solid {color}55;border-radius:12px;padding:9px">'
+                f'<div style="font-size:13px;font-weight:600">{title}</div>'
+                f'<div style="font-size:38px;font-weight:700;line-height:1.15;color:{color}">{_n(sum(q for _, q, _ in rows))}</div>'
+                f'<div style="display:flex;gap:6px">{boxes}</div></div>')
+
+    return ('<div style="display:flex;gap:8px;margin:8px 0">'
+            + group("Supplier ยังไม่มาส่ง", "#7c2d33", "#f5ebe9",
+                    [("Supplier กะดึก", v["sup_night_missing"], "#7c2d33"),
+                     ("Supplier กะเช้า", v["sup_morning_missing"], "#a95d55")])
+            + group("รถมาถึงแล้ว รอรับเข้า", "#0f5c4c", "#e7f0ec",
+                    [("กำลังลงสินค้า", v["recv_start"], "#0f5c4c"),
+                     ("InTransit Check-in แล้ว", v["in_transit"], "#b39449")])
+            + '</div>')
+
+
 def _render_morning_cards(day, v, files):
     complete = v["complete_night"] + v["complete_morning"] + v["extra_work"]
     missing = v["sup_night_missing"] + v["sup_morning_missing"]
@@ -4323,9 +4347,9 @@ def _render_morning_cards(day, v, files):
                    trend, _delta_chip(trend))
         + _main_card("warn", "Not Received", remaining,
                      f'Supplier ค้างรับ {_n(missing)} Pallets · {_ratio(missing, v["inv_all"]):.2f}% ของประมาณการ',
-                     [("กำลังลงสินค้า", v["recv_start"]), ("InTransit Check-in แล้ว", v["in_transit"]),
-                      ("Supplier กะดึก", v["sup_night_missing"]), ("Supplier กะเช้า", v["sup_morning_missing"])],
-                     left_series, _delta_chip(left_series, "r", True), chart_color="#d94b45")
+                     [],
+                     left_series, _delta_chip(left_series, "r", True), chart_color="#7c2d33"
+                     ).replace('<div class="two light"></div>', _status_groups(v), 1)
     )
     share = _ratio(complete, v["inv_all"])
     complete_card = (
