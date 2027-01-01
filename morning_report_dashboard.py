@@ -369,6 +369,89 @@ def _parse_reject_input(text):
     return list(dict.fromkeys(item for _, item, _ in rows)), rows
 
 
+def _reject_paste_problem(text):
+    """ตรวจว่าวาง Reject ครบตั้งแต่ P/O ถึง Reason Desc. · คืนข้อความปัญหา หรือ "" ถ้าครบ/ยังว่าง"""
+    text = str(text or "")
+    if not text.strip():
+        return ""
+    if "\t" not in text:
+        return "ข้อมูลมีคอลัมน์เดียว ต้อง copy จาก Excel หลายคอลัมน์"
+    table = [[cell.strip() for cell in line.split("\t")] for line in text.splitlines() if line.strip()]
+    cell = lambda r, i: r[i] if i < len(r) else ""
+
+    for index, row in enumerate(table[:10]):
+        labels = [_clean_header(value).rstrip(". ") for value in row]
+        po_col = next((i for i, x in enumerate(labels) if x in ("p/o", "po", "p/o no", "po no", "purchase order")), None)
+        item_col = next((i for i, x in enumerate(labels) if x in ("item", "item code")), None)
+        reason_col = next((i for i, x in enumerate(labels) if x.startswith("reason")), None)
+        if item_col is None and reason_col is None and po_col is None:
+            continue
+        missing = [name for name, col in (("P/O", po_col), ("Item", item_col), ("Reason Desc.", reason_col)) if col is None]
+        if missing:
+            return "หัวตารางไม่มีคอลัมน์ " + ", ".join(missing)
+        data = [r for r in table[index + 1:] if cell(r, po_col) or cell(r, item_col)]
+        if not data:
+            return "มีแต่หัวตาราง ไม่มีแถวข้อมูล"
+        for number, r in enumerate(data, 1):
+            for name, col in (("P/O", po_col), ("Item", item_col), ("Reason Desc.", reason_col)):
+                if not cell(r, col):
+                    return f"แถวที่ {number}: ไม่มีข้อมูล {name}"
+        return ""
+
+    # ไม่มีหัวตาราง: P/O, Item, ..., ตัวเลขจำนวน, ..., Reason Desc.
+    number_like = re.compile(r"-?[\d,]+(\.\d+)?")
+    width = max(len(r) for r in table)
+    for number, r in enumerate(table, 1):
+        if not re.fullmatch(r"\d{10}(\.0)?", r[0]):
+            return f"แถวที่ {number}: ไม่ได้เริ่มจากคอลัมน์ P/O"
+        if not re.fullmatch(r"\d{4,10}(\.0)?", cell(r, 1)):
+            return f"แถวที่ {number}: ไม่พบคอลัมน์ Item ต่อจาก P/O"
+        last = r[-1]
+        if (len(r) < width or not last or number_like.fullmatch(last) or re.fullmatch(r"[mM]\d+", last)
+                or not any(number_like.fullmatch(value) for value in r[2:-1])):
+            return f"แถวที่ {number}: ข้อมูลไปไม่ถึงคอลัมน์ Reason Desc."
+    return ""
+
+
+def _mark_reject_pasted():
+    """ข้อความ Reject ถูกเปลี่ยนโดยผู้ใช้: บันทึก และให้ตรวจเพื่อเด้ง pop up"""
+    st.session_state["_reject_check_popup"] = True
+    _autosave_current_report()
+
+
+def _clear_reject_input():
+    st.session_state["hist_reject_item_input"] = ""
+    st.session_state["hist_reject_breakdown"] = ""
+    _autosave_current_report()
+
+
+@st.dialog("⚠️ วางข้อมูล Reject ไม่ครบ")
+def _reject_paste_dialog(problem):
+    st.error(problem)
+    st.markdown(
+        "**วิธีวางข้อมูล**\n\n"
+        "1. เปิดไฟล์ Excel Reject\n"
+        "2. คลิกช่องแรกของข้อมูลในคอลัมน์ **P/O**\n"
+        "3. ลากไปทางขวาจนถึงคอลัมน์ **Reason Desc.** แล้วลากลงให้ครบทุกแถว\n"
+        "4. กด **Ctrl+C** แล้วกลับมาคลิกในช่อง Reject กด **Ctrl+V**\n"
+        "5. กด **Ctrl+Enter** หรือคลิกนอกช่อง"
+    )
+    st.markdown(REJECT_COLUMN_STRIP, unsafe_allow_html=True)
+    if st.button("เข้าใจแล้ว วางใหม่", key="reject_paste_retry", on_click=_clear_reject_input, use_container_width=True):
+        st.rerun()
+
+
+REJECT_COLUMN_STRIP = (
+    '<div style="display:grid;grid-template-columns:1.2fr .8fr 1.4fr .5fr 1.6fr;border:1px solid #F5B969;'
+    'border-radius:8px;overflow:hidden;background:#FFF4DF;color:#5A3300;font-size:12px;text-align:center;margin-bottom:.4rem">'
+    + "".join(
+        f'<div style="padding:5px 4px;white-space:nowrap;overflow:hidden;border-right:1px solid #F5B969">{label}</div>'
+        for label in ("<b>P/O</b> ▸ เริ่ม", "Item", "ชื่อสินค้า", "...", "จบ ◂ <b>Reason Desc.</b>")
+    )
+    + "</div>"
+)
+
+
 def _reject_reasons_from_rp03(rp03_file, item_text):
     """จับคู่ P/O ที่วางกับ RP03 แล้วนับจำนวน Item ต่อสาเหตุ (ไม่คิดพาเลท).
 
@@ -5084,29 +5167,36 @@ elif sheet_selection == NAV[0]:
     # (ต้องตั้งค่า hist_delayed / hist_not_po ก่อนสร้างช่องกรอกตัวเลข)
     with po_area:
         with st.expander("📋 วาง PO สำหรับคำนวณเลื่อนส่งและ Reject", expanded=False):
-            st.caption("ใส่ PO สำหรับเลื่อนส่ง และใส่รหัส Item สำหรับ Reject ระบบจะเทียบกับไฟล์ที่เลือกและจำรายการแยกตามวันที่")
+            st.caption("ใส่ PO สำหรับเลื่อนส่ง และวางข้อมูล Reject จาก Excel ระบบจะเทียบกับไฟล์ที่เลือกและจำรายการแยกตามวันที่")
             source_name = st.selectbox(
                 "เลือก RP01 สำหรับเทียบ PO และ Item",
                 ["RP01 16.10", "RP01 22.00"],
                 key="hist_po_rp01_source",
                 on_change=_autosave_current_report,
             )
-            po_col1, po_col2 = st.columns(2, gap="small")
+            po_col1, po_col2 = st.columns([1, 2.6], gap="medium")
             with po_col1:
+                st.markdown("**PO เลื่อนส่ง**")
+                st.caption("หนึ่ง PO ต่อบรรทัด")
                 st.text_area(
-                    "PO เลื่อนส่ง (หนึ่ง PO ต่อบรรทัด)",
+                    "PO เลื่อนส่ง",
                     key="hist_delayed_po_input",
-                    height=110,
+                    height=190,
                     placeholder="ตัวอย่าง:\n5011110177\n5011110673",
                     on_change=_autosave_current_report,
+                    label_visibility="collapsed",
                 )
             with po_col2:
+                st.markdown("**Reject**")
+                st.caption("Copy Excel Reject ตั้งแต่ P/O ถึง Reason Desc.")
+                st.markdown(REJECT_COLUMN_STRIP, unsafe_allow_html=True)
                 st.text_area(
-                    "Item สำหรับ Reject (หนึ่ง Item ต่อบรรทัด · ใส่สาเหตุได้)",
+                    "Reject",
                     key="hist_reject_item_input",
-                    height=110,
-                    placeholder="copy จาก Excel ตั้งแต่ P/O ถึง Reason Desc.",
-                    on_change=_autosave_current_report,
+                    height=145,
+                    placeholder="วางข้อมูลที่นี่ (Ctrl+V)",
+                    on_change=_mark_reject_pasted,
+                    label_visibility="collapsed",
                 )
 
             rp01_source = uploaded_rp01_1610 if source_name == "RP01 16.10" else uploaded_rp01_2200
@@ -5120,7 +5210,13 @@ elif sheet_selection == NAV[0]:
             if saved_input != reject_items and st.session_state.get("hist_reject_breakdown"):
                 st.session_state["hist_reject_breakdown"] = ""  # ข้อความที่วางเปลี่ยนแล้ว
                 lookup_changed = True
-            if uploaded_rp03 is not None:
+            reject_problem = _reject_paste_problem(reject_items)
+            show_popup = st.session_state.pop("_reject_check_popup", False)
+            if reject_problem:
+                st.error(f"ข้อมูล Reject ไม่ครบ ยังไม่นำไปคำนวณ · {reject_problem}")
+                if show_popup:
+                    _reject_paste_dialog(reject_problem)
+            if uploaded_rp03 is not None and not reject_problem:
                 try:
                     breakdown, po_missing = _reject_reasons_from_rp03(uploaded_rp03, reject_items)
                     if po_missing:
@@ -5149,7 +5245,7 @@ elif sheet_selection == NAV[0]:
                     st.caption("ยังไม่ได้วาง PO เลื่อนส่ง · ใช้ยอดที่บันทึกไว้หรือกรอกยอดเองในตัวแก้ไขด้านล่าง")
 
                 try:
-                    reject_keys = _parse_reject_input(reject_items)[0]
+                    reject_keys = [] if reject_problem else _parse_reject_input(reject_items)[0]
                 except ValueError as exc:
                     st.error(str(exc))
                     reject_keys = []
@@ -5172,7 +5268,7 @@ elif sheet_selection == NAV[0]:
                                 st.warning("มี Item ที่ไม่มีค่า TI/HI สำหรับคำนวณ หรือมี TI/HI หลายชุด: " + ", ".join(reject_invalid))
                         except Exception as exc:
                             st.error(f"คำนวณ Reject ไม่สำเร็จ: {exc}")
-                else:
+                elif not reject_problem:
                     st.caption("ยังไม่ได้วาง Item Reject · ใช้ยอดที่บันทึกไว้หรือกรอกยอดเองในตัวแก้ไขด้านล่าง")
             if lookup_changed:
                 _autosave_current_report()
