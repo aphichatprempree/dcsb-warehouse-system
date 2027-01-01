@@ -518,6 +518,8 @@ def _po_input_head(number, title, hint, accent, tint):
 
 
 PO_INPUT_CSS = """<style>
+/* ซ่อนคำอธิบายและช่องเลือก RP01 (ค่าที่เลือกไว้ยังใช้งานตามเดิม) */
+html body [data-testid="stMain"] .st-key-hist_panel_po_head { display:none !important; }
 html body [data-testid="stMain"] [class*="st-key-po_card_"], html body [data-testid="stMain"] [class*="st-key-hist_panel_"] {
     background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(236,245,255,.82)) !important;
     border:1px solid rgba(255,255,255,.95) !important; border-radius:14px !important;
@@ -5250,13 +5252,14 @@ elif sheet_selection == NAV[0]:
     # (ต้องตั้งค่า hist_delayed / hist_not_po ก่อนสร้างช่องกรอกตัวเลข)
     with po_area:
         with st.container(border=True, key="hist_panel_po"):
-            st.caption("ใส่ PO สำหรับเลื่อนส่ง และวางข้อมูล Reject จาก Excel ระบบจะเทียบกับไฟล์ที่เลือกและจำรายการแยกตามวันที่")
-            source_name = st.selectbox(
-                "เลือก RP01 สำหรับเทียบ PO และ Item",
-                ["RP01 16.10", "RP01 22.00"],
-                key="hist_po_rp01_source",
-                on_change=_autosave_current_report,
-            )
+            with st.container(key="hist_panel_po_head"):
+                st.caption("ใส่ PO สำหรับเลื่อนส่ง และวางข้อมูล Reject จาก Excel ระบบจะเทียบกับไฟล์ที่เลือกและจำรายการแยกตามวันที่")
+                source_name = st.selectbox(
+                    "เลือก RP01 สำหรับเทียบ PO และ Item",
+                    ["RP01 16.10", "RP01 22.00"],
+                    key="hist_po_rp01_source",
+                    on_change=_autosave_current_report,
+                )
             st.markdown(PO_INPUT_CSS, unsafe_allow_html=True)
             po_col1, po_col2 = st.columns([1, 2.6], gap="medium")
             with po_col1, st.container(border=True, key="po_card_delay"):
