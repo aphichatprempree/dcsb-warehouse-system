@@ -446,17 +446,24 @@ REJECT_COLUMN_STRIP = (
     'font-size:15px;text-align:center;margin:0 0 .5rem">'
     + "".join(
         f'<div style="padding:8px 4px;border-radius:6px;white-space:nowrap;overflow:hidden;font-weight:700;'
-        f'background:{background};color:{color}">{label}</div>'
+        f'background:{background};color:{color};box-shadow:0 2px 5px rgba(35,45,75,.14),inset 0 1px 0 rgba(255,255,255,.7)">{label}</div>'
         for label, background, color in (
-            ("เริ่ม: P/O", "#B45309", "#fff"),
-            ("Item", "#FFE7C2", "#4A2A00"),
-            ("ชื่อสินค้า", "#FFE7C2", "#4A2A00"),
-            ("...", "#FFE7C2", "#4A2A00"),
-            ("จบ: Reason Desc.", "#B45309", "#fff"),
+            ("เริ่ม: P/O", "#F58A07", "#000"),
+            ("Item", "#FFF4DF", "#000"),
+            ("ชื่อสินค้า", "#FFF4DF", "#000"),
+            ("...", "#FFF4DF", "#000"),
+            ("จบ: Reason Desc.", "#F58A07", "#000"),
         )
     )
     + "</div>"
 )
+
+
+# สี ความโค้ง และเงานูน ชุดเดียวกับการ์ดสรุปด้านบน
+GLASS_BG = "linear-gradient(145deg,rgba(255,255,255,.96),rgba(236,245,255,.82))"
+GLASS_SHADOW = ("0 2px 4px rgba(35,42,74,.08),0 12px 24px rgba(40,45,90,.14),"
+                "inset 0 1px 0 rgba(255,255,255,.98),inset 0 -2px 5px rgba(96,110,150,.08)")
+TILE_SHADOW = "0 3px 8px rgba(35,45,75,.12),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -2px 4px rgba(96,110,150,.10)"
 
 
 HISTORY_TABS = (
@@ -478,15 +485,18 @@ def _render_history_tabs():
     )
     card = 'html body [data-testid="stMain"] [class*="st-key-hist_tab_"] button'
     active = f'html body [data-testid="stMain"] .st-key-hist_tab_{selected} button'
+    ink = "color:#111218 !important; -webkit-text-fill-color:#111218 !important;"
     st.markdown(
         "<style>"
         f"{hidden} {{ display:none !important; }}"
-        f"{card} {{ width:100%; min-height:86px; background:#fff !important; border:2px solid #C9CEDA !important;"
-        " border-radius:14px !important; }"
-        f"{card} p {{ color:#111218 !important; -webkit-text-fill-color:#111218 !important; font-size:14px; }}"
-        f"{card} p strong {{ font-size:19px; color:#111218 !important; -webkit-text-fill-color:#111218 !important; }}"
-        f"{active} {{ background:#1F2A44 !important; border-color:#1F2A44 !important; }}"
-        f"{active} p, {active} p strong {{ color:#fff !important; -webkit-text-fill-color:#fff !important; }}"
+        f"{card} {{ width:100%; min-height:86px; background:{GLASS_BG} !important;"
+        " border:1px solid rgba(255,255,255,.95) !important; border-top:5px solid #C5D6EE !important;"
+        f" border-radius:14px !important; box-shadow:{GLASS_SHADOW} !important; }}"
+        f"{card}:hover {{ transform:translateY(-2px); }}"
+        f"{card} p {{ {ink} font-size:14px; }}"
+        f"{card} p strong {{ font-size:19px; {ink} }}"
+        f"{active} {{ background:linear-gradient(145deg,#FFFFFF,#CFE3FF) !important;"
+        " border-color:#9CC2F5 !important; border-top-color:#0B6BD3 !important; }"
         "</style>",
         unsafe_allow_html=True,
     )
@@ -498,21 +508,23 @@ def _render_history_tabs():
             )
 
 
-def _po_input_head(number, title, hint, color):
+def _po_input_head(number, title, hint, accent, tint):
     return (
-        f'<div style="background:{color};border-radius:10px;padding:10px 14px;margin-bottom:.5rem;color:#fff">'
-        f'<div style="font-size:20px;font-weight:800;color:#fff">{number}. {title}</div>'
-        f'<div style="font-size:15px;font-weight:600;color:#fff">{hint}</div></div>'
+        f'<div style="background:{tint};border-top:5px solid {accent};border-radius:10px;padding:8px 14px 10px;'
+        f'margin-bottom:.5rem;color:#000;box-shadow:{TILE_SHADOW}">'
+        f'<div style="font-size:20px;font-weight:800;color:#000">{number}. {title}</div>'
+        f'<div style="font-size:15px;font-weight:600;color:#000">{hint}</div></div>'
     )
 
 
 PO_INPUT_CSS = """<style>
-html body [data-testid="stMain"] [class*="st-key-po_card_"] { border-width:2px !important; border-style:solid !important;
-    border-radius:14px !important; padding:12px !important; background:#fff !important; }
-html body [data-testid="stMain"] .st-key-po_card_delay { border-color:#115E59 !important; }
-html body [data-testid="stMain"] .st-key-po_card_reject { border-color:#B45309 !important; }
+html body [data-testid="stMain"] [class*="st-key-po_card_"], html body [data-testid="stMain"] [class*="st-key-hist_panel_"] {
+    background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(236,245,255,.82)) !important;
+    border:1px solid rgba(255,255,255,.95) !important; border-radius:14px !important;
+    box-shadow:0 2px 4px rgba(35,42,74,.08),0 12px 24px rgba(40,45,90,.14),inset 0 1px 0 rgba(255,255,255,.98),inset 0 -2px 5px rgba(96,110,150,.08) !important; }
+html body [data-testid="stMain"] [class*="st-key-po_card_"] { padding:12px !important; }
 html body [data-testid="stMain"] [class*="st-key-po_card_"] [data-baseweb="textarea"], html body [data-testid="stMain"] [class*="st-key-po_card_"] [data-testid="stTextAreaRootElement"] { background:#fff !important;
-    border:2px dashed #6B7280 !important; border-radius:10px !important; }
+    border:1px dashed #8FA6C4 !important; border-radius:12px !important; box-shadow:inset 0 2px 5px rgba(60,80,140,.12) !important; }
 html body [data-testid="stMain"] [class*="st-key-po_card_"] [data-baseweb="textarea"]:focus-within,
 html body [data-testid="stMain"] [class*="st-key-po_card_"] [data-testid="stTextAreaRootElement"]:focus-within {
     border:2px solid #111218 !important; }
@@ -5248,7 +5260,7 @@ elif sheet_selection == NAV[0]:
             st.markdown(PO_INPUT_CSS, unsafe_allow_html=True)
             po_col1, po_col2 = st.columns([1, 2.6], gap="medium")
             with po_col1, st.container(border=True, key="po_card_delay"):
-                st.markdown(_po_input_head(1, "PO เลื่อนส่ง", "หนึ่ง PO ต่อบรรทัด", "#115E59"), unsafe_allow_html=True)
+                st.markdown(_po_input_head(1, "PO เลื่อนส่ง", "หนึ่ง PO ต่อบรรทัด", "#115E59", "#E3F8F3"), unsafe_allow_html=True)
                 st.text_area(
                     "PO เลื่อนส่ง",
                     key="hist_delayed_po_input",
@@ -5259,7 +5271,7 @@ elif sheet_selection == NAV[0]:
                 )
             with po_col2, st.container(border=True, key="po_card_reject"):
                 st.markdown(
-                    _po_input_head(2, "Reject", "Copy Excel Reject ตั้งแต่ P/O ถึง Reason Desc.", "#9A4A06"),
+                    _po_input_head(2, "Reject", "Copy Excel Reject ตั้งแต่ P/O ถึง Reason Desc.", "#F58A07", "#FFF4DF"),
                     unsafe_allow_html=True,
                 )
                 st.markdown(REJECT_COLUMN_STRIP, unsafe_allow_html=True)
