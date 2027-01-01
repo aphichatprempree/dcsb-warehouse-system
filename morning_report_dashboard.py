@@ -4245,20 +4245,27 @@ def _lollipop(series, width=820, height=160, color=None):
         middle = (x0 + x1) / 2
         path += f" C{middle:.0f},{y0:.0f} {middle:.0f},{y1:.0f} {x1:.0f},{y1:.0f}"
     gradient = "area" + color.strip("#")
+    line, badge, extra = color, color, ""
+    if color == "#0759c7":  # ไล่สีชุดเดียวกับปุ่ม "12 วัน" ของหน้า Night
+        stops = ('<stop offset="0" stop-color="#0759c7"/><stop offset=".6" stop-color="#08a7e5"/>'
+                 '<stop offset="1" stop-color="#35d6f0"/>')
+        extra = (f'<linearGradient id="blueline" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{width}" y2="0">{stops}</linearGradient>'
+                 f'<linearGradient id="bluebadge" x1="0" y1="0" x2="1" y2="1">{stops}</linearGradient>')
+        line, badge = "url(#blueline)", "url(#bluebadge)"
     parts = [
         f'<defs><linearGradient id="{gradient}" x1="0" y1="0" x2="0" y2="1">'
         f'<stop offset="0" stop-color="{color}" stop-opacity=".35"/>'
-        f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></linearGradient></defs>',
+        f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></linearGradient>{extra}</defs>',
         f'<path d="{path} L{points[-1][0]:.0f},130 L{points[0][0]:.0f},130 Z" fill="url(#{gradient})"/>',
-        f'<path d="{path}" fill="none" stroke="{color}" stroke-width="4"/>',
+        f'<path d="{path}" fill="none" stroke="{line}" stroke-width="4"/>',
     ]
     for (x, y), (day, v) in zip(points, known):
         selected = day == series[-1][0]
         parts.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{8 if selected else 5}" '
-                     f'fill="{color if selected else "#fff"}" stroke="{color}" stroke-width="3"/>')
+                     f'fill="{badge if selected else "#fff"}" stroke="{line}" stroke-width="3"/>')
         if selected:
             cx = min(max(x - 6, 38), width - 38)
-            parts.append(f'<rect x="{cx - 36:.0f}" y="{y - 42:.0f}" width="72" height="28" rx="14" fill="{color}"/>'
+            parts.append(f'<rect x="{cx - 36:.0f}" y="{y - 42:.0f}" width="72" height="28" rx="14" fill="{badge}"/>'
                          f'<text x="{cx:.0f}" y="{y - 22:.0f}" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">{_n(v)}</text>')
         else:
             parts.append(f'<text x="{x:.0f}" y="{y - 12:.0f}" text-anchor="middle" font-size="16" fill="#333">{_n(v)}</text>')
@@ -4411,7 +4418,7 @@ def _render_night_cards(day, v, files):
     received_card = (
         _main_card("in", "Total Complete", complete, "ยอดรวมจากไฟล์ RP03",
                    [("ประมาณการรับทั้งหมด (RP01)", total), ("ประมาณการรับ (Inventory)", inv)],
-                   complete_series, _delta_chip(complete_series), chart_color="#5b7ea8")
+                   complete_series, _delta_chip(complete_series), chart_color="#0759c7")
     )
     missed_card = _main_card(
         "warn" if not_received else "check", "Not Received", not_received,
