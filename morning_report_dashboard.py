@@ -4307,7 +4307,7 @@ def _render_morning_cards(day, v, files):
                     ("กะดึก 17.00-05.00 (RP01)", v["night_received"]),
                     ("กะเช้า 05.00-17.00 (RP01)", v["morning_received"])],
                    trend, _delta_chip(trend))
-        + _main_card("warn", "ยังไม่ได้รับ", remaining,
+        + _main_card("warn", "Not Received", remaining,
                      f'Supplier ค้างรับ {_n(missing)} Pallets · {_ratio(missing, v["inv_all"]):.2f}% ของประมาณการ',
                      [("กำลังลงสินค้า", v["recv_start"]), ("InTransit Check-in แล้ว", v["in_transit"]),
                       ("Supplier กะดึก", v["sup_night_missing"]), ("Supplier กะเช้า", v["sup_morning_missing"])],
