@@ -3987,12 +3987,13 @@ def _sync_page(page_id, files, date_slot):
             if isinstance(value, float) and value.is_integer():
                 value = int(value)
             st.session_state[field] = value
-        if st.session_state.get("_loaded_history_detail_date") != selected_report_date:
-            st.session_state["hist_delayed_po_input"] = record.get("hist_delayed_po_input", "") if record else ""
-            st.session_state["hist_reject_item_input"] = record.get("hist_reject_item_input", "") if record else ""
-            st.session_state["hist_po_rp01_source"] = record.get("hist_po_rp01_source", "RP01 16.10") if record else "RP01 16.10"
-            st.session_state["hist_reject_breakdown"] = record.get("hist_reject_breakdown", "") if record else ""
-            st.session_state["_loaded_history_detail_date"] = selected_report_date
+        # Streamlit ลบค่าของช่องกรอกที่ไม่ได้แสดง (เช่น ตอนสลับไปหน้าอื่น) จึงต้องโหลดคืนจากที่บันทึกไว้
+        date_changed = st.session_state.get("_loaded_history_detail_date") != selected_report_date
+        for field in HISTORY_PO_FIELDS:
+            if date_changed or field not in st.session_state:
+                default = "RP01 16.10" if field == "hist_po_rp01_source" else ""
+                st.session_state[field] = (record or {}).get(field) or default
+        st.session_state["_loaded_history_detail_date"] = selected_report_date
         for field in CLOSE_CHECKLIST_FIELDS:
             st.session_state[field] = bool(record.get(field, False)) if record else False
         st.session_state["_loaded_report_date"] = selected_report_date
@@ -4072,7 +4073,7 @@ h2{font-size:19px}
 .tabs button.on{background:#111218;color:#fff}
 .mini{width:90px;flex:none}.mini .bars{gap:4px}.mini i{border-radius:4px!important}
 .empty{display:flex;align-items:center;justify-content:center;height:100%;font-size:14px;color:#888}
-svg{display:block;overflow:visible}.lollipop{height:100px}
+svg{display:block;overflow:visible}
 .head-meta { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
 .head .head-date { color:#111218 !important; font-size:24px !important; font-weight:700; letter-spacing:.01em; }
 .head .head-period { color:#6c6e7a !important; font-size:14px !important; font-weight:400; }
@@ -4226,30 +4227,43 @@ def _icon(name):
 
 
 def _lollipop(series, width=820, height=160, color=None):
-    """กราฟเส้นจุดรายวัน: ป้ายดำคือวันที่เลือก ป้ายขาวคือค่าต่ำสุด"""
-    known = [(i, v) for i, (_, v) in enumerate(series) if v is not None]
-    step = (width - 40) / (len(series) - 1)
-    base = height - 34
-    parts = [f'<text x="{20 + i * step:.0f}" y="{height}" text-anchor="middle" font-size="16" fill="#777a86">{d:%d/%m}</text>'
-             for i, (d, _) in enumerate(series)]
-    if known:
-        low = min(v for _, v in known)
-        high = max(v for _, v in known)
-        low_index = min(known, key=lambda x: x[1])[0]
-        for i, v in known:
-            x = 20 + i * step
-            y = base - 60 - ((v - low) / (high - low) if high > low else 0.5) * 60
-            last = i == len(series) - 1
-            line_color = color or "#c9c9d2"
-            point_color = color or "#111218"
-            parts.append(f'<line x1="{x:.0f}" y1="{y:.0f}" x2="{x:.0f}" y2="{base}" stroke="{line_color}" stroke-opacity="{0.3 if color else 1}" stroke-width="2"/>'
-                         f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{8 if last else 5}" fill="{point_color}" stroke="#fff" stroke-width="{4 if last else 0}"/>')
-            if last or (i == low_index and high > low):
-                label = f"{_n(v)}{' วันที่เลือก' if last else ' ต่ำสุด'}"
-                cx = min(max(x, 100), width - 100)
-                parts.append(f'<rect x="{cx - 75:.0f}" y="{y - 44:.0f}" width="150" height="30" rx="15" fill="{(color or "#111218") if last else "#fff"}"/>'
-                             f'<text x="{cx:.0f}" y="{y - 24:.0f}" text-anchor="middle" font-size="16" font-weight="600" fill="{"#fff" if last else (color or "#111218")}">{label}</text>')
-    return f'<svg class="lollipop" viewBox="0 0 {width} {height}" width="100%">{"".join(parts)}</svg>'
+    """กราฟเส้นพื้นที่โค้งรายวัน (เฉพาะวันที่มีข้อมูล) · ป้ายสีทึบคือวันที่เลือก"""
+    known = [(day, value) for day, value in series if value is not None]
+    if not known:
+        return (f'<svg viewBox="0 0 {width} {height}" width="100%"><text x="{width / 2:.0f}" y="{height / 2:.0f}" '
+                f'text-anchor="middle" font-size="16" fill="#777a86">ยังไม่มีข้อมูลที่บันทึกไว้</text></svg>')
+    color = color or "#ff6a1f"
+    low, high = min(v for _, v in known), max(v for _, v in known)
+    step = (width - 60) / max(1, len(known) - 1)
+    points = [
+        (30 + i * step if len(known) > 1 else width / 2,
+         118 - ((v - low) / (high - low) if high > low else 0.5) * 78)
+        for i, (_, v) in enumerate(known)
+    ]
+    path = f"M{points[0][0]:.0f},{points[0][1]:.0f}"
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        middle = (x0 + x1) / 2
+        path += f" C{middle:.0f},{y0:.0f} {middle:.0f},{y1:.0f} {x1:.0f},{y1:.0f}"
+    gradient = "area" + color.strip("#")
+    parts = [
+        f'<defs><linearGradient id="{gradient}" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0" stop-color="{color}" stop-opacity=".35"/>'
+        f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></linearGradient></defs>',
+        f'<path d="{path} L{points[-1][0]:.0f},130 L{points[0][0]:.0f},130 Z" fill="url(#{gradient})"/>',
+        f'<path d="{path}" fill="none" stroke="{color}" stroke-width="4"/>',
+    ]
+    for (x, y), (day, v) in zip(points, known):
+        selected = day == series[-1][0]
+        parts.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{8 if selected else 5}" '
+                     f'fill="{color if selected else "#fff"}" stroke="{color}" stroke-width="3"/>')
+        if selected:
+            cx = min(max(x - 6, 38), width - 38)
+            parts.append(f'<rect x="{cx - 36:.0f}" y="{y - 42:.0f}" width="72" height="28" rx="14" fill="{color}"/>'
+                         f'<text x="{cx:.0f}" y="{y - 22:.0f}" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">{_n(v)}</text>')
+        else:
+            parts.append(f'<text x="{x:.0f}" y="{y - 12:.0f}" text-anchor="middle" font-size="16" fill="#333">{_n(v)}</text>')
+        parts.append(f'<text x="{x:.0f}" y="154" text-anchor="middle" font-size="16" fill="#555">{day:%d/%m}</text>')
+    return f'<svg viewBox="0 0 {width} {height}" width="100%">{"".join(parts)}</svg>'
 
 
 def _main_card(icon, title, value, note, pairs, series, chip, chart_color=None):
