@@ -4118,8 +4118,8 @@ CARD_JS = """
 var lastW=0;
 function fit(){var d=document.getElementById('d'),w=document.documentElement.clientWidth;if(!w)return;
 // กันจอสั่น: กว้างขึ้นเพียงเล็กน้อย (แถบเลื่อนหาย) ไม่ต้องย่อขยายใหม่
-if(lastW&&w>lastW&&w-lastW<=24)w=lastW;lastW=w;var s=Math.min(1,w/(w<=800?760:1600));
-d.style.transform='scale('+s+')';var h=Math.ceil(d.offsetHeight*s)+4;
+if(lastW&&w>lastW&&w-lastW<=24)w=lastW;lastW=w;var s=Math.min(1,w/(w<=800?760:1600))*(w<=800?1:0.92); // จอคอม: ย่อ 8% ให้ขอบล่างพ้นปุ่ม Manage app
+d.style.transform='scale('+s+')';d.style.marginLeft=(w<=800?0:Math.max(0,(w-1600*s)/2))+'px';var h=Math.ceil(d.offsetHeight*s)+4;
 try{var f=window.frameElement;f.style.height=h+'px';f.height=h}catch(e){}}
 function tab(b,id){var c=b.closest('.c');c.querySelectorAll('.tabs button').forEach(function(x){x.classList.toggle('on',x===b)});
 c.querySelectorAll('[data-view]').forEach(function(x){x.style.display=x.dataset.view===id?'block':'none'});fit()}
