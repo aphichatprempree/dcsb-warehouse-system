@@ -332,6 +332,20 @@ def _lookup_delayed_pallets(rp01_file, po_text):
     return (int(total) if total.is_integer() else total), missing
 
 
+def _paste_table(text):
+    """แปลงข้อความที่ copy จาก Excel เป็นตาราง · รองรับเซลล์หลายบรรทัด และช่องว่างเกินหน้า/หลัง"""
+    text = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
+    # Excel ครอบ "..." ให้เซลล์ที่ขึ้นบรรทัดใหม่ข้างใน ต้องรวมกลับเป็นบรรทัดเดียว
+    text = re.sub(r'(?<![^\t\n])"([^"\t]*\n[^"\t]*)"(?=\t|\n|$)', lambda m: m.group(1).replace("\n", " "), text)
+    table = [[cell.strip() for cell in line.split("\t")] for line in text.split("\n") if line.strip()]
+    if not table:
+        return []
+    width = max(len(row) for row in table)
+    table = [row + [""] * (width - len(row)) for row in table]
+    used = [i for i in range(width) if any(row[i] for row in table)]
+    return [row[used[0]:used[-1] + 1] for row in table] if used else []
+
+
 def _parse_reject_input(text):
     """คืน (รายการ Item, [(P/O, Item, สาเหตุ)])
 
@@ -341,7 +355,7 @@ def _parse_reject_input(text):
     text = str(text or "")
     if "\t" not in text:
         return _po_values(text), []
-    table = [[cell.strip() for cell in line.split("\t")] for line in text.splitlines() if line.strip()]
+    table = _paste_table(text)
     for index, row in enumerate(table[:10]):
         labels = [_clean_header(cell).rstrip(". ") for cell in row]
         item_col = next((i for name in ("item", "item code") for i, x in enumerate(labels) if x == name), None)
@@ -376,7 +390,7 @@ def _reject_paste_problem(text):
         return ""
     if "\t" not in text:
         return "ข้อมูลมีคอลัมน์เดียว ต้อง copy จาก Excel หลายคอลัมน์"
-    table = [[cell.strip() for cell in line.split("\t")] for line in text.splitlines() if line.strip()]
+    table = _paste_table(text)
     cell = lambda r, i: r[i] if i < len(r) else ""
 
     for index, row in enumerate(table[:10]):
@@ -392,23 +406,28 @@ def _reject_paste_problem(text):
         data = [r for r in table[index + 1:] if cell(r, po_col) or cell(r, item_col)]
         if not data:
             return "มีแต่หัวตาราง ไม่มีแถวข้อมูล"
+        if not any(cell(r, reason_col) for r in data):
+            return "ไม่มีข้อมูลในคอลัมน์ Reason Desc."
+        # บางแถวไม่ได้กรอกสาเหตุได้ (ไม่ถูกนับในสาเหตุ) แต่ต้องมี P/O และ Item ทุกแถว
         for number, r in enumerate(data, 1):
-            for name, col in (("P/O", po_col), ("Item", item_col), ("Reason Desc.", reason_col)):
+            for name, col in (("P/O", po_col), ("Item", item_col)):
                 if not cell(r, col):
                     return f"แถวที่ {number}: ไม่มีข้อมูล {name}"
         return ""
 
     # ไม่มีหัวตาราง: P/O, Item, ..., ตัวเลขจำนวน, ..., Reason Desc.
     number_like = re.compile(r"-?[\d,]+(\.\d+)?")
-    width = max(len(r) for r in table)
+    def is_reason(value):
+        return bool(value) and not number_like.fullmatch(value) and not re.fullmatch(r"[mM]\d+", value)
+
+    # ต้องมีอย่างน้อยหนึ่งแถวที่ไปถึง Reason Desc. จึงถือว่าลากครอบครบคอลัมน์
+    reached = any(is_reason(r[-1]) and any(number_like.fullmatch(v) for v in r[2:-1]) for r in table)
     for number, r in enumerate(table, 1):
         if not re.fullmatch(r"\d{10}(\.0)?", r[0]):
             return f"แถวที่ {number}: ไม่ได้เริ่มจากคอลัมน์ P/O"
         if not re.fullmatch(r"\d{4,10}(\.0)?", cell(r, 1)):
             return f"แถวที่ {number}: ไม่พบคอลัมน์ Item ต่อจาก P/O"
-        last = r[-1]
-        if (len(r) < width or not last or number_like.fullmatch(last) or re.fullmatch(r"[mM]\d+", last)
-                or not any(number_like.fullmatch(value) for value in r[2:-1])):
+        if not reached or (r[-1] and not is_reason(r[-1])):
             return f"แถวที่ {number}: ข้อมูลไปไม่ถึงคอลัมน์ Reason Desc."
     return ""
 
