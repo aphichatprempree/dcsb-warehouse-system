@@ -333,67 +333,86 @@ def _lookup_delayed_pallets(rp01_file, po_text):
 
 
 def _parse_reject_input(text):
-    """คืน (รายการ Item, {item: สาเหตุ}) รับได้ทั้ง Item อย่างเดียว หรือ Item + Reason Desc. ที่ copy จาก Excel."""
+    """คืน (รายการ Item, [(P/O, Item, สาเหตุ)])
+
+    รับข้อมูลที่ copy จาก Excel ตั้งแต่คอลัมน์ P/O ถึง Reason Desc. (มีหรือไม่มีหัวตารางก็ได้)
+    หรือรหัส Item อย่างเดียว (คำนวณพาเลทได้ แต่ไม่มีสาเหตุ)
+    """
     text = str(text or "")
     if "\t" not in text:
-        return _po_values(text), {}
-    try:
-        frame, _ = _sl_read_reject(text, set())
-        pairs = list(zip(frame["Item"], frame["Reason"]))
-    except ValueError:
-        # ไม่มีหัวตารางและสาเหตุไม่อยู่ในรายการมาตรฐาน: ช่องแรกคือ Item ช่องสุดท้ายคือสาเหตุ
-        rows = [[c.strip() for c in line.split("\t")] for line in text.splitlines() if line.strip()]
-        pairs = [(row[0], row[-1] if len(row) > 1 else "") for row in rows]
-    reasons = {}
-    for item, reason in pairs:
-        for key in _po_values(item):
-            key = key.casefold()
-            reasons[key] = reasons.get(key) or str(reason or "").strip()
-    return list(reasons), reasons
+        return _po_values(text), []
+    table = [[cell.strip() for cell in line.split("\t")] for line in text.splitlines() if line.strip()]
+    for index, row in enumerate(table[:10]):
+        labels = [_clean_header(cell).rstrip(". ") for cell in row]
+        item_col = next((i for name in ("item", "item code") for i, x in enumerate(labels) if x == name), None)
+        if item_col is None:
+            continue
+        po_col = next((i for i, x in enumerate(labels) if x in ("p/o", "po", "p/o no", "po no", "purchase order")), None)
+        reason_col = next((i for i, x in enumerate(labels) if x.startswith("reason")), None)
+        cell = lambda r, i: r[i] if i is not None and i < len(r) else ""
+        items, rows = [], []
+        for r in table[index + 1:]:
+            item = _norm_key(cell(r, item_col)).casefold()
+            if not item:
+                continue
+            items.append(item)
+            rows.append((_norm_key(cell(r, po_col)).casefold(), item, cell(r, reason_col)))
+        return list(dict.fromkeys(items)), rows
+    # ไม่มีหัวตาราง: คอลัมน์แรกคือ P/O, คอลัมน์ที่สองคือ Item, คอลัมน์สุดท้ายคือสาเหตุ
+    width = max(len(row) for row in table)
+    if width < 3:
+        raise ValueError("กรุณา copy ตั้งแต่คอลัมน์ P/O ถึง Reason Desc.")
+    rows = [
+        (_norm_key(row[0]).casefold(), _norm_key(row[1]).casefold(), row[-1] if len(row) == width else "")
+        for row in table if len(row) > 1 and _norm_key(row[1])
+    ]
+    return list(dict.fromkeys(item for _, item, _ in rows)), rows
 
 
-def _reject_breakdown(item_pallets, reasons, total):
-    """รวมพาเลทตามสาเหตุ แล้วปัดเป็นจำนวนเต็มให้ผลรวมเท่ากับยอด Reject."""
-    raw, items = {}, {}
-    for item, pallets in item_pallets.items():
-        if pallets > 0:
-            reason = reasons.get(item) or "ไม่ระบุสาเหตุ"
-            raw[reason] = raw.get(reason, 0) + pallets
-            items[reason] = items.get(reason, 0) + 1
-    whole = {reason: int(value) for reason, value in raw.items()}
-    for reason in sorted(raw, key=lambda r: raw[r] - whole[r], reverse=True)[:max(0, total - sum(whole.values()))]:
-        whole[reason] += 1
-    rows = sorted(([r, items[r], whole[r]] for r in raw), key=lambda row: (-row[2], -row[1], row[0]))
-    return json.dumps({"total": total, "rows": rows}, ensure_ascii=False)
+def _reject_reasons_from_rp03(rp03_file, item_text):
+    """จับคู่ P/O ที่วางกับ RP03 แล้วนับจำนวน Item ต่อสาเหตุ (ไม่คิดพาเลท).
+
+    จับคู่ระดับ P/O เพราะ Item ที่ไม่ได้รับเลยจะไม่มีแถวใน RP03
+    คืน (ข้อมูลสำหรับการ์ด, รายการ P/O ที่ไม่พบ)
+    """
+    _, rows = _parse_reject_input(item_text)
+    rows = [row for row in rows if row[2]]
+    if not rows:
+        return "", []
+    if not any(po for po, _, _ in rows):
+        raise ValueError("ไม่พบคอลัมน์ P/O กรุณา copy ตั้งแต่คอลัมน์ P/O ถึง Reason Desc.")
+    frame = _read_report(rp03_file, ["Total Pack Qty"])
+    po_col = _column(frame, "Purchase Order")
+    found = set(frame[po_col].map(lambda value: _norm_key(value).casefold()))
+    counts = {}
+    for po, item, reason in dict.fromkeys(rows):
+        if po in found:
+            counts[reason] = counts.get(reason, 0) + 1
+    missing = sorted({po for po, _, _ in rows if po and po not in found})
+    ranked = sorted(counts.items(), key=lambda row: (-row[1], row[0]))
+    return json.dumps({"input": item_text, "rows": ranked}, ensure_ascii=False), missing
 
 
-def _reject_reason_panel(text, total):
-    """กล่องแจกแจงสาเหตุ Reject ในการ์ด Not Received · แสดงรายการเมื่อผลรวมตรงกับยอด Reject."""
-    if not total:
-        return ""
+def _reject_reason_panel(text):
+    """กล่องสาเหตุ Reject ในการ์ด Not Received · แสดงเฉพาะวลีสาเหตุและจำนวน Item."""
     try:
         data = json.loads(text or "{}")
     except (TypeError, ValueError):
         data = {}
-    if data.get("total") != total:
-        body = ('<div style="font-size:13px;margin-top:4px">ยังไม่มีข้อมูลสาเหตุ · วาง Item และ Reason Desc. '
-                'ในช่อง Item สำหรับ Reject แล้ว Import RP01 และ RP03</div>')
-    else:
-        body = "".join(
-            f'<div style="display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid #f3ddb5;font-size:14px">'
-            f'<span style="flex:1;min-width:0;overflow-wrap:anywhere">{html.escape(str(reason))}</span>'
-            f'<span style="font-size:12px;white-space:nowrap">{count} Item</span>'
-            f'<b style="width:52px;text-align:right;font-size:18px;color:#000">{_n(pallets)}</b>'
-            f'<span style="width:40px;text-align:right">{_ratio(pallets, total):.0f}%</span></div>'
-            for reason, count, pallets in data["rows"]
-        )
+    if "input" not in data:
+        return ""
+    body = "".join(
+        f'<div style="display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid #f3ddb5;font-size:14px">'
+        f'<span style="flex:1;min-width:0;overflow-wrap:anywhere">{html.escape(str(reason))}</span>'
+        f'<span style="white-space:nowrap"><b style="font-size:17px;color:#000">{count}</b> Item</span></div>'
+        for reason, count in data["rows"]
+    ) or '<div style="font-size:13px">ไม่พบ P/O ที่ตรงกับ RP03</div>'
     return (f'<div style="margin-bottom:26px;padding:9px 12px;border-radius:12px;background:#FFF4DF;'
             f'border-left:6px solid #F58A07;color:#000">'
-            f'<div style="display:flex;justify-content:space-between;font-weight:700;font-size:15px;margin-bottom:3px">'
-            f'<span>Reject Reasons</span><span>{_n(total)} Pallets</span></div>{body}</div>')
+            f'<div style="font-weight:700;font-size:15px;margin-bottom:3px">Reject Reasons</div>{body}</div>')
 
 
-def _lookup_reject_pallets(rp01_file, rp03_file, item_text, item_pallets=None):
+def _lookup_reject_pallets(rp01_file, rp03_file, item_text):
     requested = {value.casefold() for value in _parse_reject_input(item_text)[0]}
     if not requested:
         return 0, [], []
@@ -440,10 +459,7 @@ def _lookup_reject_pallets(rp01_file, rp03_file, item_text, item_pallets=None):
     invalid_items = joined.loc[~valid, "_item"].drop_duplicates().tolist()
     joined = joined.loc[valid].copy()
     joined["_reject_pack"] = (joined["_expected"] - joined["_received"]).clip(lower=0)
-    per_item = joined["_reject_pack"] / joined["_ti"] / joined["_hi"]
-    if item_pallets is not None:
-        item_pallets.update(zip(joined["_item"], per_item.astype(float)))
-    total = per_item.sum()
+    total = (joined["_reject_pack"] / joined["_ti"] / joined["_hi"]).sum()
     total = math.ceil(float(total))
     invalid_items.extend(f"Item {item} มี TI/HI หลายชุด" for item in sorted(ambiguous_items))
     return total, missing, invalid_items
@@ -4375,7 +4391,7 @@ def _render_night_cards(day, v, files):
     )
     missed_card = missed_card.replace('<div class="two light"></div>',
                                       f'<div style="display:flex;gap:8px;margin:10px 0 12px">{tiles}</div>'
-                                      + _reject_reason_panel(v.get("reject_breakdown", ""), v["hist_not_po"]), 1)
+                                      + _reject_reason_panel(v.get("reject_breakdown", "")), 1)
     state = "miss" if not_received else ("clear" if total else "")
     top = received_card + missed_card.replace('<div class="c" ', f'<div class="c {state}" ', 1)
     source = (
@@ -5019,7 +5035,7 @@ elif sheet_selection == NAV[0]:
                     "Item สำหรับ Reject (หนึ่ง Item ต่อบรรทัด · ใส่สาเหตุได้)",
                     key="hist_reject_item_input",
                     height=110,
-                    placeholder="copy จาก Excel: Item และ Reason Desc.\nหรือวางรหัส Item อย่างเดียว",
+                    placeholder="copy จาก Excel ตั้งแต่ P/O ถึง Reason Desc.",
                     on_change=_autosave_current_report,
                 )
 
@@ -5027,6 +5043,23 @@ elif sheet_selection == NAV[0]:
             delayed_pos = st.session_state.get("hist_delayed_po_input", "")
             reject_items = st.session_state.get("hist_reject_item_input", "")
             lookup_changed = False
+            try:
+                saved_input = json.loads(st.session_state.get("hist_reject_breakdown") or "{}").get("input")
+            except (TypeError, ValueError):
+                saved_input = None
+            if saved_input != reject_items and st.session_state.get("hist_reject_breakdown"):
+                st.session_state["hist_reject_breakdown"] = ""  # ข้อความที่วางเปลี่ยนแล้ว
+                lookup_changed = True
+            if uploaded_rp03 is not None:
+                try:
+                    breakdown, po_missing = _reject_reasons_from_rp03(uploaded_rp03, reject_items)
+                    if po_missing:
+                        st.warning("P/O ที่ไม่พบใน RP03 (ไม่นำสาเหตุมาแสดง): " + ", ".join(po_missing))
+                    if st.session_state.get("hist_reject_breakdown", "") != breakdown:
+                        st.session_state["hist_reject_breakdown"] = breakdown
+                        lookup_changed = True
+                except Exception as exc:
+                    st.error(f"จับคู่สาเหตุ Reject ไม่สำเร็จ: {exc}")
             if rp01_source is None:
                 st.info(f"กรุณา Import {source_name} ก่อน ระบบจึงจะเทียบ PO ได้")
             else:
@@ -5045,20 +5078,19 @@ elif sheet_selection == NAV[0]:
                 else:
                     st.caption("ยังไม่ได้วาง PO เลื่อนส่ง · ใช้ยอดที่บันทึกไว้หรือกรอกยอดเองในตัวแก้ไขด้านล่าง")
 
-                reject_keys, reject_reasons = _parse_reject_input(reject_items)
+                try:
+                    reject_keys = _parse_reject_input(reject_items)[0]
+                except ValueError as exc:
+                    st.error(str(exc))
+                    reject_keys = []
                 if reject_keys:
                     if uploaded_rp03 is None:
                         st.info("กรุณา Import RP03 เพื่อคำนวณ Reject")
                     else:
                         try:
-                            item_pallets = {}
                             reject_value, reject_missing, reject_invalid = _lookup_reject_pallets(
-                                rp01_source, uploaded_rp03, reject_items, item_pallets
+                                rp01_source, uploaded_rp03, reject_items
                             )
-                            breakdown = _reject_breakdown(item_pallets, reject_reasons, reject_value)
-                            if st.session_state.get("hist_reject_breakdown") != breakdown:
-                                st.session_state["hist_reject_breakdown"] = breakdown
-                                lookup_changed = True
                             if st.session_state.get("hist_not_po") != reject_value:
                                 st.session_state["hist_not_po"] = reject_value
                                 lookup_changed = True
