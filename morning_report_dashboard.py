@@ -4338,6 +4338,19 @@ svg{display:block;overflow:visible}
 .am .daily-card .col em { font-size:12px; }
 .am .daily-card .tabs button { font-size:13px; padding:6px 10px; }
 
+/* ขอบนูน แสงเงา: ให้เห็นขอบการ์ดและกล่องย่อยชัดเจน (วางท้ายสุดเพื่อทับสไตล์ชุดก่อนหน้า) */
+html #d { --edge:#8FB9DD; --edge-soft:#B3D0EA; --shade:23,70,130; border:2px solid var(--edge) !important;
+ box-shadow:inset 0 2px 0 #fff,inset 0 -3px 6px rgba(var(--shade),.14); }
+html #d.am { --edge:#C3AFCB; --edge-soft:#D8C9DC; --shade:100,60,110; }
+html #d .c { border:1.5px solid var(--edge) !important;
+ box-shadow:inset 0 2px 0 #fff,inset 2px 0 0 rgba(255,255,255,.8),inset 0 -4px 7px rgba(var(--shade),.14),
+ 0 2px 2px rgba(var(--shade),.22),0 8px 16px rgba(var(--shade),.20) !important; }
+html #d .c.clear { border-top:6px solid #4f9a6b !important; }
+html #d .tile, html #d .two > div, html #d .c div[style*="border-radius:8px"], html #d .c div[style*="border-radius:9px"],
+html #d .c div[style*="border-radius:10px"], html #d .c div[style*="border-radius:12px"] {
+ box-shadow:inset 0 1px 0 #fff,inset 0 -3px 5px rgba(var(--shade),.10),0 2px 2px rgba(var(--shade),.18),0 4px 8px rgba(var(--shade),.14) !important; }
+html #d .tile, html #d .two > div:not([style*="border"]) { border:1px solid var(--edge-soft); }
+
 """
 
 CARD_JS = """
