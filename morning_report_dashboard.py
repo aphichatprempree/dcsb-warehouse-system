@@ -448,15 +448,54 @@ REJECT_COLUMN_STRIP = (
         f'<div style="padding:8px 4px;border-radius:6px;white-space:nowrap;overflow:hidden;font-weight:700;'
         f'background:{background};color:{color}">{label}</div>'
         for label, background, color in (
-            ("① เริ่มที่ P/O", "#B45309", "#fff"),
+            ("เริ่ม: P/O", "#B45309", "#fff"),
             ("Item", "#FFE7C2", "#4A2A00"),
             ("ชื่อสินค้า", "#FFE7C2", "#4A2A00"),
             ("...", "#FFE7C2", "#4A2A00"),
-            ("② จบที่ Reason Desc.", "#B45309", "#fff"),
+            ("จบ: Reason Desc.", "#B45309", "#fff"),
         )
     )
     + "</div>"
 )
+
+
+HISTORY_TABS = (
+    ("po", "📋 วาง PO", "คำนวณเลื่อนส่งและ Reject"),
+    ("table", "📄 ตารางสรุป", "ดูรายงานประจำวัน"),
+    ("edit", "✏️ แก้ไขย้อนหลัง", "ปรับปรุงยอดงานรับและงานค้างส่ง"),
+)
+
+
+def _select_history_tab(key):
+    st.session_state["_history_tab"] = key
+
+
+def _render_history_tabs():
+    """ปุ่มการ์ด 3 ใบ · เนื้อหาทุกส่วนยังถูกสร้างตามเดิม แค่ซ่อนส่วนที่ไม่ได้เลือก (ค่าที่กรอกไว้ไม่หาย)"""
+    selected = st.session_state.get("_history_tab", "po")
+    hidden = ",".join(
+        f'html body [data-testid="stMain"] .st-key-hist_panel_{key}' for key, _, _ in HISTORY_TABS if key != selected
+    )
+    card = 'html body [data-testid="stMain"] [class*="st-key-hist_tab_"] button'
+    active = f'html body [data-testid="stMain"] .st-key-hist_tab_{selected} button'
+    st.markdown(
+        "<style>"
+        f"{hidden} {{ display:none !important; }}"
+        f"{card} {{ width:100%; min-height:86px; background:#fff !important; border:2px solid #C9CEDA !important;"
+        " border-radius:14px !important; }"
+        f"{card} p {{ color:#111218 !important; -webkit-text-fill-color:#111218 !important; font-size:14px; }}"
+        f"{card} p strong {{ font-size:19px; color:#111218 !important; -webkit-text-fill-color:#111218 !important; }}"
+        f"{active} {{ background:#1F2A44 !important; border-color:#1F2A44 !important; }}"
+        f"{active} p, {active} p strong {{ color:#fff !important; -webkit-text-fill-color:#fff !important; }}"
+        "</style>",
+        unsafe_allow_html=True,
+    )
+    for column, (key, title, hint) in zip(st.columns(3, gap="small"), HISTORY_TABS):
+        with column:
+            st.button(
+                f"**{title}**  \n{hint}", key=f"hist_tab_{key}", on_click=_select_history_tab, args=(key,),
+                use_container_width=True,
+            )
 
 
 def _po_input_head(number, title, hint, color):
@@ -5198,7 +5237,7 @@ elif sheet_selection == NAV[0]:
     # คำนวณจาก PO ก่อน เพื่อให้ยอดในรายงานเป็นค่าล่าสุด
     # (ต้องตั้งค่า hist_delayed / hist_not_po ก่อนสร้างช่องกรอกตัวเลข)
     with po_area:
-        with st.expander("📋 วาง PO สำหรับคำนวณเลื่อนส่งและ Reject", expanded=False):
+        with st.container(border=True, key="hist_panel_po"):
             st.caption("ใส่ PO สำหรับเลื่อนส่ง และวางข้อมูล Reject จาก Excel ระบบจะเทียบกับไฟล์ที่เลือกและจำรายการแยกตามวันที่")
             source_name = st.selectbox(
                 "เลือก RP01 สำหรับเทียบ PO และ Item",
@@ -5352,7 +5391,8 @@ elif sheet_selection == NAV[0]:
             ("ยังไม่ยื่นบิล", f"{hist_not_billed:,}", False),
             ("งานไม่ได้รับทั้งหมด", f"{hist_not_recv:,}", True),
         ]
-        with st.expander("📄 ตารางสรุปรายงาน", expanded=False):
+        _render_history_tabs()
+        with st.container(border=True, key="hist_panel_table"):
             st.markdown(
                 report_table(
                     "สรุปงานรับและงานค้างส่ง ประจำวันที่",
@@ -5365,7 +5405,7 @@ elif sheet_selection == NAV[0]:
                 unsafe_allow_html=True,
             )
 
-        with st.expander("✏️ ปรับปรุงข้อมูลสรุปงานรับและงานค้างส่ง(ย้อนหลัง)", expanded=False):
+        with st.container(border=True, key="hist_panel_edit"):
             hc1, hc2, hc3, hc4 = st.columns(4, gap="small")
             st.session_state["hist_delayed"] = float(hist_delayed)
             st.session_state["hist_not_po"] = math.ceil(float(hist_not_po))
