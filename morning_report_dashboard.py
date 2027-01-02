@@ -161,7 +161,7 @@ def _window_mask(frame, shift):
 def _load_morning_metrics(files):
     result = {}
     try:
-        rp01_file = files["rp01_1610"] if files["rp01_1610"] is not None else files["rp01_2200"]
+        rp01_file = files["rp01_1610"]
         if rp01_file is not None:
             rp01 = _read_report(rp01_file, ["Pallets Qty", "P/O", "Window Time"])
             result["report_date"] = _report_date_from_frame(rp01)
@@ -952,7 +952,7 @@ def _record_date(key):
 def _page_fields(page, with_ticks=False):
     """ฟิลด์ที่เป็นของแต่ละหน้า (Night กับ Close JOB เก็บรวมในรายการเดียว จึงต้องแยกตรงนี้)"""
     if page == "morning":
-        return set(MORNING_DEFAULTS) | {"job_done"}
+        return set(MORNING_DEFAULTS) | {"job_done", "pma_groups"}
     if page == "night":
         return set(REPORT_DEFAULTS) | set(HISTORY_PO_FIELDS)
     return set(CLOSE_DATA_FIELDS) | (set(CLOSE_CHECKLIST_FIELDS) if with_ticks else set())
@@ -4071,12 +4071,9 @@ def _render_upload_section(page_id, visible):
                 "RP01 ประมาณการรับ", type=["xlsx", "xls"], key=f"{page_id}_rp01_1610_{day}"
             ),
         }
-        if page_id == "history":
-            uploads["rp01_2200"] = st.file_uploader(
-                "RP01 หลัง 22.00", type=["xlsx", "xls"], key=f"{page_id}_rp01_2200_{day}"
-            )
-        else:
-            uploads["rp01_2200"] = None
+        uploads["rp01_2200"] = st.file_uploader(
+            "RP01 หลัง 22.00", type=["xlsx", "xls"], key=f"{page_id}_rp01_2200_{day}"
+        )
         uploads["rp03"] = st.file_uploader(
             "RP03 GRN", type=["xlsx", "xls"], key=f"{page_id}_rp03_{day}"
         )
@@ -4182,6 +4179,12 @@ def _sync_page(page_id, files, date_slot):
             values = {field: st.session_state.get(field, default) for field, default in MORNING_DEFAULTS.items()}
             values["total_remaining"] = sum(values[field] for field in ("recv_start", "in_transit", "sup_night_missing", "sup_morning_missing"))
             _save_report_record(selected_morning_date, values, page="morning")
+            try:
+                pma_data = _morning_pma_groups(files)
+            except Exception as exc:
+                pma_data = {"error": f"อ่านยอด PMA ไม่สำเร็จ: {exc}"}
+            if pma_data:
+                _save_morning_pma(selected_morning_date, pma_data)
             REPORT_STORE = _load_report_store()
             st.session_state[signature_key] = signature
             st.sidebar.success(f"จำข้อมูลหน้ากะเช้าของวันที่ {selected_morning_date} แล้ว")
@@ -4512,7 +4515,7 @@ def _lollipop(series, width=820, height=160, color=None):
     return f'<svg viewBox="0 0 {width} {height}" width="100%">{"".join(parts)}</svg>'
 
 
-def _main_card(icon, title, value, note, pairs, series, chip, chart_color=None):
+def _main_card(icon, title, value, note, pairs, series, chip, chart_color=None, extra=""):
     status_classes = {
         "กำลังลงสินค้า": "status-active",
         "InTransit Check-in แล้ว": "status-waiting",
@@ -4527,7 +4530,7 @@ def _main_card(icon, title, value, note, pairs, series, chip, chart_color=None):
             f'<div class="top"><div class="ttl">{_icon(icon)}{title}</div>{chip}</div>'
             f'<div><span class="big" style="font-size:48px">{_n(value)}</span><span class="unit">Pallets</span></div>'
             f'<div class="mut">{note}</div><div class="two light">{boxes}</div>'
-            f'<div style="margin-top:auto">{_lollipop(series, color=chart_color)}</div></div>')
+            f'<div style="margin-top:auto">{extra or _lollipop(series, color=chart_color)}</div></div>')
 
 
 def _progress(label, value, share, sub=""):
@@ -4581,6 +4584,7 @@ def _render_morning_cards(day, v, files):
     def remaining_of(r):
         return sum(r.get(f, 0) for f in ("recv_start", "in_transit", "sup_night_missing", "sup_morning_missing"))
 
+    pma_data = (_load_report_store().get("records", {}).get(f"morning:{day:%Y-%m-%d}") or {}).get("pma_groups")
     trend = _series("morning", day, done)
     left_series = _series("morning", day, remaining_of)
 
@@ -4590,11 +4594,12 @@ def _render_morning_cards(day, v, files):
                     ("Complete เทียบประมาณการ", f"{_ratio(complete, v['inv_all']):.2f}%"),
                     ("กะดึก 17.00-05.00 (RP01)", v["night_received"]),
                     ("กะเช้า 05.00-17.00 (RP01)", v["morning_received"])],
-                   trend, _delta_chip(trend))
+                   trend, _delta_chip(trend), extra=_pma_block(pma_data, "done", "#F26A21"))
         + _main_card("warn", "Not Received", remaining,
                      f'Supplier ค้างรับ {_n(missing)} Pallets · {_ratio(missing, v["inv_all"]):.2f}% ของประมาณการ',
                      [],
-                     left_series, _delta_chip(left_series, "r", True), chart_color="#7c2d33"
+                     left_series, _delta_chip(left_series, "r", True), chart_color="#7c2d33",
+                     extra=_pma_block(pma_data, "left", "#7c2d33")
                      ).replace('<div class="two light"></div>', _status_groups(v), 1)
     )
     share = _ratio(complete, v["inv_all"])
@@ -4834,38 +4839,156 @@ def _one_page_shift_pallet(upload, shift):
     return _sum_numeric(frame, "Pallets Qty", mask)
 
 
+PMA_TYPE_MAP = {
+    1: "Fresh RTE Food", 2: "Fresh RTE Food", 3: "Fresh RTE Food", 5: "Counter Drink",
+    6: "Fresh RTE Food", 7: "Fresh RTE Food", 8: "Fresh RTE Food", 10: "Package Bev.",
+    11: "Package Bev.", 12: "Non Food", 14: "Non Food", 16: "Fresh RTE Food",
+    18: "Non Food", 19: "Fresh RTE Food", 20: "Fresh RTE Food", 21: "Fresh RTE Food",
+    22: "Fresh RTE Food", 23: "Fresh RTE Food", 24: "Fresh RTE Food", 25: "Fresh RTE Food",
+    27: "Non Food", 28: "Non Food", 29: "Package Bev.", 32: "Process Food",
+    33: "Process Food", 34: "Process Food", 35: "Non Food", 36: "Fresh RTE Food",
+    38: "Package Bev.", 39: "Non Food", 40: "Process Food", 41: "Process Food",
+    42: "Package Bev.", 43: "Non Food", 44: "Package Bev.", 45: "Package Bev.",
+    46: "Non Food", 49: "Package Bev.", 50: "Non Food", 51: "Non Food", 52: "Non Food",
+    53: "Non Food", 54: "Non Food", 55: "Non Food", 56: "Non Food", 58: "Non Food",
+    59: "Non Food", 60: "Fresh RTE Food", 61: "Fresh RTE Food", 62: "Counter Drink",
+    63: "Process Food", 64: "Non Food", 66: "Non Food", 68: "Non Food", 69: "Non Food",
+    70: "Non Food", 71: "Non Food", 72: "Non Food", 73: "Counter Drink", 74: "Non Food",
+    75: "Counter Drink", 76: "Counter Drink", 78: "Fresh RTE Food", 79: "Counter Drink",
+    80: "Fresh RTE Food", 82: "Fresh RTE Food", 83: "Fresh RTE Food", 85: "Fresh RTE Food",
+    86: "Non Food", 87: "Counter Drink", 95: "Counter Drink",
+}
+
+
+PMA_TYPE_ALIASES = ("Pallets PMA TYP", "PMA TYP", "PMA TYPE", "PMA Type", "Product Type", "ประเภท PMA")
+PMA_CODE_ALIASES = ("PMA", "PMA Code", "PMA No", "PMA Number")
+
+
+def _pma_groups_of(frame, by_item):
+    """ชื่อกลุ่ม PMA ของแต่ละแถว: คอลัมน์ในไฟล์เอง ถ้าไม่มีให้เทียบรหัส Item กับ RP01 · คืน None ถ้าหาไม่ได้"""
+    type_col = _optional_column(frame, PMA_TYPE_ALIASES)
+    if type_col:
+        return frame[type_col].map(lambda v: str(v).strip() if pd.notna(v) and str(v).strip() else "ไม่พบประเภท")
+    code_col = _optional_column(frame, PMA_CODE_ALIASES)
+    if code_col:
+        def mapped(value):
+            try:
+                return PMA_TYPE_MAP.get(int(float(value)), "ไม่พบประเภท")
+            except (TypeError, ValueError):
+                return "ไม่พบประเภท"
+        return frame[code_col].map(mapped)
+    item_col = _item_column(frame, "Item Code")
+    if item_col is None or not by_item:
+        return None
+    return frame[item_col].map(lambda v: by_item.get(_norm_key(v).casefold(), "ไม่พบประเภท"))
+
+
+def _morning_pma_groups(files):
+    """ยอดพาเลทแยกกลุ่ม PMA · done = ยอดเต็ม RP01 16.00, left = คงเหลือ RP01 22.00 (การ์ด Complete ใช้ done - left)"""
+    result = {}
+    for side, key, label in (("done", "rp01_1610", "RP01 16.00"), ("left", "rp01_2200", "RP01 22.00")):
+        if files.get(key) is None:
+            continue
+        try:
+            frame = _read_report(files[key], ["Pallets Qty"])
+            groups = _pma_groups_of(frame, {})
+            if groups is None:
+                result[side] = {"error": f"ไม่พบคอลัมน์ PMA ใน {label}"}
+                continue
+            qty = pd.to_numeric(frame[_column(frame, "Pallets Qty")], errors="coerce").fillna(0)
+            ranked = qty.groupby(groups).sum().sort_values(ascending=False)
+            result[side] = [[str(name), float(value)] for name, value in ranked.items() if value]
+        except Exception as exc:
+            result[side] = {"error": f"อ่านยอด PMA จาก {label} ไม่สำเร็จ: {exc}"}
+    return result
+
+
+def _save_morning_pma(report_date, data):
+    store = _load_report_store_for_save()
+    records = store.setdefault("records", {})
+    key = f"morning:{report_date}"
+    saved = (records.get(key) or {}).get("pma_groups") or {}
+    saved = saved if saved.get("source") == "rp01" else {}
+    # Import ทีละไฟล์ได้ ฝั่งที่ไม่ได้ Import รอบนี้คงค่าเดิม
+    records[key] = {**(records.get(key) or {}), "pma_groups": {**saved, **data, "source": "rp01"}}
+    _write_report_store(store)
+
+
+def _pma_block(data, side, accent):
+    """กราฟแท่งยอดแยกกลุ่ม PMA ในการ์ดหน้า Morning"""
+    saved = data if data and data.get("source") == "rp01" else {}
+    if side == "done":
+        # RP01 16.00 คือยอดเต็ม · งานที่รับแล้วจะหายจาก RP01 22.00 จึงต้องลบยอดคงเหลือออก ไม่ให้นับซ้ำ
+        label, full, left = "RP01 16.00 - 22.00", saved.get("done"), saved.get("left")
+        if full is None or left is None:
+            rows = None
+        elif isinstance(full, dict) or isinstance(left, dict):
+            rows = full if isinstance(full, dict) else left
+        else:
+            remaining = dict(left)
+            rows = sorted(([name, value - remaining.get(name, 0)] for name, value in full),
+                          key=lambda row: -row[1])
+            rows = [row for row in rows if row[1] > 0.0001]
+    else:
+        label, rows = "RP01 22.00", saved.get("left")
+    total = ""
+    if rows is None:
+        needed = "RP01 16.00 และ 22.00" if side == "done" else "RP01 22.00"
+        body = f'<div class="mut">นำเข้าไฟล์ {needed} เพื่อดูยอดแยก PMA</div>'
+    elif isinstance(rows, dict):
+        body = f'<div class="mut">{html.escape(rows.get("error", ""))}</div>'
+    elif not rows:
+        body = '<div class="mut">ไม่มียอด</div>'
+    else:
+        total = f'รวม {_n(sum(value for _, value in rows))}'
+        body = _pma_line(rows, accent)
+    return (f'<div><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700">'
+            f'<span>PMA จาก {label} (Pallets)</span><span>{total}</span></div>{body}</div>')
+
+
+def _pma_line(rows, color, width=820, height=200):
+    """กราฟเส้นพื้นที่โค้งแบบเดียวกับกราฟรายวัน แต่แกนล่างเป็นชื่อ PMA"""
+    values = [value for _, value in rows]
+    low, high = min(values), max(values)
+    step = (width - 130) / max(1, len(rows) - 1)
+    points = [
+        (65 + i * step if len(rows) > 1 else width / 2,
+         148 - ((value - low) / (high - low) if high > low else 0.5) * 98)
+        for i, value in enumerate(values)
+    ]
+    path = f"M{points[0][0]:.0f},{points[0][1]:.0f}"
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        middle = (x0 + x1) / 2
+        path += f" C{middle:.0f},{y0:.0f} {middle:.0f},{y1:.0f} {x1:.0f},{y1:.0f}"
+    gradient = "pma" + color.strip("#")
+    parts = [
+        f'<defs><linearGradient id="{gradient}" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0" stop-color="{color}" stop-opacity=".35"/>'
+        f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></linearGradient></defs>',
+        f'<path d="{path} L{points[-1][0]:.0f},168 L{points[0][0]:.0f},168 Z" fill="url(#{gradient})"/>',
+        f'<path d="{path}" fill="none" stroke="{color}" stroke-width="4"/>',
+    ]
+    for (x, y), (name, value) in zip(points, rows):
+        parts.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="8" fill="{color}"/>'
+                     f'<rect x="{x - 36:.0f}" y="{y - 42:.0f}" width="72" height="28" rx="14" fill="{color}"/>'
+                     f'<text x="{x:.0f}" y="{y - 22:.0f}" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">{_n(value)}</text>'
+                     f'<text x="{x:.0f}" y="192" text-anchor="middle" font-size="15" fill="#333">{html.escape(name)}</text>')
+    return f'<svg viewBox="0 0 {width} {height}" width="100%">{"".join(parts)}</svg>'
+
+
 def _pma_typ_summary(upload):
     """สรุปประเภท PMA และ Pallets จาก RP01 22.00."""
     if upload is None:
         return []
     frame = _read_report(upload, ["Pallets Qty"])
-    type_col = _optional_column(frame, ("Pallets PMA TYP", "PMA TYP", "PMA TYPE", "PMA Type", "Product Type", "ประเภท PMA"))
+    type_col = _optional_column(frame, PMA_TYPE_ALIASES)
     pallet_col = _column(frame, "Pallets Qty")
     pma_col = _optional_column(frame, ("PMA", "PMA Code", "PMA No", "PMA Number"))
-    pma_type_map = {
-        1: "Fresh RTE Food", 2: "Fresh RTE Food", 3: "Fresh RTE Food", 5: "Counter Drink",
-        6: "Fresh RTE Food", 7: "Fresh RTE Food", 8: "Fresh RTE Food", 10: "Package Bev.",
-        11: "Package Bev.", 12: "Non Food", 14: "Non Food", 16: "Fresh RTE Food",
-        18: "Non Food", 19: "Fresh RTE Food", 20: "Fresh RTE Food", 21: "Fresh RTE Food",
-        22: "Fresh RTE Food", 23: "Fresh RTE Food", 24: "Fresh RTE Food", 25: "Fresh RTE Food",
-        27: "Non Food", 28: "Non Food", 29: "Package Bev.", 32: "Process Food",
-        33: "Process Food", 34: "Process Food", 35: "Non Food", 36: "Fresh RTE Food",
-        38: "Package Bev.", 39: "Non Food", 40: "Process Food", 41: "Process Food",
-        42: "Package Bev.", 43: "Non Food", 44: "Package Bev.", 45: "Package Bev.",
-        46: "Non Food", 49: "Package Bev.", 50: "Non Food", 51: "Non Food", 52: "Non Food",
-        53: "Non Food", 54: "Non Food", 55: "Non Food", 56: "Non Food", 58: "Non Food",
-        59: "Non Food", 60: "Fresh RTE Food", 61: "Fresh RTE Food", 62: "Counter Drink",
-        63: "Process Food", 64: "Non Food", 66: "Non Food", 68: "Non Food", 69: "Non Food",
-        70: "Non Food", 71: "Non Food", 72: "Non Food", 73: "Counter Drink", 74: "Non Food",
-        75: "Counter Drink", 76: "Counter Drink", 78: "Fresh RTE Food", 79: "Counter Drink",
-        80: "Fresh RTE Food", 82: "Fresh RTE Food", 83: "Fresh RTE Food", 85: "Fresh RTE Food",
-        86: "Non Food", 87: "Counter Drink", 95: "Counter Drink",
-    }
     if type_col is None and pma_col is None:
         return []
     def _mapped_type(value):
         try:
-            return pma_type_map.get(int(float(value)), "ไม่พบประเภท")
+            return PMA_TYPE_MAP.get(int(float(value)), "ไม่พบประเภท")
         except (TypeError, ValueError):
             return "ไม่พบประเภท"
     work = pd.DataFrame({
