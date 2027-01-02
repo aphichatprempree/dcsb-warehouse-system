@@ -377,7 +377,8 @@ def _parse_reject_input(text):
     if width < 3:
         raise ValueError("กรุณา copy ตั้งแต่คอลัมน์ P/O ถึง Reason Desc.")
     rows = [
-        (_norm_key(row[0]).casefold(), _norm_key(row[1]).casefold(), row[-1] if len(row) == width else "")
+        # ครบ 8 คอลัมน์: สาเหตุคือช่องที่ 8 (Reason Desc.) แม้ลากเกินไปทางขวา
+        (_norm_key(row[0]).casefold(), _norm_key(row[1]).casefold(), row[7] if width >= 8 else row[-1])
         for row in table if len(row) > 1 and _is_po_item(row[0], row[1])
     ]
     return list(dict.fromkeys(item for _, item, _ in rows)), rows
@@ -640,6 +641,27 @@ def _reject_reason_panel(text):
             f'border-left:5px solid #F58A07;color:#000">'
             f'<div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px;margin-bottom:4px">'
             f'<span>Reject Reasons</span><span style="font-weight:400;font-size:12px">จำนวน Item</span></div>{body}</div>')
+
+
+def _reject_note_panel(note, not_po):
+    """มียอด Reject แต่ยังแจงสาเหตุไม่ได้: บอกเหตุผลในการ์ดแทนการหายไปเฉยๆ"""
+    if not note or not not_po:
+        return ""
+    return (f'<div style="margin-bottom:22px;padding:8px 10px;border-radius:10px;background:#FFF4DF;'
+            f'border-left:5px solid #F58A07;color:#000;font-size:13px">'
+            f'<b>Reject Reasons</b> · {html.escape(note)}</div>')
+
+
+def _reject_panel_space(v):
+    """ความสูงที่กล่อง Reject Reasons กินในการ์ดขวา (หน่วย viewBox กราฟ) · ใช้ยืดกราฟการ์ดซ้ายให้เต็มพอดี"""
+    if _reject_reason_panel(v.get("reject_breakdown", "")):
+        rows = len(json.loads(v["reject_breakdown"])["rows"])
+        pixels = 46 + 21 * max(1, -(-rows // 3))
+    elif _reject_note_panel(v.get("reject_note", ""), v["hist_not_po"]):
+        pixels = 58
+    else:
+        return 0
+    return round(pixels * 1.45)  # กราฟกว้าง 820 หน่วย แสดงจริงราว 560px
 
 
 def _lookup_reject_pallets(rp01_file, rp03_file, item_text):
@@ -4671,7 +4693,7 @@ def _render_night_cards(day, v, files):
         _main_card("in", "Total Complete", complete, "ยอดรวมจากไฟล์ RP03",
                    [("ประมาณการรับทั้งหมด (RP01)", total), ("ประมาณการรับ (Inventory)", inv)],
                    complete_series, _delta_chip(complete_series), chart_color="#0759c7",
-                   extra=_pma_block(pma_data, "done", "#0759c7"))
+                   extra=_pma_block(pma_data, "done", "#0759c7", height=130 + _reject_panel_space(v)))
     )
     missed_card = _main_card(
         "warn" if not_received else "check", "Not Received", not_received,
@@ -4679,7 +4701,7 @@ def _render_night_cards(day, v, files):
         [],
         missed, '<span class="chip">ต้องติดตาม</span>' if not_received else f'<span class="chip">{"รับครบ" if total else "ยังไม่มีข้อมูล"}</span>',
         chart_color="#c4605a" if not_received else ("#4f9a6b" if total else "#8a8f98"),
-        extra=_pma_block(pma_data, "left", "#c4605a"))
+        extra=_pma_block(pma_data, "left", "#c4605a", height=130))
     # แบบ C: แยกสาเหตุเป็น 3 ช่อง (ชื่อ, ยอด, สีเข้ม, สีพื้น, สีตัวอักษรบนป้าย %)
     tiles = "".join(
         f'<div style="flex:1;min-width:0;text-align:center;background:{tint};border-top:5px solid {dark};'
@@ -4698,7 +4720,8 @@ def _render_night_cards(day, v, files):
     )
     missed_card = missed_card.replace('<div class="two light"></div>',
                                       f'<div style="display:flex;gap:8px;margin:10px 0 12px">{tiles}</div>'
-                                      + _reject_reason_panel(v.get("reject_breakdown", "")), 1)
+                                      + (_reject_reason_panel(v.get("reject_breakdown", ""))
+                                         or _reject_note_panel(v.get("reject_note", ""), v["hist_not_po"])), 1)
     state = "miss" if not_received else ("clear" if total else "")
     top = received_card + missed_card.replace('<div class="c" ', f'<div class="c {state}" ', 1)
     source = (
@@ -4959,7 +4982,7 @@ def _save_pma(page, report_date, data, source="rp01"):
     _write_report_store(store)
 
 
-def _pma_block(data, side, accent, source="rp01"):
+def _pma_block(data, side, accent, source="rp01", height=200):
     """กราฟเส้นยอดแยกกลุ่ม PMA ในการ์ดหน้า Morning / Night"""
     saved = data if data and data.get("source") == source else {}
     if source == "rp42":
@@ -4988,7 +5011,7 @@ def _pma_block(data, side, accent, source="rp01"):
         body = '<div class="mut">ไม่มียอด</div>'
     else:
         total = f'รวม {_n(sum(value for _, value in rows))}'
-        body = _pma_line(rows, accent)
+        body = _pma_line(rows, accent, height=height)
     return (f'<div><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700">'
             f'<span>PMA จาก {label} (Pallets)</span><span>{total}</span></div>{body}</div>')
 
@@ -5000,7 +5023,7 @@ def _pma_line(rows, color, width=820, height=200):
     step = (width - 130) / max(1, len(rows) - 1)
     points = [
         (65 + i * step if len(rows) > 1 else width / 2,
-         148 - ((value - low) / (high - low) if high > low else 0.5) * 98)
+         height - 52 - ((value - low) / (high - low) if high > low else 0.5) * (height - 102))
         for i, value in enumerate(values)
     ]
     path = f"M{points[0][0]:.0f},{points[0][1]:.0f}"
@@ -5012,14 +5035,14 @@ def _pma_line(rows, color, width=820, height=200):
         f'<defs><linearGradient id="{gradient}" x1="0" y1="0" x2="0" y2="1">'
         f'<stop offset="0" stop-color="{color}" stop-opacity=".35"/>'
         f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></linearGradient></defs>',
-        f'<path d="{path} L{points[-1][0]:.0f},168 L{points[0][0]:.0f},168 Z" fill="url(#{gradient})"/>',
+        f'<path d="{path} L{points[-1][0]:.0f},{height - 32} L{points[0][0]:.0f},{height - 32} Z" fill="url(#{gradient})"/>',
         f'<path d="{path}" fill="none" stroke="{color}" stroke-width="4"/>',
     ]
     for (x, y), (name, value) in zip(points, rows):
         parts.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="8" fill="{color}"/>'
                      f'<rect x="{x - 36:.0f}" y="{y - 42:.0f}" width="72" height="28" rx="14" fill="{color}"/>'
                      f'<text x="{x:.0f}" y="{y - 22:.0f}" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">{_n(value)}</text>'
-                     f'<text x="{x:.0f}" y="192" text-anchor="middle" font-size="15" fill="#333">{html.escape(name)}</text>')
+                     f'<text x="{x:.0f}" y="{height - 8}" text-anchor="middle" font-size="15" fill="#333">{html.escape(name)}</text>')
     return f'<svg viewBox="0 0 {width} {height}" width="100%">{"".join(parts)}</svg>'
 
 
@@ -5552,6 +5575,16 @@ elif sheet_selection == NAV[0]:
                     + "\n".join(f"- {line}" for line in reject_skipped[:10])
                     + ("\n- ..." if len(reject_skipped) > 10 else "")
                 )
+            # เหตุผลที่การ์ดไม่มีสาเหตุ Reject (ว่าง = ไม่มีปัญหา)
+            reject_note = ""
+            if not reject_items.strip():
+                reject_note = "ยังไม่ได้วางข้อมูล Reject ที่เมนู วาง PO"
+            elif reject_problem:
+                reject_note = f"ข้อมูลที่วางไม่ครบ: {reject_problem}"
+            elif uploaded_rp03 is None:
+                reject_note = "ต้อง Import RP03 เพื่อจับคู่สาเหตุ"
+            else:
+                reject_note = "ไม่พบสาเหตุในคอลัมน์ Reason Desc. ของข้อมูลที่วาง"
             if uploaded_rp03 is not None and not reject_problem:
                 try:
                     breakdown, po_missing = _reject_reasons_from_rp03(uploaded_rp03, reject_items)
@@ -5561,7 +5594,9 @@ elif sheet_selection == NAV[0]:
                         st.session_state["hist_reject_breakdown"] = breakdown
                         lookup_changed = True
                 except Exception as exc:
-                    st.error(f"จับคู่สาเหตุ Reject ไม่สำเร็จ: {exc}")
+                    reject_note = f"จับคู่สาเหตุ Reject ไม่สำเร็จ: {exc}"
+                    st.error(reject_note)
+            st.session_state["_reject_note"] = reject_note
             if rp01_source is None:
                 st.info(f"กรุณา Import {source_name} ก่อน ระบบจึงจะเทียบ PO ได้")
             else:
@@ -5635,7 +5670,8 @@ elif sheet_selection == NAV[0]:
         _render_night_cards(
             hist_date,
             {**{f: st.session_state.get(f, 0) or 0 for f in REPORT_DEFAULTS},
-             "reject_breakdown": st.session_state.get("hist_reject_breakdown", "")},
+             "reject_breakdown": st.session_state.get("hist_reject_breakdown", ""),
+             "reject_note": st.session_state.get("_reject_note", "")},
             _active_uploads,
         )
 
