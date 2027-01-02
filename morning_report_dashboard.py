@@ -2614,7 +2614,8 @@ html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [dat
 {_TILE} label {{ padding-left:12px !important; }}
 html body [data-testid="stApp"] [data-testid="stSidebarContent"] {{ padding:.65rem .75rem .9rem !important; }}
 html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head {{ gap:.55rem; margin:0 0 .2rem; padding:.15rem .2rem; }}
-html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .logo {{ flex-basis:38px; height:38px; border-radius:11px; transform:scale(1.4); transform-origin:right center; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .logo {{ flex-basis:38px; height:38px; border-radius:11px; transform:scale(1.35); transform-origin:right center; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head {{ transform:scale(1.55); transform-origin:-10px bottom; }}
 html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .logo svg {{ width:100%; height:100%; }}
 html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .t1 {{ font-size:1.1rem; }}
 html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .t2 {{ font-size:.7rem; }}
