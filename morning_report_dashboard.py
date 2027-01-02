@@ -4914,7 +4914,7 @@ def _pma_groups_by_file(files):
 
 
 def _morning_pma_from_rp42(files):
-    """ยอด PMA หน้า Morning จาก RP42 · done = Verified + Receiving Started, left = InTransit"""
+    """ยอด PMA หน้า Morning จาก RP42 · done = Verified + Receiving Started, left = InTransit + สถานะว่าง"""
     if files.get("rp42") is None:
         return {}
     frame = _read_report(files["rp42"], ["Pallets Qty", "ASN_STATUS_DESC"])
@@ -4931,11 +4931,17 @@ def _morning_pma_from_rp42(files):
     if groups is None:
         error = {"error": "ไม่พบคอลัมน์ PMA ใน RP42 และเทียบ Item กับ RP01 ไม่ได้"}
         return {"done": error, "left": error}
-    status = frame[_column(frame, "ASN_STATUS_DESC")].astype(str).str.strip().str.casefold()
+    status = frame[_column(frame, "ASN_STATUS_DESC")].fillna("").astype(str).str.strip().str.casefold()
+    # แถวสรุปยอดท้ายรายงานไม่มีทั้ง Item และ P/O จึงไม่นับเป็นสถานะว่าง
+    detail = pd.Series(False, index=frame.index)
+    for column in (_item_column(frame, "Item Name"), _optional_column(frame, ("P/O",))):
+        if column is not None:
+            detail |= frame[column].map(_norm_key).ne("")
+    status = status.mask(status.eq("") & ~detail, "summary")
     qty = pd.to_numeric(frame[_column(frame, "Pallets Qty")], errors="coerce").fillna(0)
     result = {}
     for side, statuses in (("done", {"verified", "receiving verified", "receiving started"}),
-                           ("left", {"intransit"})):
+                           ("left", {"intransit", ""})):
         mask = status.isin(statuses)
         ranked = qty[mask].groupby(groups[mask]).sum().sort_values(ascending=False)
         result[side] = [[str(name), float(value)] for name, value in ranked.items() if value]
