@@ -2092,7 +2092,7 @@ html body [data-testid="stApp"] .st-key-login_card { max-width:430px; margin:5vh
 html body .st-key-login_card * { font-family:'IBM Plex Sans Thai',sans-serif; }
 html body .st-key-login_card [data-testid="stIconMaterial"] { font-family:'Material Symbols Rounded' !important; }
 html body .st-key-login_card .login-head { margin:0 0 6px; }
-html body .st-key-login_card .login-logo { width:92px; height:92px; margin:0 auto 16px; }
+html body .st-key-login_card .login-logo { width:92px; height:92px; margin:0 auto 16px; transform:scale(1.2); transform-origin:center bottom; }
 html body .st-key-login_card .login-title { color:#eef4ff !important; }
 html body .st-key-login_card .login-sub { color:#95a6cc !important; font-size:.9rem; }
 html body [data-testid="stApp"] .st-key-login_card [data-testid="stForm"] { background:transparent !important; border:0 !important; box-shadow:none !important; padding:0 !important; }
@@ -2614,7 +2614,7 @@ html body:has(.st-key-nav_menu):has(.st-key-nav_menu):has(.st-key-nav_menu) [dat
 {_TILE} label {{ padding-left:12px !important; }}
 html body [data-testid="stApp"] [data-testid="stSidebarContent"] {{ padding:.65rem .75rem .9rem !important; }}
 html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head {{ gap:.55rem; margin:0 0 .2rem; padding:.15rem .2rem; }}
-html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .logo {{ flex-basis:38px; height:38px; border-radius:11px; }}
+html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .logo {{ flex-basis:38px; height:38px; border-radius:11px; transform:scale(1.4); transform-origin:right center; }}
 html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .logo svg {{ width:100%; height:100%; }}
 html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .t1 {{ font-size:1.1rem; }}
 html body [data-testid="stApp"] [data-testid="stSidebar"] .dcsb-head .t2 {{ font-size:.7rem; }}
