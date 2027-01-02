@@ -4071,9 +4071,12 @@ def _render_upload_section(page_id, visible):
                 "RP01 ประมาณการรับ", type=["xlsx", "xls"], key=f"{page_id}_rp01_1610_{day}"
             ),
         }
-        uploads["rp01_2200"] = st.file_uploader(
-            "RP01 หลัง 22.00", type=["xlsx", "xls"], key=f"{page_id}_rp01_2200_{day}"
-        )
+        if page_id == "history":
+            uploads["rp01_2200"] = st.file_uploader(
+                "RP01 หลัง 22.00", type=["xlsx", "xls"], key=f"{page_id}_rp01_2200_{day}"
+            )
+        else:
+            uploads["rp01_2200"] = None
         uploads["rp03"] = st.file_uploader(
             "RP03 GRN", type=["xlsx", "xls"], key=f"{page_id}_rp03_{day}"
         )
@@ -4180,11 +4183,11 @@ def _sync_page(page_id, files, date_slot):
             values["total_remaining"] = sum(values[field] for field in ("recv_start", "in_transit", "sup_night_missing", "sup_morning_missing"))
             _save_report_record(selected_morning_date, values, page="morning")
             try:
-                pma_data = _pma_groups_by_file(files)
+                pma_data = _morning_pma_from_rp42(files)
             except Exception as exc:
                 pma_data = {"error": f"อ่านยอด PMA ไม่สำเร็จ: {exc}"}
             if pma_data:
-                _save_pma("morning", selected_morning_date, pma_data)
+                _save_pma("morning", selected_morning_date, pma_data, source="rp42")
             REPORT_STORE = _load_report_store()
             st.session_state[signature_key] = signature
             st.sidebar.success(f"จำข้อมูลหน้ากะเช้าของวันที่ {selected_morning_date} แล้ว")
@@ -4598,12 +4601,12 @@ def _render_morning_cards(day, v, files):
                     ("Complete เทียบประมาณการ", f"{_ratio(complete, v['inv_all']):.2f}%"),
                     ("กะดึก 17.00-05.00 (RP01)", v["night_received"]),
                     ("กะเช้า 05.00-17.00 (RP01)", v["morning_received"])],
-                   trend, _delta_chip(trend), extra=_pma_block(pma_data, "done", "#F26A21"))
+                   trend, _delta_chip(trend), extra=_pma_block(pma_data, "done", "#F26A21", source="rp42"))
         + _main_card("warn", "Not Received", remaining,
                      f'Supplier ค้างรับ {_n(missing)} Pallets · {_ratio(missing, v["inv_all"]):.2f}% ของประมาณการ',
                      [],
                      left_series, _delta_chip(left_series, "r", True), chart_color="#7c2d33",
-                     extra=_pma_block(pma_data, "left", "#7c2d33")
+                     extra=_pma_block(pma_data, "left", "#7c2d33", source="rp42")
                      ).replace('<div class="two light"></div>', _status_groups(v), 1)
     )
     share = _ratio(complete, v["inv_all"])
@@ -4910,21 +4913,52 @@ def _pma_groups_by_file(files):
     return result
 
 
-def _save_pma(page, report_date, data):
+def _morning_pma_from_rp42(files):
+    """ยอด PMA หน้า Morning จาก RP42 · done = Verified + Receiving Started, left = InTransit"""
+    if files.get("rp42") is None:
+        return {}
+    frame = _read_report(files["rp42"], ["Pallets Qty", "ASN_STATUS_DESC"])
+    # RP42 ที่ไม่มีคอลัมน์ PMA: เทียบรหัส Item กับ RP01 16.00
+    by_item = {}
+    if files.get("rp01_1610") is not None:
+        rp01 = _read_report(files["rp01_1610"], ["Pallets Qty"])
+        rp01_groups = _pma_groups_of(rp01, {})
+        item_col = _item_column(rp01, "Item Name")
+        if rp01_groups is not None and item_col is not None:
+            by_item = {_norm_key(item).casefold(): group for item, group in zip(rp01[item_col], rp01_groups)
+                       if _norm_key(item)}
+    groups = _pma_groups_of(frame, by_item)
+    if groups is None:
+        error = {"error": "ไม่พบคอลัมน์ PMA ใน RP42 และเทียบ Item กับ RP01 ไม่ได้"}
+        return {"done": error, "left": error}
+    status = frame[_column(frame, "ASN_STATUS_DESC")].astype(str).str.strip().str.casefold()
+    qty = pd.to_numeric(frame[_column(frame, "Pallets Qty")], errors="coerce").fillna(0)
+    result = {}
+    for side, statuses in (("done", {"verified", "receiving verified", "receiving started"}),
+                           ("left", {"intransit"})):
+        mask = status.isin(statuses)
+        ranked = qty[mask].groupby(groups[mask]).sum().sort_values(ascending=False)
+        result[side] = [[str(name), float(value)] for name, value in ranked.items() if value]
+    return result
+
+
+def _save_pma(page, report_date, data, source="rp01"):
     store = _load_report_store_for_save()
     records = store.setdefault("records", {})
     key = f"{page}:{report_date}"
     saved = (records.get(key) or {}).get("pma_groups") or {}
-    saved = saved if saved.get("source") == "rp01" else {}
+    saved = saved if saved.get("source") == source else {}
     # Import ทีละไฟล์ได้ ฝั่งที่ไม่ได้ Import รอบนี้คงค่าเดิม
-    records[key] = {**(records.get(key) or {}), "pma_groups": {**saved, **data, "source": "rp01"}}
+    records[key] = {**(records.get(key) or {}), "pma_groups": {**saved, **data, "source": source}}
     _write_report_store(store)
 
 
-def _pma_block(data, side, accent):
+def _pma_block(data, side, accent, source="rp01"):
     """กราฟเส้นยอดแยกกลุ่ม PMA ในการ์ดหน้า Morning / Night"""
-    saved = data if data and data.get("source") == "rp01" else {}
-    if side == "done":
+    saved = data if data and data.get("source") == source else {}
+    if source == "rp42":
+        label, rows = "RP42", saved.get(side)
+    elif side == "done":
         # RP01 16.00 คือยอดเต็ม · งานที่รับแล้วจะหายจาก RP01 22.00 จึงต้องลบยอดคงเหลือออก ไม่ให้นับซ้ำ
         label, full, left = "RP01 16.00 - 22.00", saved.get("done"), saved.get("left")
         if full is None or left is None:
@@ -4940,7 +4974,7 @@ def _pma_block(data, side, accent):
         label, rows = "RP01 22.00", saved.get("left")
     total = ""
     if rows is None:
-        needed = "RP01 16.00 และ 22.00" if side == "done" else "RP01 22.00"
+        needed = "RP42" if source == "rp42" else "RP01 16.00 และ 22.00" if side == "done" else "RP01 22.00"
         body = f'<div class="mut">นำเข้าไฟล์ {needed} เพื่อดูยอดแยก PMA</div>'
     elif isinstance(rows, dict):
         body = f'<div class="mut">{html.escape(rows.get("error", ""))}</div>'
