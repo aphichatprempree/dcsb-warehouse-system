@@ -954,7 +954,7 @@ def _page_fields(page, with_ticks=False):
     if page == "morning":
         return set(MORNING_DEFAULTS) | {"job_done", "pma_groups"}
     if page == "night":
-        return set(REPORT_DEFAULTS) | set(HISTORY_PO_FIELDS)
+        return set(REPORT_DEFAULTS) | set(HISTORY_PO_FIELDS) | {"pma_groups"}
     return set(CLOSE_DATA_FIELDS) | (set(CLOSE_CHECKLIST_FIELDS) if with_ticks else set())
 
 
@@ -4180,11 +4180,11 @@ def _sync_page(page_id, files, date_slot):
             values["total_remaining"] = sum(values[field] for field in ("recv_start", "in_transit", "sup_night_missing", "sup_morning_missing"))
             _save_report_record(selected_morning_date, values, page="morning")
             try:
-                pma_data = _morning_pma_groups(files)
+                pma_data = _pma_groups_by_file(files)
             except Exception as exc:
                 pma_data = {"error": f"อ่านยอด PMA ไม่สำเร็จ: {exc}"}
             if pma_data:
-                _save_morning_pma(selected_morning_date, pma_data)
+                _save_pma("morning", selected_morning_date, pma_data)
             REPORT_STORE = _load_report_store()
             st.session_state[signature_key] = signature
             st.sidebar.success(f"จำข้อมูลหน้ากะเช้าของวันที่ {selected_morning_date} แล้ว")
@@ -4231,6 +4231,10 @@ def _sync_page(page_id, files, date_slot):
                 if metric.startswith("hist_"):
                     st.session_state[metric] = value
             st.session_state[signature_key] = signature
+            pma_data = _pma_groups_by_file(files)
+            if pma_data:
+                _save_pma("history", selected_report_date, pma_data)
+                REPORT_STORE = _load_report_store()
         if new_import and any(key.startswith("hist_") for key in imported):
             _autosave_current_report()
             REPORT_STORE = _load_report_store()
@@ -4655,6 +4659,7 @@ def _render_night_cards(day, v, files):
     def done(r):
         return max(r.get("hist_complete", 0), r.get("hist_extra", 0) or 0)
 
+    pma_data = (_load_report_store().get("records", {}).get(f"history:{day:%Y-%m-%d}") or {}).get("pma_groups")
     complete_series = _series("history", day, done)
     missed = _series("history", day, lambda r: r.get("hist_not_po", 0) + r.get("hist_not_billed", 0) + r.get("hist_delayed", 0))
     delayed = _series("history", day, lambda r: r.get("hist_delayed", 0))
@@ -4662,14 +4667,16 @@ def _render_night_cards(day, v, files):
     received_card = (
         _main_card("in", "Total Complete", complete, "ยอดรวมจากไฟล์ RP03",
                    [("ประมาณการรับทั้งหมด (RP01)", total), ("ประมาณการรับ (Inventory)", inv)],
-                   complete_series, _delta_chip(complete_series), chart_color="#0759c7")
+                   complete_series, _delta_chip(complete_series), chart_color="#0759c7",
+                   extra=_pma_block(pma_data, "done", "#0759c7"))
     )
     missed_card = _main_card(
         "warn" if not_received else "check", "Not Received", not_received,
         f"{_ratio(not_received, total):.2f}% ของยอดรับ",
         [],
         missed, '<span class="chip">ต้องติดตาม</span>' if not_received else f'<span class="chip">{"รับครบ" if total else "ยังไม่มีข้อมูล"}</span>',
-        chart_color="#c4605a" if not_received else ("#4f9a6b" if total else "#8a8f98"))
+        chart_color="#c4605a" if not_received else ("#4f9a6b" if total else "#8a8f98"),
+        extra=_pma_block(pma_data, "left", "#c4605a"))
     # แบบ C: แยกสาเหตุเป็น 3 ช่อง (ชื่อ, ยอด, สีเข้ม, สีพื้น, สีตัวอักษรบนป้าย %)
     tiles = "".join(
         f'<div style="flex:1;min-width:0;text-align:center;background:{tint};border-top:5px solid {dark};'
@@ -4883,7 +4890,7 @@ def _pma_groups_of(frame, by_item):
     return frame[item_col].map(lambda v: by_item.get(_norm_key(v).casefold(), "ไม่พบประเภท"))
 
 
-def _morning_pma_groups(files):
+def _pma_groups_by_file(files):
     """ยอดพาเลทแยกกลุ่ม PMA · done = ยอดเต็ม RP01 16.00, left = คงเหลือ RP01 22.00 (การ์ด Complete ใช้ done - left)"""
     result = {}
     for side, key, label in (("done", "rp01_1610", "RP01 16.00"), ("left", "rp01_2200", "RP01 22.00")):
@@ -4903,10 +4910,10 @@ def _morning_pma_groups(files):
     return result
 
 
-def _save_morning_pma(report_date, data):
+def _save_pma(page, report_date, data):
     store = _load_report_store_for_save()
     records = store.setdefault("records", {})
-    key = f"morning:{report_date}"
+    key = f"{page}:{report_date}"
     saved = (records.get(key) or {}).get("pma_groups") or {}
     saved = saved if saved.get("source") == "rp01" else {}
     # Import ทีละไฟล์ได้ ฝั่งที่ไม่ได้ Import รอบนี้คงค่าเดิม
@@ -4915,7 +4922,7 @@ def _save_morning_pma(report_date, data):
 
 
 def _pma_block(data, side, accent):
-    """กราฟแท่งยอดแยกกลุ่ม PMA ในการ์ดหน้า Morning"""
+    """กราฟเส้นยอดแยกกลุ่ม PMA ในการ์ดหน้า Morning / Night"""
     saved = data if data and data.get("source") == "rp01" else {}
     if side == "done":
         # RP01 16.00 คือยอดเต็ม · งานที่รับแล้วจะหายจาก RP01 22.00 จึงต้องลบยอดคงเหลือออก ไม่ให้นับซ้ำ
