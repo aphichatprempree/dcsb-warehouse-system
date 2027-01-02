@@ -2079,6 +2079,43 @@ html body .login-logo { background:transparent !important; box-shadow:none !impo
 </style>"""
 
 
+# ธีม Neon Dark เฉพาะหน้า Login (วางหลัง GLASS_APP_CSS เพื่อทับสีเดิม)
+NEON_LOGIN_CSS = r"""<style>
+html body div[data-testid="stApp"][data-testid][data-testid][data-testid] { color-scheme:dark;
+  background:linear-gradient(rgba(90,170,255,.07) 1px,transparent 1px) 0 0/52px 52px,
+    linear-gradient(90deg,rgba(90,170,255,.07) 1px,transparent 1px) 0 0/52px 52px,
+    radial-gradient(700px 500px at 18% 20%,#123f7a,transparent),
+    radial-gradient(700px 500px at 85% 85%,#3b1d72,transparent),#070b1a !important; }
+html body [data-testid="stApp"] header { background:transparent !important; }
+html body [data-testid="stApp"] .st-key-login_card { max-width:430px; margin:5vh auto 0; padding:34px 36px 30px !important;
+  background:rgba(16,24,52,.84); border:1px solid rgba(110,190,255,.25); border-radius:30px; box-shadow:0 0 60px rgba(59,130,255,.25); }
+html body .st-key-login_card * { font-family:'IBM Plex Sans Thai',sans-serif; }
+html body .st-key-login_card [data-testid="stIconMaterial"] { font-family:'Material Symbols Rounded' !important; }
+html body .st-key-login_card .login-head { margin:0 0 6px; }
+html body .st-key-login_card .login-logo { width:92px; height:92px; margin:0 auto 16px; }
+html body .st-key-login_card .login-title { color:#eef4ff !important; }
+html body .st-key-login_card .login-sub { color:#95a6cc !important; font-size:.9rem; }
+html body [data-testid="stApp"] .st-key-login_card [data-testid="stForm"] { background:transparent !important; border:0 !important; box-shadow:none !important; padding:0 !important; }
+html body .st-key-login_card label p, html body .st-key-login_card [data-testid="stCaptionContainer"] p { color:#eef4ff !important; -webkit-text-fill-color:#eef4ff !important; }
+html body [data-testid="stApp"] .st-key-login_card [data-testid="stTextInputRootElement"][data-testid],
+html body [data-testid="stApp"] .st-key-login_card [data-baseweb="input"] { background:rgba(255,255,255,.06) !important; border:1px solid rgba(110,190,255,.25) !important; border-radius:14px !important; min-height:48px; }
+html body [data-testid="stApp"] .st-key-login_card [data-testid="stTextInputRootElement"][data-testid] *,
+html body .st-key-login_card [data-baseweb="input"] * { background:transparent !important; border:0 !important; }
+html body .st-key-login_card input { color:#eef4ff !important; -webkit-text-fill-color:#eef4ff !important; caret-color:#fff; }
+html body .st-key-login_card input::placeholder { color:#95a6cc !important; -webkit-text-fill-color:#95a6cc !important; }
+html body .st-key-login_card input:-webkit-autofill { -webkit-box-shadow:0 0 0 40px #17203f inset !important; }
+html body .st-key-login_card button[kind] svg, html body .st-key-login_card [data-baseweb="input"] button { color:#95a6cc !important; fill:#95a6cc; }
+html body .st-key-login_card [data-testid="stTextInputRootElement"] button, html body .st-key-login_card [data-testid="stTextInputRootElement"] button * { color:#c5d3f0 !important; -webkit-text-fill-color:#c5d3f0 !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-login_card [data-testid="stFormSubmitButton"] button { min-height:52px; border:0 !important; border-radius:16px !important;
+  background:linear-gradient(100deg,#14b8e0,#3b6bff 55%,#8b5cf6) !important; box-shadow:0 12px 28px rgba(59,100,255,.35) !important; }
+html body [data-testid="stApp"] [data-testid="stMain"] .st-key-login_card [data-testid="stButton"] button { background:rgba(255,255,255,.08) !important; border:1px solid rgba(110,190,255,.3) !important; border-radius:14px !important; }
+html body .st-key-login_card button p { color:#fff !important; -webkit-text-fill-color:#fff !important; font-weight:600; }
+html body .st-key-login_card [data-testid="stExpander"] details { border-color:rgba(110,190,255,.25) !important; background:transparent !important; }
+html body .st-key-login_card [data-testid="stExpander"] summary * { color:#95a6cc !important; }
+html body .st-key-login_card [data-testid="stExpander"] summary:hover { background:rgba(255,255,255,.05) !important; }
+</style>"""
+
+
 def require_login():
     """แสดงหน้า Login จนกว่าจะเข้าสู่ระบบสำเร็จ แล้วคืนชื่อผู้ใช้ที่ล็อกอินอยู่"""
     users = load_users()
@@ -2091,23 +2128,23 @@ def require_login():
     st.session_state.pop(_IDLE_KEY, None)  # ผู้ใช้ถูกลบ/เปลี่ยนชื่อไปแล้ว
 
     st.markdown(LOGIN_CSS + GLASS_APP_CSS, unsafe_allow_html=True)
-    _, middle, _ = st.columns([1, 1.1, 1])
-    with middle:
+    st.markdown(NEON_LOGIN_CSS, unsafe_allow_html=True)
+    _, middle, _ = st.columns([1, 1.6, 1])
+    with middle, st.container(key="login_card"):
         st.markdown(
             f'<div class="login-head"><div class="login-logo">{LOGO_SVG}</div>'
             '<div class="login-title">รายงานสถานการณ์การรับสินค้า</div>'
-            '<div class="login-desc">สรุปงานรับ · งานค้างส่ง · สถานการณ์กะเช้า<br>ศูนย์กระจายสินค้า DCSB</div>'
-            '<div class="login-sub">🔒 กรุณาเข้าสู่ระบบเพื่อใช้งาน</div></div>',
+            '<div class="login-sub">ศูนย์กระจายสินค้า DCSB</div></div>',
             unsafe_allow_html=True,
         )
         show_idle_notice()
         render_quick_login(_sign_in)
         with st.form("login_form"):
-            username = st.text_input("ชื่อผู้ใช้ (User)")
-            password = st.text_input("รหัสผ่าน (Password)", type="password")
+            username = st.text_input("ชื่อผู้ใช้", placeholder="กรอกชื่อผู้ใช้")
+            password = st.text_input("รหัสผ่าน", type="password", placeholder="••••••••")
             remember_me = remember_supported() and st.checkbox(
                 f"จดจำฉันในเครื่องนี้ ({REMEMBER_DAYS} วัน)", value=True)
-            submitted = st.form_submit_button("🔐 เข้าสู่ระบบ", use_container_width=True)
+            submitted = st.form_submit_button("เข้าสู่ระบบ →", use_container_width=True)
         if submitted:
             key = _find_user(users, username)
             if key is not None and _verify_password(password, users[key]):
