@@ -445,6 +445,12 @@ def _mark_reject_pasted():
 
 
 def _clear_reject_input():
+    # ล้างเฉพาะข้อความในช่องวาง · สาเหตุที่คำนวณแล้วยังเก็บไว้
+    st.session_state["hist_reject_item_input"] = ""
+    _autosave_current_report()
+
+
+def _delete_reject_breakdown():
     st.session_state["hist_reject_item_input"] = ""
     st.session_state["hist_reject_breakdown"] = ""
     _autosave_current_report()
@@ -5563,18 +5569,15 @@ elif sheet_selection == NAV[0]:
                     on_change=_mark_reject_pasted,
                     label_visibility="collapsed",
                 )
+                if st.session_state.get("hist_reject_breakdown"):
+                    st.caption("สาเหตุบนการ์ดถูกบันทึกไว้แล้ว ลบข้อความในช่องได้โดยสาเหตุไม่หาย")
+                    st.button("ลบสาเหตุ Reject บนการ์ด", key="reject_delete_reasons", on_click=_delete_reject_breakdown)
 
             rp01_source = uploaded_rp01_1610 if source_name == "RP01 16.10" else uploaded_rp01_2200
             delayed_pos = st.session_state.get("hist_delayed_po_input", "")
             reject_items = st.session_state.get("hist_reject_item_input", "")
             lookup_changed = False
-            try:
-                saved_input = json.loads(st.session_state.get("hist_reject_breakdown") or "{}").get("input")
-            except (TypeError, ValueError):
-                saved_input = None
-            if saved_input != reject_items and st.session_state.get("hist_reject_breakdown"):
-                st.session_state["hist_reject_breakdown"] = ""  # ข้อความที่วางเปลี่ยนแล้ว
-                lookup_changed = True
+            # สาเหตุที่คำนวณแล้วเก็บไว้ตามวันที่ ถูกแทนเมื่อวางชุดใหม่และจับคู่ได้ หรือกดลบเท่านั้น
             reject_problem, reject_skipped = _reject_paste_check(reject_items)
             show_popup = st.session_state.pop("_reject_check_popup", False)
             if reject_problem:
@@ -5597,7 +5600,7 @@ elif sheet_selection == NAV[0]:
                 reject_note = "ต้อง Import RP03 เพื่อจับคู่สาเหตุ"
             else:
                 reject_note = "ไม่พบสาเหตุในคอลัมน์ Reason Desc. ของข้อมูลที่วาง"
-            if uploaded_rp03 is not None and not reject_problem:
+            if uploaded_rp03 is not None and not reject_problem and reject_items.strip():
                 try:
                     breakdown, po_missing = _reject_reasons_from_rp03(uploaded_rp03, reject_items)
                     if po_missing:
