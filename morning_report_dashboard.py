@@ -450,6 +450,14 @@ def _clear_reject_input():
     _autosave_current_report()
 
 
+@st.dialog("⚠️ ตรวจสอบวันที่รายงาน")
+def _date_warning_dialog(warnings):
+    for warning in warnings:
+        st.warning(warning)
+    if st.button("ปิด", key="date_warning_close", type="primary"):
+        st.rerun()
+
+
 @st.dialog("⚠️ วางข้อมูล Reject ไม่ครบ")
 def _reject_paste_dialog(problem):
     st.error(problem)
@@ -5403,8 +5411,12 @@ if sheet_selection != NAV[3]:
             _hero_html(sheet_selection, page_date.strftime("%d/%m/%Y")),
             unsafe_allow_html=True,
         )
-    for warning in report_date_warnings:
-        st.warning(warning)
+    # แจ้งวันที่ไม่ตรงกันเป็น popup ครั้งเดียวต่อชุดข้อความ · เปิดได้ทีละ popup จึงรอให้ popup Reject ตรวจก่อน
+    if report_date_warnings and not st.session_state.get("_reject_check_popup"):
+        seen = st.session_state.setdefault("_date_warnings_seen", [])
+        if report_date_warnings not in seen:
+            seen.append(report_date_warnings)
+            _date_warning_dialog(report_date_warnings)
 
 # =========================================================================
 # ชีตที่ 1: สถานการณ์การรับ (กะเช้าปัจจุบัน)
